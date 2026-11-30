@@ -1,9 +1,9 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 param(
     [Parameter(Mandatory = $true)]
     [string]$Source,
     [string]$ServerCommit = "",
-    [string]$SourceRepo = "https://github.com/madongxin/webserver"
+    [string]$SourceRepo = "https://github.com/madongxin/LunaServer"
 )
 
 $ErrorActionPreference = "Stop"
@@ -107,6 +107,22 @@ $manifest = [ordered]@{
 $manifestPath = Join-Path $Root "Assets\GameMesh\Protocol\protocol_manifest.json"
 $utf8Manifest = New-Object System.Text.UTF8Encoding $false
 [IO.File]::WriteAllText($manifestPath, (($manifest | ConvertTo-Json -Depth 6) + "`n"), $utf8Manifest)
+
+# Keep docs/protocol/export in sync — GameMeshClient used to prefer that path for Hello.
+$docsExport = Join-Path $Root "docs\protocol\export"
+if (Test-Path $docsExport) {
+    Copy-Item $dstProto (Join-Path $docsExport "game.proto") -Force
+    Set-Content -Path (Join-Path $docsExport "game.proto.sha256") -Value $sha -Encoding ascii -NoNewline
+    if (Test-Path $desc) {
+        Copy-Item $desc (Join-Path $docsExport "game.desc") -Force
+        if ($descSha) {
+            Set-Content -Path (Join-Path $docsExport "game.desc.sha256") -Value $descSha -Encoding ascii -NoNewline
+        }
+    }
+    if ($manifestSrc) {
+        Copy-Item $manifestSrc (Join-Path $docsExport "protocol_manifest.json") -Force
+    }
+}
 
 Write-Host "Imported $srcProto"
 Write-Host "schema_sha256=$sha"

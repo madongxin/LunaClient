@@ -21,7 +21,7 @@ Google.Protobuf：3.25.3
 
 | 命令 | 退出码 | 报告 |
 |------|--------|------|
-| `check_protocol_contract.ps1 <webserver-17912f2>` | 0 | schema `f16462b6…` 与服务器 HEAD 一致 |
+| `check_protocol_contract.ps1 <LunaServer-17912f2>` | 0 | schema `f16462b6…` 与服务器 HEAD 一致 |
 | EditMode | 0 | `TestResults/editmode.xml` 46/46 |
 | PlayMode | 0 | `TestResults/playmode.xml` 5/5 |
 | `build_integration_client.ps1` | 0 | `Builds/GameMeshClient/GameMeshClient.exe`，并写入 Player 内 `protocol_manifest.json` |

@@ -1,6 +1,6 @@
 # 邮件奖励联调对账
 
-客户端仓库：`https://github.com/madongxin/luna`。服务端合同和实库流水这次都没有交到本仓库。
+客户端仓库：`https://github.com/madongxin/LunaClient`。服务端合同和实库流水这次都没有交到本仓库。
 
 下表没有一条是两边已经核对过的数据。`claim_tx_id` 不能用背包当前 `asset_version` 代替。
 

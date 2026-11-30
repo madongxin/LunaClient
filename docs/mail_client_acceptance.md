@@ -1,6 +1,6 @@
 # 邮件系统客户端验收
 
-改之前本地 `main` 与 `origin/main` 都是 `ca04d0ba1b2e3e4e19b4ec1d83cf6e10c92557e1`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议以本地 `Assets/GameMesh/Protocol/Schema/game.proto` 为准，导出摘要 `47e6fbf688af61b31ad4d5e2ecf88a17e9891521ad9950bb79076456a87a8d1a`。本工作区没有 webserver，也没有读到服务端 `docs/mail_protocol_contract.md`。
+改之前本地 `main` 与 `origin/main` 都是 `ca04d0ba1b2e3e4e19b4ec1d83cf6e10c92557e1`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议以本地 `Assets/GameMesh/Protocol/Schema/game.proto` 为准，导出摘要 `47e6fbf688af61b31ad4d5e2ecf88a17e9891521ad9950bb79076456a87a8d1a`。本工作区没有 LunaServer，也没有读到服务端 `docs/mail_protocol_contract.md`。
 
 结论：**可联调，正式验收不通过**。客户端收藏权限和不确定领取的幂等键已按服务端词表对齐。没有背包权威接口，不能把「邮件已领取」写成道具已到账。没有双账号实机。
 

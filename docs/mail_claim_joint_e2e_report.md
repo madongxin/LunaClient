@@ -1,8 +1,8 @@
 # 邮件领取回执联调
 
-客户端只改了 `luna`。没有打开 webserver 仓库，没有 GameDB 流水，没有两个测试角色。`docs/mail_claim_e2e_runbook.md` 不在本仓库。
+客户端只改了 `LunaClient`。没有打开 LunaServer 仓库，没有 GameDB 流水，没有两个测试角色。`docs/mail_claim_e2e_runbook.md` 不在本仓库。
 
-协议文本已经和 `webserver` `09dc21f` 的 `proto/game.proto` 对齐。这不等于 MAIL-E2E-01 的运行时往返已经执行，也不等于后面的实机项通过。
+协议文本已经和 `LunaServer` `09dc21f` 的 `proto/game.proto` 对齐。这不等于 MAIL-E2E-01 的运行时往返已经执行，也不等于后面的实机项通过。
 
 | 编号 | 结果 | 实际 |
 | --- | --- | --- |

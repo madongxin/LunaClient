@@ -3358,12 +3358,14 @@ namespace GameMesh.Bootstrap
 
         internal static string FindProtocolManifestPath()
         {
+            // Prefer the imported Assets manifest. docs/protocol/export is a stale mirror and
+            // must not win Hello schema_sha256 after import_server_contract.
             var candidates = new[]
             {
-                System.IO.Path.GetFullPath(System.IO.Path.Combine(
-                    Application.dataPath, "..", "docs", "protocol", "export", "protocol_manifest.json")),
                 System.IO.Path.Combine(Application.dataPath, "GameMesh", "Protocol", "protocol_manifest.json"),
-                System.IO.Path.Combine(Application.streamingAssetsPath, "GameMesh", "protocol_manifest.json")
+                System.IO.Path.Combine(Application.streamingAssetsPath, "GameMesh", "protocol_manifest.json"),
+                System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                    Application.dataPath, "..", "docs", "protocol", "export", "protocol_manifest.json"))
             };
             foreach (var candidate in candidates)
             {

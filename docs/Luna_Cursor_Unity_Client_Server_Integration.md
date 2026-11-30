@@ -1,6 +1,6 @@
 # Luna Unity 客户端：GameMesh 服务器联调 Cursor 执行提示词
 
-> 目标仓库：`https://github.com/madongxin/luna`
+> 目标仓库：`https://github.com/madongxin/LunaClient`
 >
 > 分支：`main`
 >
@@ -8,7 +8,7 @@
 >
 > Unity：`2022.3.62f3c1`
 >
-> 对接服务器：`https://github.com/madongxin/webserver`，外网只连接 Gateway TCP
+> 对接服务器：`https://github.com/madongxin/LunaServer`，外网只连接 Gateway TCP
 
 请把本文完整交给 Unity 客户端仓库中的 Cursor。Cursor 必须直接修改项目、生成可运行 Demo 和自动化测试，不能只输出示例代码或架构建议。
 
@@ -116,7 +116,7 @@ Tools/GameMesh/generate_csharp_proto.ps1
 
 要求：
 
-1. `import_server_contract` 接收服务器导出目录或服务器仓库路径参数，不能写死 `../webserver`。
+1. `import_server_contract` 接收服务器导出目录或服务器仓库路径参数，不能写死 `../LunaServer`。
 2. 校验 `protocol_manifest.json`、schema SHA-256、frame format 和最大帧长度。
 3. 将 `game.proto` 放入 `Assets/GameMesh/Protocol/Schema/`，用固定版本 `protoc` 生成 C# 到 `Generated/`。
 4. C# namespace 必须是 `GameMesh.Protocol`；不得手工修改 generated 文件。

@@ -4,15 +4,15 @@
 
 | 机器 | 角色 |
 |---|---|
-| 阿里云 Linux | 跑 `webserver` 门禁与 Formal Gateway |
+| 阿里云 Linux | 跑 `LunaServer` 门禁与 Formal Gateway |
 | 开发机 Windows | 开发并 `git push` Luna；跑双 Unity Player |
 
-客户端：`https://github.com/madongxin/luna`。用 git 拉，不要用 GitHub tarball（大且易超时）。
+客户端：`https://github.com/madongxin/LunaClient`。用 git 拉，不要用 GitHub tarball（大且易超时）。
 
-## 阿里云拉取完整 Luna git 仓库（主路径）
+## 阿里云拉取完整 LunaClient git 仓库（主路径）
 
 ```bash
-git clone https://github.com/madongxin/luna.git ~/luna
+git clone https://github.com/madongxin/LunaClient.git ~/luna
 export LUNA_REPO="$HOME/luna"
 cd "$LUNA_REPO"
 git fetch origin
@@ -42,7 +42,7 @@ git rev-parse HEAD
 
 Formal Gateway 的 `ServerHelloRsp.maps` 必须包含 `map_template_id=1001`，且 version/hash 与上表一致。
 
-## 在阿里云 webserver 根目录跑门禁
+## 在阿里云 LunaServer 根目录跑门禁
 
 ```bash
 export LUNA_REPO="$HOME/luna"

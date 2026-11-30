@@ -1,7 +1,7 @@
 # 观察端 AOI 外推（P1）
 
 状态：**已实现（默认关）**。`GameMeshClientConfig.aoiExtrapolate`（默认 false）。关 = 现有插值/追点。  
-开时需与服务端 `GAMEMESH_AOI_EXTRAPOLATE=1` **同日升级**（同一 `schema_sha256`，无双摘要）。
+开时需与服务端 `LUNASERVER_AOI_EXTRAPOLATE=1` **同日升级**（同一 `schema_sha256`，无双摘要）。
 
 外推式（与联调提示一致）：
 `position + (vx,vz) * (estServerNow − **本帧 server_time_ms**) / 1000`  
@@ -11,7 +11,7 @@
 
 ## 0. 服务端约定（以服务端为准；实现前再对照）
 
-开 `GAMEMESH_AOI_EXTRAPOLATE=1` 时，MOVE / ENTER 带：
+开 `LUNASERVER_AOI_EXTRAPOLATE=1` 时，MOVE / ENTER 带：
 
 | 字段 | 含义 |
 |---|---|
@@ -150,7 +150,7 @@ aoi_extrapolate=true 且 MoveStartMs==0 → 回退现有插值（含 coast）
 
 ## 9. 联合验证
 
-1. 服务端开 `GAMEMESH_AOI_EXTRAPOLATE=1`，客户端开 `aoi_extrapolate`。
+1. 服务端开 `LUNASERVER_AOI_EXTRAPOLATE=1`，客户端开 `aoi_extrapolate`。
 2. 导出 E1 的 `aoi_move_start_ms_nonzero_ratio` 应明显 >0。
 3. `/aoi/visible` 与 `aoi-visible-*.json` 对账。
 4. 关服务端或关客户端开关 → 视觉回退，无异常瞬移风暴。

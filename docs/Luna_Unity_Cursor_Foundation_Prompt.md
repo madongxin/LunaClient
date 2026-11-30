@@ -1,9 +1,9 @@
 # Luna Unity 客户端基础版收口：Cursor 分阶段执行提示词
 
-> 目标仓库：`https://github.com/madongxin/luna`  
+> 目标仓库：`https://github.com/madongxin/LunaClient`  
 > 目标分支：`main`  
 > 本次审计基线：`38a0042a62a1e3975a5315a7e742dbc5342102f4`  
-> 服务器仓库：`https://github.com/madongxin/webserver`  
+> 服务器仓库：`https://github.com/madongxin/LunaServer`  
 > 服务器审计基线：`60542e51ed5f7e757fced13cb2a069c29739aa36`  
 > Unity 当前 schema SHA-256：`aed5c952a1aa817a13464af8ae05c14d14c19da0ceedd6b61663d2b39f255bcb`  
 > 服务器当前 schema SHA-256：`4c29a73aa7fbed19f122e122bc1832852e593f6bfaca0b7433249391e2ec643d`
@@ -42,7 +42,7 @@
 ## 3. 当前阻塞项
 
 1. 当前 Unity manifest 的 `source_commit` 是服务器 `145a647...`，不是最新 `60542e5`。
-2. 客户端与服务器 schema hash 不一致；`check_protocol_contract.sh ../webserver` 已会正确失败。
+2. 客户端与服务器 schema hash 不一致；`check_protocol_contract.sh ../LunaServer` 已会正确失败。
 3. 客户端没有最新的 `ClientHello/Heartbeat/WorldSnapshot/Respawn` 生成类型。
 4. 服务器 Formal 模式默认要求 Hello，因此当前 Unity 无法开始注册或登录。
 5. Push gap 和 Reconnect `NeedFullSnapshot` 当前只进入 `Resyncing` 并打印“BLOCKED BY SERVER”，不会真正请求和应用世界快照。

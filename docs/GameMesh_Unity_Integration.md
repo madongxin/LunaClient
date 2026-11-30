@@ -10,7 +10,7 @@
 | protoc | 25.3 |
 | Google.Protobuf | 3.25.3（`Assets/GameMesh/Plugins/Google.Protobuf.dll`） |
 | System.Runtime.CompilerServices.Unsafe | 6.0.0 |
-| 协议来源 | [madongxin/webserver](https://github.com/madongxin/webserver) `docs/protocol/export` 分线包 |
+| 协议来源 | [madongxin/LunaServer](https://github.com/madongxin/LunaServer) `docs/protocol/export` 分线包 |
 | schema SHA-256 | `e57e2c4afad4d5434ae398508da1ccb9c455078da9bca26a3b570b3f06695f6f` |
 | protocol_version | `1` |
 

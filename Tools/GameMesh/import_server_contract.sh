@@ -6,7 +6,7 @@ if [[ ! -d "$ROOT/Assets" ]]; then
 fi
 SOURCE="${1:?usage: import_server_contract.sh <server-repo-or-export-dir> [server-commit]}"
 SERVER_COMMIT="${2:-}"
-SOURCE_REPO="${SOURCE_REPO:-https://github.com/madongxin/webserver}"
+SOURCE_REPO="${SOURCE_REPO:-https://github.com/madongxin/LunaServer}"
 VERSIONS="$ROOT/Tools/GameMesh/versions.json"
 
 find_proto() {

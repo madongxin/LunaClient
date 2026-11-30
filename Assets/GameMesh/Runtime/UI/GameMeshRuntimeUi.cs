@@ -426,7 +426,7 @@ namespace GameMesh.UI
             GUILayout.Label("AOI外推", _label, GUILayout.Width(150));
             client.Config.aoiExtrapolate = GUILayout.Toggle(
                 client.Config.aoiExtrapolate,
-                "aoi_extrapolate（默认关；需服 GAMEMESH_AOI_EXTRAPOLATE=1）",
+                "aoi_extrapolate（默认关；需服 LUNASERVER_AOI_EXTRAPOLATE=1）",
                 GUILayout.Height(40));
             GUILayout.EndHorizontal();
             client.LaunchArgs.DeviceId = Field("设备ID", client.LaunchArgs.DeviceId);

@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 仓库 | `https://github.com/madongxin/luna` |
+| 仓库 | `https://github.com/madongxin/LunaClient` |
 | 改之前 HEAD | `eff72d02a678ec0e7970f72b78fe2f1ad42712ad` |
 | Unity | `2022.3.62f3c1` |
 | 协议 | 本地 `game.proto`，导出摘要 `47e6fbf688af61b31ad4d5e2ecf88a17e9891521ad9950bb79076456a87a8d1a` |

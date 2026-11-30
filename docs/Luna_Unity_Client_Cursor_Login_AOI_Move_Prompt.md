@@ -2,7 +2,7 @@
 
 > 目标：Unity 客户端可以登录、主动下线；两个真实 Unity 客户端进入同一公共地图后能互相看到；任一客户端移动时另一端能看到位置同步。
 >
-> 客户端仓库：`https://github.com/madongxin/luna`
+> 客户端仓库：`https://github.com/madongxin/LunaClient`
 >
 > 本次审计客户端 HEAD：`2e43ed53267887614a358116d42b0de9c19b6822`
 >
@@ -17,7 +17,7 @@
 ## 不可违反的规则
 
 1. 先执行 `git status --short --branch`，保留用户未提交修改。
-2. 服务器 `webserver/proto/game.proto` 是公网协议唯一事实源。禁止客户端自行改字段号、复制旧 schema 或手写生成的 `Game.cs`。
+2. 服务器 `LunaServer/proto/game.proto` 是公网协议唯一事实源。禁止客户端自行改字段号、复制旧 schema 或手写生成的 `Game.cs`。
 3. 协议必须通过服务器导出/客户端导入脚本更新，并重新生成 descriptor 与 C#。
 4. 禁止通过关闭 Hello/schema 校验来“修复”登录。
 5. 密码不得写 PlayerPrefs、日志、结果 JSON 或 Git；只保留到完成注册/登录请求所需的最短时间。
@@ -99,7 +99,7 @@
    - `Assets/GameMesh/Protocol/game.desc`
    - `Assets/GameMesh/Protocol/protocol_manifest.json`
 4. manifest 必须记录：
-   - `source_repo=https://github.com/madongxin/webserver`
+   - `source_repo=https://github.com/madongxin/LunaServer`
    - 实际兼容的 server commit
    - schema hash `f16462b65fa998a1c1d63be4710b2be927c9ec1b8ef47756803b12798d6e8665`
    - descriptor hash
@@ -114,7 +114,7 @@
 验证：
 
 ```bash
-bash Tools/GameMesh/check_protocol_contract.sh /absolute/path/to/webserver
+bash Tools/GameMesh/check_protocol_contract.sh /absolute/path/to/LunaServer
 git diff --check
 git status --short --branch
 ```
@@ -234,7 +234,7 @@ C0 停止条件：schema、descriptor、manifest、生成代码任一不一致�
 git status --short --branch
 git rev-parse HEAD
 bash -n Tools/GameMesh/*.sh
-bash Tools/GameMesh/check_protocol_contract.sh /absolute/path/to/webserver
+bash Tools/GameMesh/check_protocol_contract.sh /absolute/path/to/LunaServer
 Tools/GameMesh/run_editmode_tests.sh
 Tools/GameMesh/run_playmode_tests.sh
 Tools/GameMesh/build_integration_client.sh

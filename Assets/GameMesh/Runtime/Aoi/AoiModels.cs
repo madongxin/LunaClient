@@ -19,7 +19,7 @@ namespace GameMesh.Aoi
         public ulong StateSeq;
         public ulong MapInstanceId;
         public long ServerTimeMs;
-        /// <summary>Horizontal velocity (m/s). Filled when server GAMEMESH_AOI_EXTRAPOLATE=1.</summary>
+        /// <summary>Horizontal velocity (m/s). Filled when server LUNASERVER_AOI_EXTRAPOLATE=1.</summary>
         public float Vx;
         public float Vz;
         /// <summary>Non-zero marks an active velocity segment (not the position epoch).</summary>

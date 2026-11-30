@@ -1,6 +1,6 @@
 # 好友系统客户端验收
 
-本地与远端 `origin/main`：`44c675b`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议用本地 `Assets/GameMesh/Protocol/Schema/game.proto`，导出摘要 `47e6fbf6…`。webserver 仓库不在本工作区。
+本地与远端 `origin/main`：`44c675b`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议用本地 `Assets/GameMesh/Protocol/Schema/game.proto`，导出摘要 `47e6fbf6…`。LunaServer 仓库不在本工作区。
 
 结论：**部分通过**。EditMode 113/113 通过。双账号实机没有跑，不能写成已完成 E2E。
 

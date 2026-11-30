@@ -2,7 +2,7 @@
 
 日期：2026-10-12。Unity `2022.3.62f3c1`。
 
-本地与远端 `origin/main` 都是 `14460190a1a43bebcd69003b1ae89dea028a19ce`。`git fetch --prune origin` 成功，没有新提交，工作区当时是干净的，没有做 reset。配套 `webserver` 仓库不在本工作区，协议以 `Assets/GameMesh/Protocol/Schema/game.proto` 与已生成的 `Game.cs` 为准。没有手改生成物。
+本地与远端 `origin/main` 都是 `14460190a1a43bebcd69003b1ae89dea028a19ce`。`git fetch --prune origin` 成功，没有新提交，工作区当时是干净的，没有做 reset。配套 `LunaServer` 仓库不在本工作区，协议以 `Assets/GameMesh/Protocol/Schema/game.proto` 与已生成的 `Game.cs` 为准。没有手改生成物。
 
 没有名叫 `FriendManager` 的类型。好友逻辑在 `FriendClient`，可玩界面是运行时创建的 uGUI `FriendScreen`，不是 Prefab。调试开关 `imguiFriendDebug` 打开时改走 `GameMeshRuntimeUi` 的 IMGUI。
 

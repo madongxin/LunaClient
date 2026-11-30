@@ -2,11 +2,11 @@
 
 | 项 | 值 |
 | --- | --- |
-| 仓库 | `https://github.com/madongxin/luna`，分支 `main` |
+| 仓库 | `https://github.com/madongxin/LunaClient`，分支 `main` |
 | 改之前 HEAD | `5001fc1a5c66fe85b03fe33a9dd74255eb1d1bb6` |
 | 远端 | `git fetch` 成功，改之前与 `origin/main` 一致 |
 | Unity | `2022.3.62f3c1` |
-| 服务端 proto | `madongxin/webserver` `09dc21f78640b152291fb6adedffff1c0666b1af` |
+| 服务端 proto | `madongxin/LunaServer` `09dc21f78640b152291fb6adedffff1c0666b1af` |
 | 连接 | `GAMEMESH_E2E_GATEWAY` 未设置 |
 
 ## 上一轮缺口

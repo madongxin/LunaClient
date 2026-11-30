@@ -1,6 +1,6 @@
 # 邮件领取回执协议对齐
 
-客户端 `main` 在改之前是 `5001fc1a5c66fe85b03fe33a9dd74255eb1d1bb6`。服务端 `https://github.com/madongxin/webserver` 的 `main` 是 `09dc21f78640b152291fb6adedffff1c0666b1af`。本仓库没有 `docs/mail_claim_receipt_contract.md`。对照的是该提交上的 `proto/game.proto`。
+客户端 `main` 在改之前是 `5001fc1a5c66fe85b03fe33a9dd74255eb1d1bb6`。服务端 `https://github.com/madongxin/LunaServer` 的 `main` 是 `09dc21f78640b152291fb6adedffff1c0666b1af`。本仓库没有 `docs/mail_claim_receipt_contract.md`。对照的是该提交上的 `proto/game.proto`。
 
 换行归一后，客户端 `Assets/GameMesh/Protocol/Schema/game.proto` 与这份服务端 proto 的 SHA-256 都是 `49479bbdb5f8f1c5e5a0b649f21bb5c265122b01f4656b18638c87a8f6102792`。C# 用 `Tools/GameMesh/generate_csharp_proto.ps1`（protoc 25.3）重新生成，没有手改 `Game.cs`。
 

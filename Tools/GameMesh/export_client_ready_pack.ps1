@@ -43,7 +43,7 @@ luna_protocol_contract=PASS_IF_LUNA_REPO_SET
 #   cd luna
 #   export LUNA_REPO="`$PWD"
 
-# Server repo gates (run inside webserver, not this repo):
+# Server repo gates (run inside LunaServer, not this repo):
 #   export LUNA_REPO="$Root"
 #   ./scripts/check_luna_protocol_contract.sh
 #   ./scripts/client_ready_gate.sh

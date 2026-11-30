@@ -38,8 +38,14 @@ $genDir = Join-Path $Cache "gen"
 New-Item -ItemType Directory -Force -Path $genDir | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $text = $utf8.GetString([IO.File]::ReadAllBytes($Schema))
-if ($text -notmatch 'option csharp_namespace') {
-    $text = $text.Replace("package game;", "package game;`noption csharp_namespace = `"GameMesh.Protocol`";")
+# Keep Schema/game.proto byte-identical to the server export (schema_sha256).
+# Only the temp copy used for C# codegen is forced to the client namespace.
+$ns = [string]$versions.csharp_namespace
+if ([string]::IsNullOrWhiteSpace($ns)) { $ns = "GameMesh.Protocol" }
+if ($text -match 'option\s+csharp_namespace\s*=\s*"[^"]*"\s*;') {
+    $text = [regex]::Replace($text, 'option\s+csharp_namespace\s*=\s*"[^"]*"\s*;', "option csharp_namespace = `"$ns`";")
+} else {
+    $text = $text.Replace("package game;", "package game;`noption csharp_namespace = `"$ns`";")
 }
 [IO.File]::WriteAllText((Join-Path $genDir "game.proto"), $text, $utf8)
 
