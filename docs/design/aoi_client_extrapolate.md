@@ -1,6 +1,6 @@
 # 观察端 AOI 外推（P1）
 
-状态：**已实现（默认关）**。`GameMeshClientConfig.aoiExtrapolate`（默认 false）。关 = 现有插值/追点。  
+状态：**已实现（默认关）**。`LunaClientConfig.aoiExtrapolate`（默认 false）。关 = 现有插值/追点。  
 开时需与服务端 `LUNASERVER_AOI_EXTRAPOLATE=1` **同日升级**（同一 `schema_sha256`，无双摘要）。
 
 外推式（与联调提示一致）：

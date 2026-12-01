@@ -1,4 +1,4 @@
-# Luna Unity 客户端：GameMesh 服务器联调 Cursor 执行提示词
+# Luna Unity 客户端：Luna 服务器联调 Cursor 执行提示词
 
 > 目标仓库：`https://github.com/madongxin/LunaClient`
 >
@@ -14,7 +14,7 @@
 
 ## 1. 本批目标
 
-在现有 FPS Microgame Demo 上实现 GameMesh 联调纵向切片：
+在现有 FPS Microgame Demo 上实现 Luna 联调纵向切片：
 
 1. 客户端与 Gateway 完成 TCP + protobuf 基础通信。
 2. 提供注册、登录、主动下线和断线重连。
@@ -37,7 +37,7 @@
 - 项目尚无 TCP、protobuf、登录、Session、AOI 或邮件客户端代码。
 - 项目已有 Unity Test Framework，但暂无本批网络测试。
 
-因此必须新增独立 `Assets/GameMesh/` 模块，尽量通过适配器接入现有 FPS 代码；不要把网络逻辑散落到第三方 Microgame 源码，也不要重写现有移动控制器。
+因此必须新增独立 `Assets/Luna/` 模块，尽量通过适配器接入现有 FPS 代码；不要把网络逻辑散落到第三方 Microgame 源码，也不要重写现有移动控制器。
 
 ## 3. 开始前必须做的事
 
@@ -71,7 +71,7 @@
 根据实际仓库微调，但保持清晰边界：
 
 ```text
-Assets/GameMesh/
+Assets/Luna/
   Runtime/
     Bootstrap/
     Network/
@@ -93,7 +93,7 @@ Assets/GameMesh/
   Scenes/
   Tests/EditMode/
   Tests/PlayMode/
-Tools/GameMesh/
+Tools/Luna/
 docs/
 ```
 
@@ -108,18 +108,18 @@ docs/
 新增跨平台工具：
 
 ```text
-Tools/GameMesh/import_server_contract.sh
-Tools/GameMesh/import_server_contract.ps1
-Tools/GameMesh/generate_csharp_proto.sh
-Tools/GameMesh/generate_csharp_proto.ps1
+Tools/Luna/import_server_contract.sh
+Tools/Luna/import_server_contract.ps1
+Tools/Luna/generate_csharp_proto.sh
+Tools/Luna/generate_csharp_proto.ps1
 ```
 
 要求：
 
 1. `import_server_contract` 接收服务器导出目录或服务器仓库路径参数，不能写死 `../LunaServer`。
 2. 校验 `protocol_manifest.json`、schema SHA-256、frame format 和最大帧长度。
-3. 将 `game.proto` 放入 `Assets/GameMesh/Protocol/Schema/`，用固定版本 `protoc` 生成 C# 到 `Generated/`。
-4. C# namespace 必须是 `GameMesh.Protocol`；不得手工修改 generated 文件。
+3. 将 `game.proto` 放入 `Assets/Luna/Protocol/Schema/`，用固定版本 `protoc` 生成 C# 到 `Generated/`。
+4. C# namespace 必须是 `Luna.Protocol`；不得手工修改 generated 文件。
 5. 引入与生成器兼容、版本固定的官方 `Google.Protobuf` C# runtime。可以用可重复恢复的 UPM/NuGet 方案或受控 DLL，但必须提交版本清单、许可证和恢复说明，不能依赖开发者机器偶然存在的 DLL。
 6. 新增协议漂移检查：schema 或 manifest 变化但未重新生成 C# 时测试/CI 失败。
 7. 生成脚本必须支持 Windows PowerShell；Shell 版本供 CI/Unix 使用。
@@ -160,7 +160,7 @@ public interface IGameConnection : IAsyncDisposable
 6. 外层 `GameRequest.seq` 使用进程生命周期单调递增 `ulong`；不能因重连回绕或重置造成重复业务请求。
 7. `pending[seq]` 关联响应；响应可乱序，超时/取消/断开时完整释放 TaskCompletionSource。
 8. `GameResponse.seq==0` 或 `server_push` 走 Push 分发，不误完成普通请求。
-9. Socket/解析运行在后台；事件通过 `GameMeshMainThreadDispatcher` 在 Unity 主线程派发。
+9. Socket/解析运行在后台；事件通过 `LunaMainThreadDispatcher` 在 Unity 主线程派发。
 10. 停止时取消 receive loop、关闭 socket、等待任务退出，不使用 `Thread.Abort` 或遗留后台线程。
 11. 指标/日志包含连接状态、seq、消息类型和错误码，但敏感凭证脱敏。
 
@@ -250,11 +250,11 @@ C1 完成后输出修改文件、依赖版本、生成命令和真实测试结�
 
 ## C2.1 Unity 地图导出工具
 
-在 Editor 程序集中实现 `GameMeshMapExporter`，通过菜单和 BatchMode 均可运行，例如：
+在 Editor 程序集中实现 `LunaMapExporter`，通过菜单和 BatchMode 均可运行，例如：
 
 ```text
-GameMesh/Map/Export Current Scene
--executeMethod GameMesh.Editor.MapExportBatch.ExportMainScene
+Luna/Map/Export Current Scene
+-executeMethod Luna.Editor.MapExportBatch.ExportMainScene
 ```
 
 导出 `MapStaticData V1`，字段必须与服务器 `docs/map-data-v1.md` 完全一致：
@@ -280,7 +280,7 @@ spawn_points
 2. 优先使用 `NavMesh.CalculateTriangulation()` 顶点范围确定可行走区域 bounds，避免灯光、天空盒或远处特效扩大范围。
 3. 使用固定 `nav_sample_step` 和 `NavMesh.SamplePosition` 生成 walkable bit grid；采样顺序、RLE 和浮点格式必须确定性。
 4. AOI cell size 与 walkable 采样步长分别配置，不能混为一个参数。
-5. 使用 `GameMeshSpawnPoint` 组件标注出生点；没有标记时可迁移当前 Player 起点为默认出生点，但最终导出至少一个点。
+5. 使用 `LunaSpawnPoint` 组件标注出生点；没有标记时可迁移当前 Player 起点为默认出生点，但最终导出至少一个点。
 6. 出生点越界或不可走、空 NavMesh、非法 bounds、重复 map_template_id 时导出失败。
 7. 同一 Scene 未变化时重复导出字节和 hash 完全一致。
 8. 默认输出到项目内受控目录，并提供“复制到服务器目标目录”的显式命令参数；不得写死用户磁盘路径。
@@ -373,9 +373,9 @@ C2 通过后才进入 C3。
 
 ## C3.2 Demo 安装和配置
 
-提供一个可重复执行的 Editor 工具，把联调组件安装到 IntroMenu、MainScene 或单独 GameMesh Demo Scene。不要要求用户手工拖几十个引用。
+提供一个可重复执行的 Editor 工具，把联调组件安装到 IntroMenu、MainScene 或单独 Luna Demo Scene。不要要求用户手工拖几十个引用。
 
-提供非敏感配置 `GameMeshClientConfig`：
+提供非敏感配置 `LunaClientConfig`：
 
 ```text
 host
@@ -396,12 +396,12 @@ map_data_version/hash
 - 支持命令行：
 
   ```text
-  -gamemeshHost
-  -gamemeshPort
-  -gamemeshDevice
-  -gamemeshPassword
-  -gamemeshAutoScenario
-  -gamemeshPeerPlayerId
+  -lunaHost
+  -lunaPort
+  -lunaDevice
+  -lunaPassword
+  -lunaAutoScenario
+  -lunaPeerPlayerId
   ```
 
 - 提供开发面板显示连接状态、player ID、map instance、last client seq、last server seq 和最后错误码，但不显示完整 token。
@@ -411,11 +411,11 @@ map_data_version/hash
 新增：
 
 ```text
-Tools/GameMesh/run_editmode_tests.sh/.ps1
-Tools/GameMesh/run_playmode_tests.sh/.ps1
-Tools/GameMesh/build_integration_client.sh/.ps1
-Tools/GameMesh/run_two_clients_e2e.sh/.ps1
-docs/GameMesh_Unity_Integration.md
+Tools/Luna/run_editmode_tests.sh/.ps1
+Tools/Luna/run_playmode_tests.sh/.ps1
+Tools/Luna/build_integration_client.sh/.ps1
+Tools/Luna/run_two_clients_e2e.sh/.ps1
+docs/Luna_Unity_Integration.md
 ```
 
 脚本要求：
@@ -427,7 +427,7 @@ docs/GameMesh_Unity_Integration.md
 
 ## C3.4 最终双客户端场景
 
-在真实 GameMesh 集群上执行：
+在真实 Luna 集群上执行：
 
 1. Client A、B 分别连 Gateway 公网 TCP。
 2. A、B 各自注册、登录，得到不同 player ID 和完整玩家属性。

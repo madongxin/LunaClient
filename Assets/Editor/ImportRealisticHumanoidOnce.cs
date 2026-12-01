@@ -43,7 +43,7 @@ public static class ImportRealisticHumanoidOnce
         EditorApplication.delayCall += Kickoff;
     }
 
-    [MenuItem("GameMesh/Import Realistic Humanoid Locomotion Pack")]
+    [MenuItem("Luna/Import Realistic Humanoid Locomotion Pack")]
     public static void ImportMenu()
     {
         SessionState.SetBool(SessionKey, false);
@@ -158,7 +158,7 @@ public static class ImportRealisticHumanoidOnce
 
     static void BindIfPrefabMissing()
     {
-        var prefab = Path.Combine(Application.dataPath, "GameMesh", "Prefabs", "PlayerHumanoid.prefab");
+        var prefab = Path.Combine(Application.dataPath, "Luna", "Prefabs", "PlayerHumanoid.prefab");
         if (File.Exists(prefab))
             return;
         BindPlayerSafe();
@@ -166,7 +166,7 @@ public static class ImportRealisticHumanoidOnce
 
     static void BindPlayerSafe()
     {
-        var type = Type.GetType("GameMesh.Editor.StoreHumanoidPlayerBuilder, GameMesh.Editor");
+        var type = Type.GetType("Luna.Editor.StoreHumanoidPlayerBuilder, Luna.Editor");
         type?.GetMethod("BindAfterImport", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, null);
         WriteStatus("BIND invoked type=" + (type != null));
     }

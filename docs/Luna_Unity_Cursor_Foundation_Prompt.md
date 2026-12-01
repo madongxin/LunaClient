@@ -12,7 +12,7 @@
 
 ## 1. 本轮目标
 
-把当前 Unity Demo 收口为能与最新 GameMesh 服务器真实联调的基础客户端：
+把当前 Unity Demo 收口为能与最新 Luna 服务器真实联调的基础客户端：
 
 - 连接后先完成协议握手，再允许注册、登录和重连。
 - 心跳、RTT、服务器时间差、断线检测和有界重连可用。
@@ -51,7 +51,7 @@
 8. 没有明确的重复登录顶号通知处理；普通网络断开与 session replaced 无法区分。
 9. CI 缺 Unity License 时会把 Unity tests 跳过并成功；E2E 缺 live Gateway 时也会被视为非阻塞，不能作为发布证据。
 10. 历史文档仍写旧 HEAD/dirty/未 push，真实双 Unity E2E 尚未在最新服务器运行。
-11. 当前 `Tools/GameMesh/check_protocol_contract.sh` 未保留可执行位，直接运行会退出 126；用 `bash` 调用可通过客户端自检，但发布脚本应统一修正文件权限。
+11. 当前 `Tools/Luna/check_protocol_contract.sh` 未保留可执行位，直接运行会退出 126；用 `bash` 调用可通过客户端自检，但发布脚本应统一修正文件权限。
 
 ## 4. 全局执行规则
 
@@ -77,7 +77,7 @@ sha256sum <server_repo>/proto/game.proto
 - 保留用户已有改动，不执行破坏性 Git 操作。
 - 直接修改代码、生成物、测试、脚本和文档，不要只给建议。
 - 不提交、不 push，除非用户在本次 Cursor 会话中明确授权。
-- `Assets/GameMesh/Protocol/Generated/Game.cs` 只能由固定 protoc 生成，不得手工编辑。
+- `Assets/Luna/Protocol/Generated/Game.cs` 只能由固定 protoc 生成，不得手工编辑。
 - 服务器 `proto/game.proto` 是公网协议唯一事实源；Unity 不维护分叉 schema。
 - 不在 Unity 主线程执行 `.Wait()`、`.Result` 或同步 Socket；后台线程不得操作 GameObject、Transform、UI 或 Unity API。
 - 不记录 password、credential、完整 token/session。
@@ -100,18 +100,18 @@ cd <server_repo>
 在 Unity 仓库执行：
 
 ```bash
-Tools/GameMesh/import_server_contract.sh <export_dir>
-Tools/GameMesh/generate_csharp_proto.sh
-Tools/GameMesh/check_protocol_contract.sh <server_repo>
+Tools/Luna/import_server_contract.sh <export_dir>
+Tools/Luna/generate_csharp_proto.sh
+Tools/Luna/check_protocol_contract.sh <server_repo>
 ```
 
 更新并提交到工作区：
 
 ```text
-Assets/GameMesh/Protocol/Schema/game.proto
-Assets/GameMesh/Protocol/Generated/Game.cs
-Assets/GameMesh/Protocol/game.desc
-Assets/GameMesh/Protocol/protocol_manifest.json
+Assets/Luna/Protocol/Schema/game.proto
+Assets/Luna/Protocol/Generated/Game.cs
+Assets/Luna/Protocol/game.desc
+Assets/Luna/Protocol/protocol_manifest.json
 ```
 
 要求：
@@ -147,8 +147,8 @@ SessionReplacedNotify（如果服务器 S1 增加）
 ## C0 验收
 
 ```bash
-bash Tools/GameMesh/check_protocol_contract.sh <server_repo>
-bash Tools/GameMesh/run_editmode_tests.sh
+bash Tools/Luna/check_protocol_contract.sh <server_repo>
+bash Tools/Luna/run_editmode_tests.sh
 ```
 
 C0 未通过时不得继续写业务适配。
@@ -324,7 +324,7 @@ Reconnect 成功后：
 
 ## C3.1 完善自动场景
 
-扩展 `GameMeshAutoScenario` 和结构化 `events.jsonl/result.json`，至少记录并断言：
+扩展 `LunaAutoScenario` 和结构化 `events.jsonl/result.json`，至少记录并断言：
 
 ```text
 hello_ok heartbeat_ok
@@ -384,7 +384,7 @@ result/error_code
 - 真实 E2E 放到有服务器依赖和 Unity Build 的 runner；没有 live Gateway 不能标 PASS。
 - 上传 XML、Player.log、events.jsonl、result.json 和两端 manifest。
 
-更新 `docs/GameMesh_Client_Foundation_Status.md`：
+更新 `docs/Luna_Client_Foundation_Status.md`：
 
 - 写实际客户端/服务器 HEAD、schema hash、工作区状态。
 - 只记录本次真实执行的测试。
@@ -396,11 +396,11 @@ result/error_code
 按实际平台运行对应 `.sh` 或 `.ps1`：
 
 ```bash
-Tools/GameMesh/check_protocol_contract.sh <server_repo>
-Tools/GameMesh/run_editmode_tests.sh
-Tools/GameMesh/run_playmode_tests.sh
-Tools/GameMesh/build_integration_client.sh
-GAMEMESH_E2E_GATEWAY=1 Tools/GameMesh/run_two_clients_e2e.sh <client_binary>
+Tools/Luna/check_protocol_contract.sh <server_repo>
+Tools/Luna/run_editmode_tests.sh
+Tools/Luna/run_playmode_tests.sh
+Tools/Luna/build_integration_client.sh
+LUNA_E2E_GATEWAY=1 Tools/Luna/run_two_clients_e2e.sh <client_binary>
 ```
 
 ## 5. 基础版完成标准

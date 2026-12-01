@@ -1,6 +1,6 @@
 # 邮件奖励协议对齐（客户端）
 
-基线 `eff72d02a678ec0e7970f72b78fe2f1ad42712ad`。本仓库没有服务端 `docs/mail_reward_integration_contract.md`。协议只认 `Assets/GameMesh/Protocol/Schema/game.proto`。这次没有改 proto，也没有手改 `Game.cs`，没有给领取回执分配字段号。
+基线 `eff72d02a678ec0e7970f72b78fe2f1ad42712ad`。本仓库没有服务端 `docs/mail_reward_integration_contract.md`。协议只认 `Assets/Luna/Protocol/Schema/game.proto`。这次没有改 proto，也没有手改 `Game.cs`，没有给领取回执分配字段号。
 
 ## 现有消息继续使用
 

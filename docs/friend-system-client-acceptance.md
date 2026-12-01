@@ -13,16 +13,16 @@
 | 好友界面 | `FriendScreen` | 列表、申请、黑名单、搜索、二次确认 | 刷新、加载更多；过期申请不再给同意/拒绝；等级为 0 时显示「等级未知」 |
 | 登录与重连 | `RefreshAfterLoginAsync` | 拉好友和申请 | 同时拉黑名单 |
 | 错误文案 | `GameErrorCatalog` | 好友错误码已有中文 | `ERR_DEPENDENCY_UNAVAILABLE` 改为「服务暂不可用」，不再写出内部服务名 |
-| 推送确认 | `GameMeshClient` 对 `PushAckReq` | 已有，好友推送走同一条推送路径 | 未另做一套 |
+| 推送确认 | `LunaClient` 对 `PushAckReq` | 已有，好友推送走同一条推送路径 | 未另做一套 |
 | 私聊 | 无界面 | 不发送 | 仍不新增 |
 | 备注编辑 | 协议只有 `FriendBrief.remark` 只读 | 只展示 | 仍不能保存 |
 
 ## 2. 修改文件
 
-- `Assets/GameMesh/Runtime/Friends/FriendClient.cs`：`ReadFriendsAsync`、`ReadRequestsAsync`、`ReadBlockedAsync`、`LoadMore*Async`、`OpenFriendPageAsync`、`IsRequestExpired`。`operation_id` 最长 96 字符。
-- `Assets/GameMesh/Runtime/UI/FriendScreen.cs`：每个列表有刷新和加载更多；过期申请只显示状态。
-- `Assets/GameMesh/Runtime/Protocol/GameErrorCatalog.cs`：依赖不可用的玩家文案。
-- `Assets/GameMesh/Tests/EditMode/FriendClientTests.cs`：分页、去重、失败保留旧列表、加载更多、过期申请、空列表、等级缺省、`operation_id` 长度。
+- `Assets/Luna/Runtime/Friends/FriendClient.cs`：`ReadFriendsAsync`、`ReadRequestsAsync`、`ReadBlockedAsync`、`LoadMore*Async`、`OpenFriendPageAsync`、`IsRequestExpired`。`operation_id` 最长 96 字符。
+- `Assets/Luna/Runtime/UI/FriendScreen.cs`：每个列表有刷新和加载更多；过期申请只显示状态。
+- `Assets/Luna/Runtime/Protocol/GameErrorCatalog.cs`：依赖不可用的玩家文案。
+- `Assets/Luna/Tests/EditMode/FriendClientTests.cs`：分页、去重、失败保留旧列表、加载更多、过期申请、空列表、等级缺省、`operation_id` 长度。
 
 ## 3. 协议对照
 
@@ -47,13 +47,13 @@
 
 结果：`total=97`，`passed=97`，`failed=0`。时间 `2026-10-09 04:13:28Z`。
 
-`Tools/GameMesh/run_friends_e2e.ps1`：退出码 **2**，输出 `BLOCKED: GAMEMESH_E2E_GATEWAY is not set`。这不是失败，也不是通过。
+`Tools/Luna/run_friends_e2e.ps1`：退出码 **2**，输出 `BLOCKED: LUNA_E2E_GATEWAY is not set`。这不是失败，也不是通过。
 
 未跑 PlayMode。未做真 Gateway 双账号点击。
 
 ## 5. 双账号验收
 
-未执行。本机没有 `GAMEMESH_E2E_GATEWAY`。脚本在环境齐备时会走：搜索、申请、同意、好友列表、掉线再上线、删除、拉黑。不能把未跑的步骤写成已通过。
+未执行。本机没有 `LUNA_E2E_GATEWAY`。脚本在环境齐备时会走：搜索、申请、同意、好友列表、掉线再上线、删除、拉黑。不能把未跑的步骤写成已通过。
 
 ## 6. 剩余阻塞
 

@@ -41,7 +41,7 @@ public static class ImportStarterAssetsThirdPersonOnce
         EditorApplication.delayCall += Kickoff;
     }
 
-    [MenuItem("GameMesh/Import Starter Assets Third Person")]
+    [MenuItem("Luna/Import Starter Assets Third Person")]
     public static void ImportMenu()
     {
         SessionState.SetBool(SessionKey, false);
@@ -155,7 +155,7 @@ public static class ImportStarterAssetsThirdPersonOnce
 
     static void RefreshCatalogSafe()
     {
-        var type = Type.GetType("GameMesh.Editor.PlayableScenePlayerInstaller, GameMesh.Editor");
+        var type = Type.GetType("Luna.Editor.PlayableScenePlayerInstaller, Luna.Editor");
         type?.GetMethod("RefreshCatalog", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, null);
         WriteStatus("CATALOG refresh invoked type=" + (type != null));
     }

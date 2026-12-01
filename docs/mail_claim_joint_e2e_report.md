@@ -29,4 +29,4 @@
 | MAIL-E2E-21 | BLOCKED | `verifiable=false` 或 `UNKNOWN` 不记凭证。测试未执行 |
 | MAIL-E2E-22 | BLOCKED | 上线结论：不可上线 |
 
-没有 `mail_id`、`claim_tx_id`、入账版本和背包前后数量可以并排。下一步需要关掉本机正在占用工程的 Unity 后再跑 EditMode，并设置 `GAMEMESH_E2E_GATEWAY` 与两个隔离角色。
+没有 `mail_id`、`claim_tx_id`、入账版本和背包前后数量可以并排。下一步需要关掉本机正在占用工程的 Unity 后再跑 EditMode，并设置 `LUNA_E2E_GATEWAY` 与两个隔离角色。

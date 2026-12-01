@@ -41,7 +41,7 @@ public static class ImportTerrainUrpDemoOnce
         EditorApplication.delayCall += Kickoff;
     }
 
-    [MenuItem("GameMesh/Import Unity Terrain URP Demo")]
+    [MenuItem("Luna/Import Unity Terrain URP Demo")]
     public static void ImportMenu()
     {
         SessionState.SetBool(SessionKey, false);

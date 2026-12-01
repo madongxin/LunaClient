@@ -10,7 +10,7 @@
 
 ## 你的角色
 
-你正在修改 Luna Unity 客户端仓库。请先完整阅读本文件、`docs/GameMesh_Client_Foundation_Status.md`、`docs/GameMesh_Unity_Integration.md`，并读取同一 multi-root workspace 中服务器的 `AGENTS.md` 和 `proto/game.proto`。不要根据旧状态文档或类名判断完成，必须验证真实 TCP 与真实双 Unity 进程。
+你正在修改 Luna Unity 客户端仓库。请先完整阅读本文件、`docs/Luna_Client_Foundation_Status.md`、`docs/Luna_Unity_Integration.md`，并读取同一 multi-root workspace 中服务器的 `AGENTS.md` 和 `proto/game.proto`。不要根据旧状态文档或类名判断完成，必须验证真实 TCP 与真实双 Unity 进程。
 
 两个仓库保持独立 Git 历史。未经用户明确授权，不要 commit、push、合并或创建 PR。
 
@@ -31,10 +31,10 @@
 ### 当前已经存在，不要重做
 
 - `GameConnection` 已实现 TCP 长度帧、request seq、pending request、Push 分流和 fail-closed。
-- `GameMeshClient` 已有 Hello、Heartbeat、Register、Login、EnterMap、Reconnect、WorldSnapshot、真实 `MoveReq`。
+- `LunaClient` 已有 Hello、Heartbeat、Register、Login、EnterMap、Reconnect、WorldSnapshot、真实 `MoveReq`。
 - `ApplyInnerPush` 已将 `AoiDelta` 映射到 `AoiWorld`。
-- `GameMeshWorldBinder` 会为远端玩家创建 Capsule，并插值到新坐标。
-- `GameMeshAutoScenario` 已有 AOI peer seen/moved 等等待逻辑。
+- `LunaWorldBinder` 会为远端玩家创建 Capsule，并插值到新坐标。
+- `LunaAutoScenario` 已有 AOI peer seen/moved 等等待逻辑。
 - `run_two_clients_e2e.ps1/.sh` 已尝试检查两个客户端相同地图、双方互见和移动事件。
 - 客户端与服务器地图 JSON SHA-256 一致：`ceef56586c5281dca4ce45340f511d0d577fd724b14131ae5a21d01ea7f41317`。
 
@@ -62,13 +62,13 @@
 
 3. `RegisterAsync()` 完成后清空 `LaunchArgs.Password`；自动场景随后调用 `LoginAsync()`，会发送空凭据。服务器账号使用真实密码哈希，这会阻断自动登录。
 
-4. `LogoutAsync()` 忽略 LogoutRsp 的业务成功与否，并在 finally 中清理本地状态；`GameMeshAutoScenario` 随后无条件记录 `logout_ok`。
+4. `LogoutAsync()` 忽略 LogoutRsp 的业务成功与否，并在 finally 中清理本地状态；`LunaAutoScenario` 随后无条件记录 `logout_ok`。
 
 5. 自动场景 Logout 后才写 `result.json`，但 Logout 会清零 `map_instance_id`。外层 E2E 脚本又要求结果中的 map instance 非零，因此即使游戏链路正确也会失败。
 
 6. Linux 脚本通过 `A_PID="$(start_client ...)"` 获取 PID。命令替换中的后台 Unity 进程会占住 subshell/stdout，导致 A 结束后才可能启动 B，无法形成同时在线的双客户端。
 
-7. 所有 `Tools/GameMesh/*.sh` 在 Git 中是 `100644`，而 GitHub Actions 的 protocol job 直接执行 checker、没有先 `chmod` 或用 `bash`，Linux runner 会报 `Permission denied`。
+7. 所有 `Tools/Luna/*.sh` 在 Git 中是 `100644`，而 GitHub Actions 的 protocol job 直接执行 checker、没有先 `chmod` 或用 `bash`，Linux runner 会报 `Permission denied`。
 
 8. 当前最小场景把邮件也列为必过断言。邮件故障会掩盖登录/AOI/移动问题，不符合本轮目标隔离原则。
 
@@ -92,12 +92,12 @@
 先完成本阶段；失败时停止，不进入业务修改。
 
 1. 从同一 workspace 的服务器仓库执行正式导出，或使用服务器 `scripts/export_unity_protocol.sh` 的完整产物。
-2. 使用客户端 `Tools/GameMesh/import_server_contract.ps1/.sh` 导入，不要手工复制部分类型。
+2. 使用客户端 `Tools/Luna/import_server_contract.ps1/.sh` 导入，不要手工复制部分类型。
 3. 使用固定版本 `protoc 25.3` 重新生成：
-   - `Assets/GameMesh/Protocol/Schema/game.proto`
-   - `Assets/GameMesh/Protocol/Generated/Game.cs`
-   - `Assets/GameMesh/Protocol/game.desc`
-   - `Assets/GameMesh/Protocol/protocol_manifest.json`
+   - `Assets/Luna/Protocol/Schema/game.proto`
+   - `Assets/Luna/Protocol/Generated/Game.cs`
+   - `Assets/Luna/Protocol/game.desc`
+   - `Assets/Luna/Protocol/protocol_manifest.json`
 4. manifest 必须记录：
    - `source_repo=https://github.com/madongxin/LunaServer`
    - 实际兼容的 server commit
@@ -109,12 +109,12 @@
 6. Hello 成功后读取服务器返回的地图清单，按 `map_template_id` 找到 1001，校验 data version/hash；不存在或不匹配时禁止进图并展示稳定错误码。不要只依赖代码中的硬编码 fallback hash。
 7. `ApplyInnerPush` 显式处理 `SessionReplacedNotify`：停止重连、清理会话/远端实体、展示顶号原因。保留本地账号身份。
 8. 修复 Linux 脚本执行方式：提交正确 executable bit，或在所有 CI 调用处明确使用 `bash`。协议 job 不能再 `Permission denied`。
-9. 更新 `docs/GameMesh_Client_Foundation_Status.md` 中旧 HEAD、旧 hash 和“未提交收口”表述。
+9. 更新 `docs/Luna_Client_Foundation_Status.md` 中旧 HEAD、旧 hash 和“未提交收口”表述。
 
 验证：
 
 ```bash
-bash Tools/GameMesh/check_protocol_contract.sh /absolute/path/to/LunaServer
+bash Tools/Luna/check_protocol_contract.sh /absolute/path/to/LunaServer
 git diff --check
 git status --short --branch
 ```
@@ -233,15 +233,15 @@ C0 停止条件：schema、descriptor、manifest、生成代码任一不一致�
 ```bash
 git status --short --branch
 git rev-parse HEAD
-bash -n Tools/GameMesh/*.sh
-bash Tools/GameMesh/check_protocol_contract.sh /absolute/path/to/LunaServer
-Tools/GameMesh/run_editmode_tests.sh
-Tools/GameMesh/run_playmode_tests.sh
-Tools/GameMesh/build_integration_client.sh
-GAMEMESH_E2E_GATEWAY=1 \
-GAMEMESH_HOST=127.0.0.1 \
-GAMEMESH_PORT=8081 \
-Tools/GameMesh/run_two_clients_e2e.sh /absolute/path/to/GameMeshClient
+bash -n Tools/Luna/*.sh
+bash Tools/Luna/check_protocol_contract.sh /absolute/path/to/LunaServer
+Tools/Luna/run_editmode_tests.sh
+Tools/Luna/run_playmode_tests.sh
+Tools/Luna/build_integration_client.sh
+LUNA_E2E_GATEWAY=1 \
+LUNA_HOST=127.0.0.1 \
+LUNA_PORT=8081 \
+Tools/Luna/run_two_clients_e2e.sh /absolute/path/to/LunaClient
 git diff --check
 git status --short --branch
 ```

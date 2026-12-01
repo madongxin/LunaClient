@@ -7,7 +7,7 @@
 | 远端 | `git fetch` 成功，改之前与 `origin/main` 一致 |
 | Unity | `2022.3.62f3c1` |
 | 服务端 proto | `madongxin/LunaServer` `09dc21f78640b152291fb6adedffff1c0666b1af` |
-| 连接 | `GAMEMESH_E2E_GATEWAY` 未设置 |
+| 连接 | `LUNA_E2E_GATEWAY` 未设置 |
 
 ## 上一轮缺口
 

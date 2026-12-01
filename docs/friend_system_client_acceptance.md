@@ -1,6 +1,6 @@
 # 好友系统客户端验收
 
-本地与远端 `origin/main`：`44c675b`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议用本地 `Assets/GameMesh/Protocol/Schema/game.proto`，导出摘要 `47e6fbf6…`。LunaServer 仓库不在本工作区。
+本地与远端 `origin/main`：`44c675b`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议用本地 `Assets/Luna/Protocol/Schema/game.proto`，导出摘要 `47e6fbf6…`。LunaServer 仓库不在本工作区。
 
 结论：**部分通过**。EditMode 113/113 通过。双账号实机没有跑，不能写成已完成 E2E。
 
@@ -13,9 +13,9 @@
 | 搜索和申请 | `SearchAsync`、`ApplyAsync` | `FriendSearch`、`FriendApply` | 搜自己的 ID 或向自己申请不发请求。换角后的搜索回包不写入新角色 |
 | 同意 / 拒绝 / 删除 / 拉黑 | 对应 `*Async` | 对应 Req，带 `operation_id` | 业务结果返回后同样释放 id |
 | 推送 | `ApplyPush` | 四种好友 push | 删除之后迟到的在线推送不会把好友加回来 |
-| 登录和重连 | `GameMeshClient.ReconnectAsync` 调 `RefreshAfterLoginAsync` | `need_full_snapshot` 只拉世界快照，好友另拉三份列表 | 世界快照失败时仍拉好友。关系推送作废进行中的列表后，最多再补拉两次 |
+| 登录和重连 | `LunaClient.ReconnectAsync` 调 `RefreshAfterLoginAsync` | `need_full_snapshot` 只拉世界快照，好友另拉三份列表 | 世界快照失败时仍拉好友。关系推送作废进行中的列表后，最多再补拉两次 |
 | 切角色 | `Friends.Clear` 增加会话代次 | 迟到回包按代次丢弃 | 搜索回包也按代次丢掉。取消的列表刷新不替换旧快照 |
-| 推送确认 | `GameMeshClient` 的 `PushAckReq` | `push_ack` | 未改 |
+| 推送确认 | `LunaClient` 的 `PushAckReq` | `push_ack` | 未改 |
 | 私聊 / 备注 / 资料页 | 无私聊界面，无备注写接口，无他人资料页 | 无 | 未编造 |
 
 面板不是 Prefab。`BuildOnce` 只绑一次按钮。没有新增场景或 `.meta`。
@@ -52,13 +52,13 @@
 | C11 | 通过 | `ClearThenPush_DoesNotThrowOrRestoreOldFriend`。面板只在 `BuildOnce` 绑监听。未做切场景销毁的 PlayMode |
 | C12 | 通过 | `RetryableFriendError_ShowsLaterHint_AndDoesNotAutoResend`。可重试错误只写「稍后重试」，不再套 2.5 秒冷却。协议里没有 `ERR_NAME_AMBIGUOUS`，没有新增这个码 |
 | C13 | 通过 | `FormatLastOnline_RelativeBuckets_DoNotThrow`、`PresenceHold_KeepsLastStateUntilFriendListArrives` |
-| C14 | BLOCKED | `run_friends_e2e.ps1` 退出码 2。`GAMEMESH_E2E_GATEWAY` 未设置。PlayMode NOT RUN |
+| C14 | BLOCKED | `run_friends_e2e.ps1` 退出码 2。`LUNA_E2E_GATEWAY` 未设置。PlayMode NOT RUN |
 
 `git diff --check` 无输出。
 
 ## 双账号手工步骤
 
-环境变量 `GAMEMESH_E2E_GATEWAY=1`，然后运行 `Tools/GameMesh/run_friends_e2e.ps1`。脚本会起 A、B：
+环境变量 `LUNA_E2E_GATEWAY=1`，然后运行 `Tools/Luna/run_friends_e2e.ps1`。脚本会起 A、B：
 
 1. A 按 B 的 ID 搜索并申请。
 2. B 看到申请并同意。

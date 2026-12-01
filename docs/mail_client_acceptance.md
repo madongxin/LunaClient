@@ -1,6 +1,6 @@
 # 邮件系统客户端验收
 
-改之前本地 `main` 与 `origin/main` 都是 `ca04d0ba1b2e3e4e19b4ec1d83cf6e10c92557e1`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议以本地 `Assets/GameMesh/Protocol/Schema/game.proto` 为准，导出摘要 `47e6fbf688af61b31ad4d5e2ecf88a17e9891521ad9950bb79076456a87a8d1a`。本工作区没有 LunaServer，也没有读到服务端 `docs/mail_protocol_contract.md`。
+改之前本地 `main` 与 `origin/main` 都是 `ca04d0ba1b2e3e4e19b4ec1d83cf6e10c92557e1`。`git fetch --prune origin` 成功，没有新提交。Unity `2022.3.62f3c1`。协议以本地 `Assets/Luna/Protocol/Schema/game.proto` 为准，导出摘要 `47e6fbf688af61b31ad4d5e2ecf88a17e9891521ad9950bb79076456a87a8d1a`。本工作区没有 LunaServer，也没有读到服务端 `docs/mail_protocol_contract.md`。
 
 结论：**可联调，正式验收不通过**。客户端收藏权限和不确定领取的幂等键已按服务端词表对齐。没有背包权威接口，不能把「邮件已领取」写成道具已到账。没有双账号实机。
 
@@ -16,14 +16,14 @@
 | 详情 | 点列表走 `OpenAsync` | `MailGet`，需要时再 `MailRead` | 正文去掉尖括号后再画。附件没有本地图鉴时显示「未知物品」或「物品 #id」 |
 | 已读 / 收藏 / 删除 | `ReadAsync`、`FavoriteAsync`、`BatchReadAsync`、`BatchDeleteAsync` | 对应 Req，带幂等键 | 未收藏且有 `FAVORITE` 才显示「收藏」。已收藏且有 `UNFAVORITE` 才显示「取消收藏」。批量已读、删除的键按排序后的邮件 id 集合区分。超时不换键 |
 | 领取 | `ClaimAsync`、`BatchClaimAsync` | `MailClaim`、`MailBatchClaim` | 键带角色 id、操作和邮件 id。超时和 `STATE_SYNC_REQUIRED` 都不丢键。成功文案是「邮件已领取，背包尚未确认到账」。超过 20 封按 20 一组分批，每组键按这组 id 区分。失败项留在 `ClaimFailures` |
-| 登录 / 重连 | `GameMeshClient` 登录成功、已登录跳过、重连成功 | 摘要加列表 | 和好友刷新并列。世界快照失败时仍然拉邮箱 |
+| 登录 / 重连 | `LunaClient` 登录成功、已登录跳过、重连成功 | 摘要加列表 | 和好友刷新并列。世界快照失败时仍然拉邮箱 |
 | 换角 / 登出 | `Mail.Clear`，联调面板改玩家 ID 时同时清好友和邮箱 | 代次加一，刷新再对一下当时的角色 id | 旧角色回包不写入新角色。进行中的刷新只再补一轮，不并行开多轮 |
 | 推送 | `NotifyMailboxChanged` | `MailboxChanged` | 只触发一次防抖刷新，不在本地把红点加一 |
 | 写信 / 内网投递 | 界面上没有写信框 | `PlayerMailSend` 仍留在 `SendAsync`；`MailDeliver` 客户端不发 | V1 界面不调用写信。`SendAsync` 留给原有自动场景和 `MailSend_KeepsOperationIdUntilTerminal` |
 
 ## 调用和错误
 
-所有请求仍走 `GameMeshClient.RequestAsync`。成功要看响应的 `ok`，领取还要看 `MailClaimResult`。请求发出去不等于领取成功，也不等于道具已进背包。
+所有请求仍走 `LunaClient.RequestAsync`。成功要看响应的 `ok`，领取还要看 `MailClaimResult`。请求发出去不等于领取成功，也不等于道具已进背包。
 
 | 调用 | 失败时 |
 | --- | --- |
@@ -80,7 +80,7 @@
 | MAIL-21 | 通过 | `OverlappingRefresh_RunsOneExtraPass`。推送只防抖，不把红点加一 |
 | MAIL-22 | 环境阻塞 | 本仓库没有 `docs/mail_protocol_contract.md`。`allowed_actions` 按 `READ` / `CLAIM` / `FAVORITE` / `UNFAVORITE` / `DELETE` 做大小写不敏感精确匹配。双端联调未跑 |
 
-PlayMode **NOT RUN**。双账号 **BLOCKED**：没有邮件实机脚本，`GAMEMESH_E2E_GATEWAY` 未设置。
+PlayMode **NOT RUN**。双账号 **BLOCKED**：没有邮件实机脚本，`LUNA_E2E_GATEWAY` 未设置。
 
 `git diff --check` 无输出。
 

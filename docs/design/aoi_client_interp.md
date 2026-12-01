@@ -26,14 +26,14 @@ AOI 事件里没有格子半径字段，也没有每实体 `move_speed`。远程
 - 权威点是最新一次已接受的 MOVE/ENTER `position`（`_lastAuthorityX/Z`）。
 - 模型按上一段水平位移/时间差得到的速度 `MoveTowards` 该点，速度上限 10 m/s，单帧位移再被 `ClampRenderDelta` 限制在 0.05s。
 - 走到该点后停住，直到下一条 MOVE 或 LEAVE。
-- `RemotePoseBuffer` 深度为 2，线性插值实现还在，但 Update **没有**按缓冲时间取样。`GameMeshClientConfig.interpolationDelayMs = 280` 只写入 `_delay`，`PlaybackDelay()` 目前主要用于卡顿日志。
+- `RemotePoseBuffer` 深度为 2，线性插值实现还在，但 Update **没有**按缓冲时间取样。`LunaClientConfig.interpolationDelayMs = 280` 只写入 `_delay`，`PlaybackDelay()` 目前主要用于卡顿日志。
 
 因此：MOVE 间隔拉长或后一条晚到时，模型会在最新点上停住，下一条一到再突然动。这是当前实现，不是服务端停步。
 
 LEAVE：
 
 - `AoiWorld.ApplyDelta(op=3)` 按 PlayerId（EntityId 为 0 时也用 PlayerId）从表里删掉，并触发 `BodyRemoved`。
-- `GameMeshWorldBinder.OnBodyRemoved` 同一调用栈里 `HideNow` + `Destroy` 模型和名字板。
+- `LunaWorldBinder.OnBodyRemoved` 同一调用栈里 `HideNow` + `Destroy` 模型和名字板。
 - `SyncRemotes` 对表中已不存在的视图再删一次。
 - `PruneSilent`（约 25s）**不再**作为离视野删除。静默超时不能当 LEAVE 用。
 
@@ -63,7 +63,7 @@ LEAVE：
 - 不读 `vx`、`vz`、`move_start_ms`。
 - 不写死 AOI 半径。
 
-开关（建议全部放在 `GameMeshClientConfig`，默认关）：
+开关（建议全部放在 `LunaClientConfig`，默认关）：
 
 | 开关 | 默认 | 打开后 |
 |---|---|---|
@@ -285,7 +285,7 @@ LEAVE 不走插值取样。
 4. **对账与 LEAVE 重复**：第二次删除是空操作。
 5. 开关 `aoiReconcileEnabled` 默认关；关时忽略该消息。
 
-未验证：名单是全量还是增量、频率、是否含自己。这些要等服务端稿。实现阶段在 `ProtocolMapper` / `GameMeshClient.ApplyInnerPush` 加分支，不提前改 proto。
+未验证：名单是全量还是增量、频率、是否含自己。这些要等服务端稿。实现阶段在 `ProtocolMapper` / `LunaClient.ApplyInnerPush` 加分支，不提前改 proto。
 
 ---
 
@@ -360,20 +360,20 @@ LEAVE 不走插值取样。
 
 | 文件 | 改什么 |
 |---|---|
-| `Assets/GameMesh/Runtime/Bootstrap/GameMeshClientConfig.cs` | 开关与 delay/coast/buffer 配置，默认关 |
-| `Assets/GameMesh/Runtime/Aoi/RemotePoseBuffer.cs` | 环形序列、延迟取样、可选外推、generation、Clear |
-| `Assets/GameMesh/Runtime/Player/GameMeshWorldBinder.cs` | Update 改走取样；LEAVE 仍同步销毁；同帧重入复用；呈现层 0.4m/移速 |
-| `Assets/GameMesh/Runtime/Aoi/AoiModels.cs` | `Clear`/`PruneSilent` 也通知删除（快照不留幽灵） |
-| `Assets/GameMesh/Runtime/Aoi/AoiInterpMetrics.cs` | **新建** 指标 |
-| `Assets/GameMesh/Runtime/Aoi/AoiInterpDebugDraw.cs` | **新建** 可视化 |
-| `Assets/GameMesh/Tests/EditMode/AoiInterpBufferTests.cs` | **新建** F 节用例 |
-| `Assets/GameMesh/Tests/EditMode/AoiMapMailProtocolTests.cs` | LEAVE/同 seq 采样回归 |
+| `Assets/Luna/Runtime/Bootstrap/LunaClientConfig.cs` | 开关与 delay/coast/buffer 配置，默认关 |
+| `Assets/Luna/Runtime/Aoi/RemotePoseBuffer.cs` | 环形序列、延迟取样、可选外推、generation、Clear |
+| `Assets/Luna/Runtime/Player/LunaWorldBinder.cs` | Update 改走取样；LEAVE 仍同步销毁；同帧重入复用；呈现层 0.4m/移速 |
+| `Assets/Luna/Runtime/Aoi/AoiModels.cs` | `Clear`/`PruneSilent` 也通知删除（快照不留幽灵） |
+| `Assets/Luna/Runtime/Aoi/AoiInterpMetrics.cs` | **新建** 指标 |
+| `Assets/Luna/Runtime/Aoi/AoiInterpDebugDraw.cs` | **新建** 可视化 |
+| `Assets/Luna/Tests/EditMode/AoiInterpBufferTests.cs` | **新建** F 节用例 |
+| `Assets/Luna/Tests/EditMode/AoiMapMailProtocolTests.cs` | LEAVE/同 seq 采样回归 |
 
 对账（你确认协议后另开）：
 
 | 文件 | 改什么 |
 |---|---|
-| `ProtocolMapper` / `GameMeshClient.ApplyInnerPush` | 解析名单（不改字段号的前提下） |
+| `ProtocolMapper` / `LunaClient.ApplyInnerPush` | 解析名单（不改字段号的前提下） |
 | `AoiWorld` + binder | 对账删除 + 宽限 |
 
 不改：`LoadTestBot` 移动上行、心跳、`game.proto`、自己角色 `PlaceLocal`/`SendMoveAsync`。

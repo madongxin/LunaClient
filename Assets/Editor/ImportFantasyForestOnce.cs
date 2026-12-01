@@ -38,7 +38,7 @@ public static class ImportFantasyForestOnce
         EditorApplication.delayCall += Kickoff;
     }
 
-    [MenuItem("GameMesh/Import Fantasy Forest Environment")]
+    [MenuItem("Luna/Import Fantasy Forest Environment")]
     public static void ImportMenu()
     {
         SessionState.SetBool(SessionKey, false);
@@ -94,7 +94,7 @@ public static class ImportFantasyForestOnce
                 if (string.IsNullOrEmpty(token))
                 {
                     SessionState.SetBool(SessionKey, false);
-                    WriteStatus("FAIL no Editor access token after waiting. Sign in via Editor account icon, then GameMesh > Import Fantasy Forest Environment");
+                    WriteStatus("FAIL no Editor access token after waiting. Sign in via Editor account icon, then Luna > Import Fantasy Forest Environment");
                     return;
                 }
 
@@ -132,7 +132,7 @@ public static class ImportFantasyForestOnce
                         usedHost = host;
                 }
 
-                WriteStatus("FAIL asset 35361 is not downloadable yet. Add it to My Assets on the Asset Store, then rerun GameMesh > Import Fantasy Forest Environment");
+                WriteStatus("FAIL asset 35361 is not downloadable yet. Add it to My Assets on the Asset Store, then rerun Luna > Import Fantasy Forest Environment");
                 return;
             }
 

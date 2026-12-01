@@ -8,7 +8,7 @@
 | 改之前 HEAD | `eff72d02a678ec0e7970f72b78fe2f1ad42712ad` |
 | Unity | `2022.3.62f3c1` |
 | 协议 | 本地 `game.proto`，导出摘要 `47e6fbf688af61b31ad4d5e2ecf88a17e9891521ad9950bb79076456a87a8d1a` |
-| 连接 | `GAMEMESH_E2E_GATEWAY` 未设置。没有测试角色，没有 GameDB |
+| 连接 | `LUNA_E2E_GATEWAY` 未设置。没有测试角色，没有 GameDB |
 | 服务端合同 | 工作区里没有 `docs/mail_reward_integration_contract.md`，也没有 `docs/mail_e2e_runbook.md` |
 
 ## 这次实际跑过的测试
@@ -69,9 +69,9 @@ REWARD：BLOCKED 15，NOT_RUN 9，PASS 0，FAIL 0。EDGE：BLOCKED 8。阻断项
 
 ## 已改文件
 
-- `Assets/GameMesh/Runtime/Mail/MailClient.cs`
-- `Assets/GameMesh/Runtime/UI/MailScreen.cs`
-- `Assets/GameMesh/Tests/EditMode/MailClientTests.cs`
+- `Assets/Luna/Runtime/Mail/MailClient.cs`
+- `Assets/Luna/Runtime/UI/MailScreen.cs`
+- `Assets/Luna/Tests/EditMode/MailClientTests.cs`
 - `docs/mail_client_acceptance.md`
 - `docs/mail_reward_client_protocol_alignment.md`
 - `docs/mail_reward_client_e2e_report.md`
@@ -79,4 +79,4 @@ REWARD：BLOCKED 15，NOT_RUN 9，PASS 0，FAIL 0。EDGE：BLOCKED 8。阻断项
 
 ## 下一步
 
-服务端先冻结领取回执的字段号，并保证 `ALREADY_CLAIMED`、换键重试都返回首次 `claim_tx_id` 和 `asset_version_at_claim`。然后设置 `GAMEMESH_E2E_GATEWAY` 和两个隔离角色，再跑 REWARD-01 到 REWARD-24。
+服务端先冻结领取回执的字段号，并保证 `ALREADY_CLAIMED`、换键重试都返回首次 `claim_tx_id` 和 `asset_version_at_claim`。然后设置 `LUNA_E2E_GATEWAY` 和两个隔离角色，再跑 REWARD-01 到 REWARD-24。

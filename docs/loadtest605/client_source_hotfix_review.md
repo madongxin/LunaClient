@@ -34,4 +34,4 @@
 
 ## 没有做的事
 
-没有跑 605 人。没有读取 Gateway 的 `gamemesh_reply_soft_drop_total`。不能把这次超时全部归因于客户端队列，也不能说问题已经解决。
+没有跑 605 人。没有读取 Gateway 的 `luna_reply_soft_drop_total`。不能把这次超时全部归因于客户端队列，也不能说问题已经解决。

@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-namespace GameMesh.Editor
+namespace Luna.Editor
 {
     public static class EnterLiveServerOnce
     {
@@ -51,7 +51,7 @@ namespace GameMesh.Editor
             Run();
         }
 
-        [MenuItem("GameMesh/Connect Live Server Now")]
+        [MenuItem("Luna/Connect Live Server Now")]
         public static void RunMenu()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Flag));
@@ -61,8 +61,8 @@ namespace GameMesh.Editor
 
         static void PinLiveGateway()
         {
-            const string path = "Assets/GameMesh/Resources/GameMeshClientConfig.asset";
-            var cfg = AssetDatabase.LoadAssetAtPath<GameMesh.Bootstrap.GameMeshClientConfig>(path);
+            const string path = "Assets/Luna/Resources/LunaClientConfig.asset";
+            var cfg = AssetDatabase.LoadAssetAtPath<Luna.Bootstrap.LunaClientConfig>(path);
             if (cfg == null)
                 return;
             cfg.host = "124.222.244.169";
