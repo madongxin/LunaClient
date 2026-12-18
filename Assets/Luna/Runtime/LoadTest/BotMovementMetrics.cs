@@ -7,6 +7,65 @@ namespace Luna.LoadTest
 {
     public sealed class BotMovementMetrics
     {
+        // Measure completed writes on one bot's monotonic clock. Never bridge two bots.
+        private readonly object _movementLock = new object();
+        private long _lastWriteMs = -1;
+        private Samples _writeGaps;
+        private Samples _positionErrors;
+
+        private struct Samples
+        {
+            public long Count;
+            private double _sum;
+            private double _max;
+
+            public void Record(double value)
+            {
+                Count++;
+                _sum += value;
+                _max = Math.Max(_max, value);
+            }
+
+            public void Merge(Samples other)
+            {
+                Count += other.Count;
+                _sum += other._sum;
+                _max = Math.Max(_max, other._max);
+            }
+
+            public string Mean => Count == 0 ? null : (_sum / Count).ToString("0.######", CultureInfo.InvariantCulture);
+            public string Peak => Count == 0 ? null : _max.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+
+        public void NoteMoveWriteTime(long nowMs)
+        {
+            lock (_movementLock)
+            {
+                if (nowMs < 0 || nowMs < _lastWriteMs)
+                    return;
+                if (_lastWriteMs >= 0)
+                    _writeGaps.Record(nowMs - _lastWriteMs);
+                _lastWriteMs = nowMs;
+            }
+        }
+
+        public void NoteMovePositionError(float metres)
+        {
+            if (metres < 0 || float.IsNaN(metres) || float.IsInfinity(metres))
+                return;
+            lock (_movementLock)
+                _positionErrors.Record(metres);
+        }
+
+        private void SnapshotMovement(out Samples gaps, out Samples errors)
+        {
+            lock (_movementLock)
+            {
+                gaps = _writeGaps;
+                errors = _positionErrors;
+            }
+        }
+
         public int Planned;
         public int Sent;
         public int QueueAccepted;
@@ -576,6 +635,12 @@ namespace Luna.LoadTest
         {
             if (other == null)
                 return;
+            other.SnapshotMovement(out var gaps, out var errors);
+            lock (_movementLock)
+            {
+                _writeGaps.Merge(gaps);
+                _positionErrors.Merge(errors);
+            }
             Planned += other.Planned;
             Sent += other.Sent;
             QueueAccepted += other.QueueAccepted;
@@ -723,6 +788,7 @@ namespace Luna.LoadTest
         public string ToJson(string runId)
         {
             var inv = CultureInfo.InvariantCulture;
+            SnapshotMovement(out var gaps, out var errors);
             var sb = new StringBuilder(1280);
             sb.Append("{\n");
             sb.Append("  \"run_id\": \"").Append(runId ?? "").Append("\",\n");
@@ -811,6 +877,12 @@ namespace Luna.LoadTest
             sb.Append("  \"move_skipped_recovery_hold\": ").Append(SkippedRecoveryHold).Append(",\n");
             sb.Append("  \"move_paused\": ").Append(Paused).Append(",\n");
             sb.Append("  \"path_rejected\": ").Append(PathRejected).Append(",\n");
+            sb.Append("  \"move_write_gap_samples\": ").Append(gaps.Count.ToString(inv)).Append(",\n");
+            sb.Append("  \"move_write_gap_mean_ms\": ").Append(gaps.Mean ?? "null").Append(",\n");
+            sb.Append("  \"move_write_gap_max_ms\": ").Append(gaps.Peak ?? "null").Append(",\n");
+            sb.Append("  \"move_position_error_samples\": ").Append(errors.Count.ToString(inv)).Append(",\n");
+            sb.Append("  \"move_position_error_mean_m\": ").Append(errors.Mean ?? "null").Append(",\n");
+            sb.Append("  \"move_position_error_max_m\": ").Append(errors.Peak ?? "null").Append(",\n");
             sb.Append("  \"corrections\": ").Append(Corrections).Append(",\n");
             sb.Append("  \"heartbeat_ok\": ").Append(HeartbeatOk).Append(",\n");
             sb.Append("  \"heartbeat_fail\": ").Append(HeartbeatFail).Append(",\n");
@@ -894,12 +966,15 @@ namespace Luna.LoadTest
                    "move_start_to_write_ms_p50,move_start_to_write_ms_p95," +
                    "move_recv_to_callback_ms_p50,move_recv_to_callback_ms_p95," +
                    "aoi_enter,aoi_leave,aoi_move_events,aoi_unknown_move,aoi_leave_then_move,aoi_gap_skipped," +
-                   "aoi_visible_peak,aoi_visible_p50,aoi_visible_p95,aoi_visible_max";
+                   "aoi_visible_peak,aoi_visible_p50,aoi_visible_p95,aoi_visible_max," +
+                   "move_write_gap_samples,move_write_gap_mean_ms,move_write_gap_max_ms," +
+                   "move_position_error_samples,move_position_error_mean_m,move_position_error_max_m";
         }
 
         public string ToCsvRow()
         {
             var inv = CultureInfo.InvariantCulture;
+            SnapshotMovement(out var gaps, out var errors);
             return (LoopKind ?? "无数据") + "," +
                    (SparsePatrol ? "1" : "0") + "," +
                    ClusterSize + "," +
@@ -951,7 +1026,9 @@ namespace Luna.LoadTest
                    AoiVisiblePeak + "," +
                    AoiVisibleP50.ToString("0.###", inv) + "," +
                    AoiVisibleP95.ToString("0.###", inv) + "," +
-                   AoiVisibleMax.ToString("0.###", inv);
+                   AoiVisibleMax.ToString("0.###", inv) + "," +
+                   gaps.Count.ToString(inv) + "," + gaps.Mean + "," + gaps.Peak + "," +
+                   errors.Count.ToString(inv) + "," + errors.Mean + "," + errors.Peak;
         }
     }
 }

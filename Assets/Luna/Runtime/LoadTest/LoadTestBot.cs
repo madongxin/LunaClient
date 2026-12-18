@@ -1423,6 +1423,7 @@ namespace Luna.LoadTest
                     var dx = authority.x - sent.x;
                     var dz = authority.z - sent.z;
                     var dist = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (rsp.Ok && move.Ok) metrics.NoteMovePositionError(dist);
                     if (dist > 0.5f)
                     {
                         metrics.Corrections++;
@@ -1548,6 +1549,7 @@ namespace Luna.LoadTest
             {
                 Interlocked.Increment(ref metrics.Sent);
                 Interlocked.Increment(ref metrics.WriteCompleted);
+                metrics.NoteMoveWriteTime(writtenAtMs);
                 if (_moveStartedAtMs.TryRemove(requestSeq, out var startedAt))
                 {
                     var toWrite = writtenAtMs - startedAt;
