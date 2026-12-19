@@ -32,9 +32,13 @@ namespace Luna.Editor
             if (fps != null)
                 catalog.playerPrefab = fps;
 
+            var tinyHero = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Luna/Prefabs/PlayerTinyHero.prefab");
             var store = AssetDatabase.LoadAssetAtPath<GameObject>(StoreHumanoidPlayerBuilder.PrefabPath);
             var mixamo = AssetDatabase.LoadAssetAtPath<GameObject>(MixamoPlayerBuilder.PrefabPath);
-            catalog.thirdPersonArmature = store != null ? store : (mixamo != null ? mixamo : FindStarterPrefab("PlayerArmature"));
+            catalog.thirdPersonArmature = tinyHero != null ? tinyHero : (store != null ? store : (mixamo != null ? mixamo : FindStarterPrefab("PlayerArmature")));
+            var tinyHeroFemale = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Luna/Prefabs/PlayerTinyHeroFemale.prefab");
+            if (tinyHeroFemale != null)
+                catalog.thirdPersonFemaleArmature = tinyHeroFemale;
             catalog.thirdPersonFollowCamera = FindStarterPrefab("PlayerFollowCamera");
             catalog.thirdPersonMainCamera = FindStarterPrefab("MainCamera");
             EditorUtility.SetDirty(catalog);

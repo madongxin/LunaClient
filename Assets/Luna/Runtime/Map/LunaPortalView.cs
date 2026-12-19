@@ -166,7 +166,8 @@ namespace Luna.Map
 
         static Transform FindLocalPawn()
         {
-            var named = GameObject.Find("PlayerHumanoid")
+            var named = GameObject.Find("PlayerTinyHero")
+                        ?? GameObject.Find("PlayerHumanoid")
                         ?? GameObject.Find("PlayerMixamo")
                         ?? GameObject.Find("PlayerArmature")
                         ?? GameObject.Find("Player");

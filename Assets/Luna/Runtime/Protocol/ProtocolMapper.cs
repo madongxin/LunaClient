@@ -30,6 +30,9 @@ namespace Luna.Protocol
                 AttackSpeed = src.AttackSpeed,
                 StatsVersion = src.StatsVersion,
                 LifeState = string.IsNullOrEmpty(src.LifeState) ? "ALIVE" : src.LifeState,
+                HeroId = src.HeroId,
+                ProfessionId = src.ProfessionId != 0 ? src.ProfessionId : (src.HeroId == 2 ? 2u : 1u),
+                Gender = src.Gender,
                 FromServer = true
             };
         }
@@ -54,7 +57,14 @@ namespace Luna.Protocol
                 MapInstanceId = mapInstanceId,
                 Vx = src.Vx,
                 Vz = src.Vz,
-                MoveStartMs = src.MoveStartMs
+                MoveStartMs = src.MoveStartMs,
+                EntityType = src.EntityType,
+                TemplateId = src.TemplateId,
+                Mp = src.Mp,
+                MaxMp = src.MaxMp,
+                LifeState = string.IsNullOrEmpty(src.LifeState) ? "ALIVE" : src.LifeState,
+                HeroId = src.HeroId,
+                ProfessionId = src.ProfessionId
             };
         }
 
@@ -135,6 +145,8 @@ namespace Luna.Protocol
                     return rsp.Respawn?.ErrorCode ?? "";
                 case GameResponse.BodyOneofCase.Move:
                     return rsp.Move?.ErrorCode ?? "";
+                case GameResponse.BodyOneofCase.ReleaseSkill:
+                    return rsp.ReleaseSkill?.ErrorCode ?? "";
                 case GameResponse.BodyOneofCase.GetSelfProfile:
                     return rsp.GetSelfProfile?.ErrorCode ?? "";
                 case GameResponse.BodyOneofCase.PlayerMailSend:
@@ -177,6 +189,8 @@ namespace Luna.Protocol
                     return rsp.FriendUnblock?.ErrorCode ?? "";
                 case GameResponse.BodyOneofCase.FriendBlockList:
                     return rsp.FriendBlockList?.ErrorCode ?? "";
+                case GameResponse.BodyOneofCase.SelectHero:
+                    return rsp.SelectHero?.ErrorCode ?? "";
                 default:
                     return "";
             }

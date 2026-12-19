@@ -58,6 +58,50 @@ namespace Luna.Auth
 
         const string MapInstanceKey = "Luna.LastMapInstanceId";
         const string MapTemplateKey = "Luna.LastMapTemplateId";
+        const string GenderKey = "Luna.CharacterGender";
+        const string HeroIdKey = "Luna.HeroId";
+
+        /// <summary>
+        /// 统一读取本地选角 HeroId（0 男勇者，1 女勇者，2 弓箭手）。
+        /// 首次读取时自动兼容迁移旧版 PlayerPrefs["Luna.CharacterGender"]，不丢旧玩家选择。
+        /// </summary>
+        public static uint LoadHeroId()
+        {
+            if (PlayerPrefs.HasKey(HeroIdKey))
+                return Luna.Player.HeroCatalog.NormalizeHeroId(PlayerPrefs.GetInt(HeroIdKey, 0));
+            if (PlayerPrefs.HasKey(GenderKey))
+            {
+                var migrated = Luna.Player.HeroCatalog.NormalizeHeroId(PlayerPrefs.GetInt(GenderKey, 0));
+                PlayerPrefs.SetInt(HeroIdKey, (int)migrated);
+                PlayerPrefs.Save();
+                return migrated;
+            }
+            return Luna.Player.HeroCatalog.HeroMaleWarrior;
+        }
+
+        public static void SaveHeroId(uint heroId)
+        {
+            var clamped = Luna.Player.HeroCatalog.NormalizeHeroId((int)heroId);
+            PlayerPrefs.SetInt(HeroIdKey, (int)clamped);
+            PlayerPrefs.SetInt(GenderKey, (int)clamped);
+            PlayerPrefs.Save();
+        }
+
+        public static bool HasSavedHeroId()
+        {
+            return PlayerPrefs.HasKey(HeroIdKey) || PlayerPrefs.HasKey(GenderKey);
+        }
+
+        /// <summary>保留旧接口兼容，委托至 HeroId。</summary>
+        public static int LoadGender()
+        {
+            return (int)LoadHeroId();
+        }
+
+        public static void SaveGender(int gender)
+        {
+            SaveHeroId(Luna.Player.HeroCatalog.NormalizeHeroId(gender));
+        }
 
         public static void SaveLastMap(ulong templateId, ulong instanceId)
         {

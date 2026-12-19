@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1a4c9f8b23d47f1a809c5e2d6b3417a, type: 3}
+  m_Name: LoginCampConfig
+  m_EditorClassIdentifier: 
+  pineA: {fileID: 2503636403554334455, guid: 451d860cead90b64bbbab1639909594c, type: 3}
+  pineB: {fileID: 1127992084609228112, guid: 34776a9356ed54141bf7fed4fded28a0, type: 3}
+  pineC: {fileID: 1722164173232303198, guid: 942660f4ebcf9cd438f45122b0ad63eb, type: 3}
+  conifer: {fileID: 4012337630082778474, guid: cce4d8667f2436a479759f07084d8ff4, type: 3}
+  fantasyTree: {fileID: 1148613061152340, guid: eded051879df4c147b9010199d240258,
+    type: 3}
+  rockA: {fileID: 1338854965163658714, guid: dd1cb49c7d40bfb44a9b4201f7f74b6c, type: 3}
+  rockB: {fileID: 185186776739890662, guid: e71b98edf7da4b448bc6ae07b82d6935, type: 3}
+  rockOvergrownA: {fileID: 7852789787880968506, guid: 957579ed33eb22040bb203c8100f624f,
+    type: 3}
+  rockOvergrownB: {fileID: 5378006302162387446, guid: 5e1b58f75618fc340baeccee09741a0e,
+    type: 3}
+  bushA: {fileID: 6011036630121576164, guid: 0ec1c69bd47ad864f96cc2b516f6cd4b, type: 3}
+  bushB: {fileID: 2803505663424749585, guid: b273de0d6e5818a4cb3195ce4f376ccb, type: 3}
+  fernA: {fileID: 2085449277718671952, guid: 6629880e46886724fa0107d3035304e6, type: 3}
+  fernB: {fileID: 4798742950742889349, guid: 5e7ace55a7bfd0d4f9ba3c05024e9d79, type: 3}
+  grassA: {fileID: 398929321252300881, guid: 4e6885e0d11bd224fa27617a4657c329, type: 3}
+  grassB: {fileID: 1245006558584958560, guid: 7b3e6db10d22f504dbc606110b2cb5e7, type: 3}
+  shrub: {fileID: 1565408744048187519, guid: e6fd4411c0e008642b42a086f0d297ca, type: 3}
+  cfxrFire: {fileID: 6294508013172393196, guid: 043176b6a68be2b43b073aaaa4782c7d,
+    type: 3}
+  cfxrSparks: {fileID: 763799897560185588, guid: 798157bad7358b04499c9d71cd3c0d9b,
+    type: 3}
+  cfxrSmoke: {fileID: 8656522925564163052, guid: e509867be4f82f246a95eca1ee5a2d61,
+    type: 3}
+  cfxrAmbientGlows: {fileID: 4364354964670000192, guid: 3801a320e9ae1bf44a14efa194c86c3f,
+    type: 3}
+  cfxrLightGlow: {fileID: 1590415177872986601, guid: acdb90624a404aa438447006f1026065,
+    type: 3}
+  maleWarriorFx: {fileID: 3802302459956397560, guid: b3416c8b2e3c7804b8c061dc4a36fc43,
+    type: 3}
+  femaleWarriorFx: {fileID: 3280519133390621005, guid: a71be3e7990efb040a07565c43cbb198,
+    type: 3}
+  archerWindFx: {fileID: 3696007233179127096, guid: c248f95ffea8b8543bc7ad0fffe0216d,
+    type: 3}
+  maleHeroPrefab: {fileID: 8256662615942453847, guid: 787ec2ccbf0697243a4a6af5349556ea,
+    type: 3}
+  femaleHeroPrefab: {fileID: 5411643933459561771, guid: 2f879dad56cfc4b4b90b018812e0c7e6,
+    type: 3}
+  archerHeroPrefab: {fileID: 3363359342734663890, guid: 56a88b6bc5ba4db4abea35b541bfa2e7,
+    type: 3}
+  windAmbience: {fileID: 8300000, guid: d8003de4be5900347a2c96ef75315675, type: 3}
+  uiClickSfx: {fileID: 8300000, guid: 3f01be6994a0ab6448a945dbdd9b3cda, type: 3}
+  uiHoverSfx: {fileID: 8300000, guid: a533219934975884e81c1add37af9930, type: 3}
+  uiConfirmSfx: {fileID: 8300000, guid: 179db782f1044bc48b9dff5d487c4bef, type: 3}
+  footstepA: {fileID: 8300000, guid: 72f526a6a9890f643a88e85a61c86c8a, type: 3}
+  footstepB: {fileID: 8300000, guid: 85016e0f2b01da248b9663dd49a161b0, type: 3}
+  archerPowerShotSfx: {fileID: 8300000, guid: 0cacf9e8e361eb24e9101b28422f7c08, type: 3}
+  archerVolleySfx: {fileID: 8300000, guid: 7a0479c7c60da2d45b93a1af1afe6c1e, type: 3}
+  stageWorldOrigin: {x: 0, y: 520, z: 0}
+  openingDuration: 4.6
+  cameraBlendSeconds: 0.85
+  nightSkyZenith: {r: 0.039215688, g: 0.06666667, b: 0.15686275, a: 1}
+  nightSkyHorizon: {r: 0.08627451, g: 0.1882353, b: 0.28235295, a: 1}
+  nightFogColor: {r: 0.05490196, g: 0.11764706, b: 0.19607843, a: 1}
+  moonLightColor: {r: 0.7254902, g: 0.85882354, b: 1, a: 1}
+  campFireColor: {r: 1, g: 0.5686275, b: 0.21960784, a: 1}

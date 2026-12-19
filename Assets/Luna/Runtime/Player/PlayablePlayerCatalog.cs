@@ -7,6 +7,7 @@ namespace Luna.Player
     {
         public GameObject playerPrefab;
         public GameObject thirdPersonArmature;
+        public GameObject thirdPersonFemaleArmature;
         public GameObject thirdPersonFollowCamera;
         public GameObject thirdPersonMainCamera;
     }

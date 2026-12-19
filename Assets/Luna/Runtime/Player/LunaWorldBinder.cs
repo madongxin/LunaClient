@@ -1,5 +1,6 @@
 using Luna.Aoi;
 using Luna.Bootstrap;
+using Luna.Combat;
 using Luna.Map;
 using Luna.Network;
 using Luna.Protocol;
@@ -34,6 +35,19 @@ namespace Luna.Player
         const float MapFloorY = -37.5f;
 
         public int RemoteViewCount => _views.Count;
+        public Transform LocalPawn => _local;
+
+        public bool TryGetRemoteTransform(ulong playerId, out Transform remoteTransform)
+        {
+            if (_views.TryGetValue(playerId, out var view) && view != null &&
+                !view.Hidden && !view.Fading && view.HasModel && view.gameObject.activeInHierarchy)
+            {
+                remoteTransform = view.transform;
+                return true;
+            }
+            remoteTransform = null;
+            return false;
+        }
 
         public bool TryLocalPosition(out Vector3 position)
         {
@@ -256,7 +270,8 @@ namespace Luna.Player
                 return;
             }
 
-            var named = GameObject.Find("PlayerHumanoid")
+            var named = GameObject.Find("PlayerTinyHero")
+                ?? GameObject.Find("PlayerHumanoid")
                 ?? GameObject.Find("PlayerMixamo")
                 ?? GameObject.Find("PlayerArmature")
                 ?? GameObject.Find("Player");
@@ -510,6 +525,8 @@ namespace Luna.Player
             // FindView and Apply; it does not Spawn another model.
             foreach (var kv in client.Aoi.Entities)
             {
+                if (kv.Value.IsMonster)
+                    continue;
                 var bodyId = AoiWorld.BodyId(kv.Value.EntityId, kv.Value.PlayerId);
                 if (bodyId == 0)
                     bodyId = kv.Key;
@@ -876,8 +893,11 @@ namespace Luna.Player
         float _labelMaxHp = -1f;
         TextMesh _label;
         Animator _anim;
+        ArcherPresentation _archer;
         Transform _model;
         Renderer[] _modelRenderers;
+        uint _desiredHeroId;
+        uint _attachedHeroId = uint.MaxValue;
         float _nextGroundAlignAt;
         int _speedId;
         int _groundedId;
@@ -913,13 +933,14 @@ namespace Luna.Player
 
             var labelGo = new GameObject("Name");
             labelGo.transform.SetParent(go.transform, false);
-            labelGo.transform.localPosition = new Vector3(0f, 2.3f, 0f);
+            labelGo.transform.localPosition = new Vector3(0f, 4.0f, 0f);
             view._label = labelGo.AddComponent<TextMesh>();
             view._label.characterSize = 0.12f;
             view._label.anchor = TextAnchor.LowerCenter;
             view._label.alignment = TextAlignment.Center;
             view._label.fontSize = 48;
             view._label.color = view._color;
+            view._desiredHeroId = HeroCatalog.NormalizeHeroId((int)state.HeroId);
             view.Apply(state);
             if (attachModel)
                 view.TryAttachModel();
@@ -932,11 +953,61 @@ namespace Luna.Player
             return view;
         }
 
+        void DetachCurrentModel()
+        {
+            if (_model != null)
+            {
+                Object.Destroy(_model.gameObject);
+                _model = null;
+            }
+            if (_archer != null)
+            {
+                Object.Destroy(_archer);
+                _archer = null;
+            }
+            var staleHeroAnim = GetComponent<HeroCombatAnimator>();
+            if (staleHeroAnim != null)
+                Object.Destroy(staleHeroAnim);
+            _anim = null;
+            _modelRenderers = null;
+            HasModel = false;
+            _attachedHeroId = uint.MaxValue;
+        }
+
         public bool TryAttachModel()
         {
-            if (HasModel)
+            if (HasModel && _attachedHeroId == _desiredHeroId)
                 return false;
-            var prefab = VisualPrefab();
+            if (HasModel)
+                DetachCurrentModel();
+
+            var def = HeroCatalog.Get(_desiredHeroId);
+            if (def.UsesArcherPresentation)
+            {
+                try
+                {
+                    var ap = ArcherPresentation.AttachRemote(gameObject, 1.5f);
+                    if (ap == null || ap.BodyTransform == null)
+                        return false;
+                    _archer = ap;
+                    _model = ap.BodyTransform;
+                    _anim = null; // 由 ArcherPresentation 自身驱动 Archer.controller，避免剑士参数告警
+                    _modelRenderers = ap.BodyTransform.GetComponentsInChildren<Renderer>(true);
+                    RemovePrimitiveVisuals();
+                    HasModel = _modelRenderers != null && _modelRenderers.Length > 0;
+                    _attachedHeroId = _desiredHeroId;
+                    if (_label != null)
+                        _label.transform.localPosition = new Vector3(0f, def.NameplateHeight, 0f);
+                    return HasModel;
+                }
+                catch (System.Exception ex)
+                {
+                    LunaLog.Warn("remote archer model failed " + ex.Message);
+                    return false;
+                }
+            }
+
+            var prefab = VisualPrefab(def.Gender == 1);
             if (prefab == null)
                 return false;
             try
@@ -945,7 +1016,7 @@ namespace Luna.Player
                 visual.name = "Model";
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
-                visual.transform.localScale = Vector3.one;
+                visual.transform.localScale = prefab.transform.localScale * 2.0f;
                 StripGameplay(visual);
                 visual.AddComponent<RemoteAnimEventSink>();
                 BindAnimator(visual.GetComponentInChildren<Animator>(true));
@@ -963,6 +1034,9 @@ namespace Luna.Player
                 _model = visual.transform;
                 _modelRenderers = visual.GetComponentsInChildren<Renderer>(true);
                 HasModel = _modelRenderers.Length != 0;
+                _attachedHeroId = _desiredHeroId;
+                if (_label != null)
+                    _label.transform.localPosition = new Vector3(0f, def.NameplateHeight, 0f);
                 return HasModel;
             }
             catch (System.Exception ex)
@@ -1009,10 +1083,14 @@ namespace Luna.Player
             _motionSpeedId = Animator.StringToHash("MotionSpeed");
         }
 
-        static GameObject VisualPrefab()
+        static GameObject VisualPrefab(bool isFemale = false)
         {
             var catalog = Resources.Load<PlayablePlayerCatalog>("PlayablePlayerCatalog");
-            return catalog != null ? catalog.thirdPersonArmature : null;
+            if (catalog == null)
+                return null;
+            if (isFemale && catalog.thirdPersonFemaleArmature != null)
+                return catalog.thirdPersonFemaleArmature;
+            return catalog.thirdPersonArmature;
         }
 
         static void StripGameplay(GameObject root)
@@ -1085,6 +1163,11 @@ namespace Luna.Player
             _catchupActive = false;
             _teleportGapActive = false;
             _underrunActive = false;
+            if (_archer != null)
+            {
+                _archer.SetDead(false);
+                _archer.SetStunned(false);
+            }
             if (_label != null)
                 _label.gameObject.SetActive(false);
             gameObject.SetActive(false);
@@ -1113,6 +1196,15 @@ namespace Luna.Player
                 _playerId = state.PlayerId;
             else if (_playerId == 0)
                 _playerId = EntityId;
+            var nextHero = HeroCatalog.NormalizeHeroId((int)state.HeroId);
+            _desiredHeroId = nextHero;
+            if (HasModel && _attachedHeroId != _desiredHeroId)
+                TryAttachModel();
+            if (_archer != null)
+            {
+                _archer.SetDead(false);
+                _archer.SetStunned(false);
+            }
             if (_label != null)
                 _label.gameObject.SetActive(true);
             if (!gameObject.activeSelf)
@@ -1189,6 +1281,23 @@ namespace Luna.Player
             UpdateLabel(state);
             if (state.PlayerId != 0)
                 _playerId = state.PlayerId;
+            var nextHero = HeroCatalog.NormalizeHeroId((int)state.HeroId);
+            if (nextHero != _desiredHeroId)
+            {
+                _desiredHeroId = nextHero;
+                if (HasModel && _attachedHeroId != _desiredHeroId)
+                    TryAttachModel();
+            }
+            var isDead = string.Equals(state.LifeState, "DEAD", System.StringComparison.OrdinalIgnoreCase) ||
+                         (state.MaxHp > 0 && state.Hp <= 0);
+            if (_archer != null)
+                _archer.SetDead(isDead);
+            else
+            {
+                var hca = GetComponent<HeroCombatAnimator>();
+                if (hca != null)
+                    hca.SyncDeadState(isDead);
+            }
             if (state.PoseEpoch != _poseEpoch)
             {
                 _poseEpoch = state.PoseEpoch;
@@ -1482,17 +1591,8 @@ namespace Luna.Player
                         1f - Mathf.Exp(-renderDt * 8f));
                 }
 
-                var walkingEx = _chaseMetersPerSec > 0.05f;
-                var animTargetEx = walkingEx
-                    ? (_locomotionSpeed > 0.15f ? _locomotionSpeed : 6f)
-                    : 0f;
-                _animSpeed = Mathf.MoveTowards(_animSpeed, animTargetEx, renderDt * 8f);
-                if (_anim != null)
-                {
-                    _anim.SetBool(_groundedId, true);
-                    _anim.SetFloat(_speedId, _animSpeed);
-                    _anim.SetFloat(_motionSpeedId, _animSpeed > 0.2f ? 1f : 0f);
-                }
+                var actualSpeedEx = new Vector2(_extrapVx, _extrapVz).magnitude;
+                DriveLocomotionAnimator(actualSpeedEx, actualSpeedEx > 0.12f, renderDt);
 
                 if (Time.unscaledTime >= _nextGroundAlignAt)
                 {
@@ -1500,6 +1600,7 @@ namespace Luna.Player
                     AlignModelToGround();
                 }
 
+                UpdateLabelBillboard();
                 return;
             }
 
@@ -1571,22 +1672,11 @@ namespace Luna.Player
                     new Vector3(_lastAuthorityX, next.y, _lastAuthorityZ), coasting, _color);
             }
 
-            // Run while the body is still walking to the MOVE point. After it arrives, keep the
-            // clip across the short gap until the next sample so it does not flicker to idle.
-            var walking = (planar > 0.08f && _chaseMetersPerSec > 0.05f) || coasting;
-            var animTarget = 0f;
-            if (walking)
-                animTarget = _locomotionSpeed > 0.15f ? _locomotionSpeed : 6f;
-            else if (_locomotionSpeed > 0.15f && Time.unscaledTime <= _locomotionUntil)
-                animTarget = _locomotionSpeed;
-            _animSpeed = Mathf.MoveTowards(_animSpeed, animTarget, renderDt * 8f);
-
-            if (_anim != null)
-            {
-                _anim.SetBool(_groundedId, true);
-                _anim.SetFloat(_speedId, _animSpeed);
-                _anim.SetFloat(_motionSpeedId, _animSpeed > 0.2f ? 1f : 0f);
-            }
+            // Match locomotion animation speed directly to actual rendered XZ movement speed
+            // so bots never skate or moonwalk across the terrain.
+            var actualPlanarSpeed = new Vector2(_velocity.x, _velocity.z).magnitude;
+            var walking = actualPlanarSpeed > 0.15f || (planar > 0.08f && _chaseMetersPerSec > 0.12f) || coasting;
+            DriveLocomotionAnimator(actualPlanarSpeed, walking, renderDt);
 
             if (Time.unscaledTime >= _nextGroundAlignAt)
             {
@@ -1594,12 +1684,59 @@ namespace Luna.Player
                 AlignModelToGround();
             }
 
+            UpdateLabelBillboard();
+        }
+
+        void UpdateLabelBillboard()
+        {
             if (_label == null)
                 return;
             var cam = MainCameraThisFrame();
             if (cam != null)
                 _label.transform.rotation = Quaternion.LookRotation(
                     _label.transform.position - cam.transform.position);
+        }
+
+        void DriveLocomotionAnimator(float actualPlanarSpeed, bool walking, float renderDt)
+        {
+            var targetSpeed = 0f;
+            if (walking)
+            {
+                // Prefer real rendered speed; fall back to step speed across tiny AOI gaps
+                var speedNow = actualPlanarSpeed > 0.2f ? actualPlanarSpeed : _locomotionSpeed;
+                targetSpeed = Mathf.Clamp(speedNow, 1.5f, 8.5f);
+                _locomotionUntil = Time.unscaledTime + 0.18f;
+            }
+            else if (_locomotionSpeed > 0.2f && Time.unscaledTime <= _locomotionUntil)
+            {
+                targetSpeed = Mathf.Clamp(_locomotionSpeed * 0.5f, 0f, 3.5f);
+            }
+
+            var blendK = 1f - Mathf.Exp(-14f * renderDt);
+            _animSpeed = Mathf.Lerp(_animSpeed, targetSpeed, blendK);
+            if (_animSpeed < 0.08f && targetSpeed <= 0.01f)
+                _animSpeed = 0f;
+
+            if (_anim == null)
+                return;
+
+            _anim.SetBool(_groundedId, true);
+            _anim.SetFloat(_speedId, _animSpeed);
+            _anim.SetFloat(_motionSpeedId, _animSpeed > 0.15f ? 1f : 0f);
+
+            // Scale playback speed proportionally to real ground speed ONLY in locomotion state
+            // (never distort combat slash/cast animation speed).
+            var st = _anim.GetCurrentAnimatorStateInfo(0);
+            if (!_anim.IsInTransition(0) && st.IsName("Idle Walk Run Blend") && _animSpeed > 0.25f)
+            {
+                // TinyHero at 2.5x scale naturally strides ~3.4 m/s in Walk and ~7.2 m/s in Sprint
+                var refStride = _animSpeed < 4.5f ? 3.4f : 7.2f;
+                _anim.speed = Mathf.Clamp(_animSpeed / refStride, 0.72f, 1.75f);
+            }
+            else
+            {
+                _anim.speed = 1f;
+            }
         }
 
         // Run clip thresholds in the third-person blend tree: walk at 2, run at 6.
@@ -1667,40 +1804,18 @@ namespace Luna.Player
 
         void AlignModelToGround()
         {
-            if (_model == null || _modelRenderers == null || _modelRenderers.Length == 0)
+            if (_model == null)
                 return;
-            var any = false;
-            var bounds = new Bounds();
-            for (var i = 0; i < _modelRenderers.Length; i++)
-            {
-                var renderer = _modelRenderers[i];
-                if (renderer == null || !renderer.enabled)
-                    continue;
-                if (!any)
-                {
-                    bounds = renderer.bounds;
-                    any = true;
-                }
-                else
-                    bounds.Encapsulate(renderer.bounds);
-            }
-
-            if (!any)
-                return;
-            var surface = GroundY(transform.position.x, transform.position.z, transform.position.y);
-            var extra = surface - bounds.min.y + 0.04f;
-            if (extra > -0.12f && extra < 0.06f)
-                return;
-            var local = _model.localPosition;
-            // Pull deep sinks up in one step; small errors ease in.
-            var step = Mathf.Abs(extra) > 0.4f ? extra : extra * 0.7f;
-            local.y = Mathf.Clamp(local.y + step, -0.2f, 2.2f);
-            _model.localPosition = local;
+            // TinyHero/armature prefabs have their feet authored cleanly at local y = 0.
+            // Pushing _model.localPosition.y up from animated renderer bounds caused bots to
+            // float up to +2.2m in mid-air during swings/slopes. Keep feet locked to terrain!
+            if (_model.localPosition.sqrMagnitude > 0.0001f)
+                _model.localPosition = Vector3.zero;
             if (_label != null)
-                _label.transform.localPosition = new Vector3(0f, Mathf.Max(2.15f, local.y + 1.9f), 0f);
+                _label.transform.localPosition = new Vector3(0f, HeroCatalog.Get(_desiredHeroId).NameplateHeight, 0f);
         }
 
-        const float FootClearance = 0.08f;
+        const float FootClearance = 0.0f;
 
         static float GroundY(float x, float z, float fallback)
         {

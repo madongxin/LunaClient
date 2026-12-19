@@ -1,3 +1,4 @@
+using Luna.Bootstrap;
 using Luna.Map;
 using Luna.UI;
 using Unity.FPS.Game;
@@ -21,6 +22,7 @@ namespace Luna.Player
         static readonly string[] ExploreScenes = { "TerrainDemoScene", "demoScene_free" };
         static readonly string[] ArmaturePaths =
         {
+            "Assets/Luna/Prefabs/PlayerTinyHero.prefab",
             "Assets/Luna/Prefabs/PlayerHumanoid.prefab",
             "Assets/Mixamo/Prefabs/PlayerMixamo.prefab",
             "Assets/StarterAssets/ThirdPersonController/Prefabs/PlayerArmature.prefab",
@@ -41,9 +43,15 @@ namespace Luna.Player
 
         float _hintUntil;
         bool _thirdPerson;
+        bool _spawned;
+        int _currentHeroId = -1;
+        LunaClient _subscribedClient;
         Component _starterInput;
         Behaviour _playerInput;
-        string _modeHint = "第一人称 FPS";
+        FreeOrbitCamera _freeOrbitCam;
+        GameObject _activePlayer;
+        GameObject _mainCamGo;
+        string _modeHint = "自由视角";
         readonly System.Collections.Generic.List<GameObject> _keep = new System.Collections.Generic.List<GameObject>();
 
         public static bool IsExploreScene => IsExploreSceneName(SceneManager.GetActiveScene().name);
@@ -102,8 +110,85 @@ namespace Luna.Player
             if (FindObjectOfType<GameFlowManager>() == null)
                 new GameObject("GameFlowManager").AddComponent<GameFlowManager>();
 
-            var spawn = ResolveSpawn();
-            _thirdPerson = TrySpawnThirdPerson(spawn);
+            StopCinematics();
+
+            // If CharacterSelectLoginFlow is open, wait for the player to pick a hero & login
+            if (CharacterSelectLoginFlow.IsOpen)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+
+            EnsureProfileSubscription();
+            var initialHero = LunaClient.Instance != null && LunaClient.Instance.Session.HasIdentity
+                ? (int)LunaClient.Instance.Session.Attributes.HeroId
+                : (int)Luna.Auth.LocalIdentityStore.LoadHeroId();
+            SpawnOrSwitchHero(initialHero);
+        }
+
+        void OnDestroy()
+        {
+            if (_subscribedClient != null)
+            {
+                _subscribedClient.ProfileUpdated -= OnServerProfileUpdated;
+                _subscribedClient = null;
+            }
+        }
+
+        void EnsureProfileSubscription()
+        {
+            var client = LunaClient.Instance;
+            if (client == null || client == _subscribedClient)
+                return;
+            if (_subscribedClient != null)
+                _subscribedClient.ProfileUpdated -= OnServerProfileUpdated;
+            _subscribedClient = client;
+            _subscribedClient.ProfileUpdated += OnServerProfileUpdated;
+        }
+
+        void OnServerProfileUpdated(PlayerAttributeSnapshot attrs)
+        {
+            if (!_spawned || CharacterSelectLoginFlow.IsOpen)
+                return;
+            var serverHero = (int)HeroCatalog.NormalizeHeroId((int)attrs.HeroId);
+            if (_currentHeroId != serverHero)
+                SpawnOrSwitchHero(serverHero);
+        }
+
+        public void SpawnOrSwitchGender(bool isFemale) => SpawnOrSwitchHero(isFemale ? 1 : 0);
+
+        public void SpawnOrSwitchHero(int heroId)
+        {
+            heroId = (int)HeroCatalog.NormalizeHeroId(heroId);
+            _currentHeroId = heroId;
+            var prevYaw = 0f;
+            var prevPitch = 18f;
+            var prevDist = 7.2f;
+            var hadCam = _freeOrbitCam != null;
+            if (hadCam)
+            {
+                prevYaw = _freeOrbitCam.Yaw;
+                prevPitch = _freeOrbitCam.Pitch;
+                prevDist = _freeOrbitCam.Distance;
+            }
+
+            Pose spawn;
+            if (_activePlayer != null)
+            {
+                spawn = new Pose(_activePlayer.transform.position, _activePlayer.transform.rotation);
+                _keep.Remove(_activePlayer);
+                Destroy(_activePlayer);
+                _activePlayer = null;
+                _starterInput = null;
+                _playerInput = null;
+            }
+            else
+            {
+                spawn = ResolveSpawn();
+            }
+
+            _thirdPerson = TrySpawnThirdPerson(spawn, heroId, hadCam, prevYaw, prevPitch, prevDist);
             if (!_thirdPerson)
                 SpawnFpsPlayer(spawn);
 
@@ -115,18 +200,22 @@ namespace Luna.Player
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            _spawned = true;
             _hintUntil = Time.unscaledTime + HintSeconds;
         }
 
         void Update()
         {
+            EnsureProfileSubscription();
+            if (!_spawned || CharacterSelectLoginFlow.IsOpen)
+                return;
             DriveStarterMove();
             SyncLookCursor();
         }
 
         void SyncLookCursor()
         {
-            if (!_thirdPerson)
+            if (!_thirdPerson || _freeOrbitCam != null)
                 return;
             if (CursorCapture.BlocksGameInput || Input.GetKey(KeyCode.Escape))
             {
@@ -140,17 +229,28 @@ namespace Luna.Player
             Cursor.visible = !holdLook;
         }
 
+        string _skillHint = "Q/1 剑气斩 | 2 冰霜爆裂 | 3 暴风旋风 | 4/R 陨星天火";
+
         void OnGUI()
         {
-            if (Time.unscaledTime > _hintUntil)
+            if (Time.unscaledTime > _hintUntil || LunaGameHud.Instance != null)
                 return;
-            var text = _modeHint + "    WASD 移动    Shift 冲刺    空格 跳跃    按住右键转视角（松开即停）\nF2 联调面板";
-            GUI.Label(new Rect(18f, Screen.height - 64f, 780f, 48f), text);
+            var freeState = _freeOrbitCam != null && _freeOrbitCam.ContinuousFreeLook ? "自由转动(开)" : "按住右键拖转";
+            var text = _modeHint + "    [" + freeState + " / V切换]    滚轮缩放视距    WASD移动    空格跳跃\n" +
+                       _skillHint + "  |  F2 联调面板";
+            GUI.Label(new Rect(18f, Screen.height - 64f, 920f, 48f), text);
         }
 
-        bool TrySpawnThirdPerson(Pose spawn)
+        const float HeroRuntimeScaleMultiplier = 2.0f;
+
+        bool TrySpawnThirdPerson(Pose spawn, int heroId, bool keepCamAngles = false,
+            float camYaw = 0f, float camPitch = 18f, float camDist = 10.0f)
         {
-            var armaturePrefab = LoadFromCatalog(c => c.thirdPersonArmature) ?? LoadEditorPrefab(ArmaturePaths);
+            var heroDef = HeroCatalog.Get(heroId);
+            var isFemale = heroDef.Gender == 1 && !heroDef.UsesArcherPresentation;
+            var armaturePrefab = CharacterSelectLoginFlow.ResolveHeroPrefab(isFemale)
+                                 ?? LoadFromCatalog(c => c.thirdPersonArmature)
+                                 ?? LoadEditorPrefab(ArmaturePaths);
             var followPrefab = LoadFromCatalog(c => c.thirdPersonFollowCamera) ?? LoadEditorPrefab(FollowCameraPaths);
             var mainPrefab = LoadFromCatalog(c => c.thirdPersonMainCamera) ?? LoadEditorPrefab(MainCameraPaths);
             if (armaturePrefab == null)
@@ -159,23 +259,49 @@ namespace Luna.Player
             var tagged = GameObject.FindGameObjectsWithTag("MainCamera");
             for (var i = 0; i < tagged.Length; i++)
             {
-                if (tagged[i] != null)
+                if (tagged[i] != null && tagged[i] != _mainCamGo)
                     tagged[i].tag = "Untagged";
             }
 
-            if (mainPrefab != null)
+            if (_mainCamGo == null)
             {
-                var main = Instantiate(mainPrefab);
-                main.name = "PlayerMainCamera";
-                main.tag = "MainCamera";
-                _keep.Add(main);
-                var cam = main.GetComponentInChildren<Camera>();
-                if (cam != null)
+                if (mainPrefab != null)
+                {
+                    _mainCamGo = Instantiate(mainPrefab);
+                    _mainCamGo.name = "PlayerMainCamera";
+                    _keep.Add(_mainCamGo);
+                    var cam = _mainCamGo.GetComponentInChildren<Camera>();
+                    if (cam != null)
+                    {
+                        cam.farClipPlane = 8000f;
+                        cam.fieldOfView = 58f;
+                    }
+                    // Disable CinemachineBrain so our FreeOrbitCamera drives the main camera smoothly without fighting
+                    var brain = _mainCamGo.GetComponent("CinemachineBrain") as Behaviour;
+                    if (brain != null)
+                        brain.enabled = false;
+                }
+                else
+                {
+                    _mainCamGo = new GameObject("PlayerMainCamera");
+                    var cam = _mainCamGo.AddComponent<Camera>();
                     cam.farClipPlane = 8000f;
+                    cam.fieldOfView = 58f;
+                    _mainCamGo.AddComponent<AudioListener>();
+                    _keep.Add(_mainCamGo);
+                }
             }
 
+            _mainCamGo.tag = "MainCamera";
+            var activeCam = _mainCamGo.GetComponentInChildren<Camera>(true);
+            if (activeCam != null)
+                activeCam.enabled = true;
+            var activeListener = _mainCamGo.GetComponentInChildren<AudioListener>(true);
+            if (activeListener != null)
+                activeListener.enabled = true;
+
             GameObject follow = null;
-            if (followPrefab != null)
+            if (followPrefab != null && _mainCamGo == null)
             {
                 follow = Instantiate(followPrefab);
                 follow.name = "PlayerFollowCamera";
@@ -185,20 +311,21 @@ namespace Luna.Player
 
             var player = Instantiate(armaturePrefab, spawn.position, spawn.rotation);
             player.name = armaturePrefab.name;
+            player.transform.localScale = armaturePrefab.transform.localScale * HeroRuntimeScaleMultiplier;
+            _activePlayer = player;
             _keep.Add(player);
             _starterInput = player.GetComponent("StarterAssetsInputs");
             SetInputField("cursorInputForLook", false);
             SetInputField("cursorLocked", false);
-            _modeHint = armaturePrefab.name.IndexOf("Humanoid", System.StringComparison.OrdinalIgnoreCase) >= 0
-                ? "第三人称 写实 Humanoid"
-                : armaturePrefab.name.IndexOf("Mixamo", System.StringComparison.OrdinalIgnoreCase) >= 0
-                    ? "第三人称 Mixamo"
-                    : "第三人称 Armature";
+            var archer = heroDef.UsesArcherPresentation && Luna.Combat.ArcherPresentation.Attach(player) != null;
+            _modeHint = "自由视角 · " + heroDef.DisplayName + " (" + heroDef.ProfessionName + ")";
+            _skillHint = heroDef.KeyHintSummary;
 
             var controller = player.GetComponent<CharacterController>();
             if (controller != null)
             {
                 controller.enabled = false;
+                controller.stepOffset = Mathf.Max(controller.stepOffset, 0.65f);
                 player.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
                 controller.enabled = true;
             }
@@ -223,13 +350,22 @@ namespace Luna.Player
                 activate?.Invoke(playerInput, null);
             }
 
+            if (_mainCamGo != null)
+            {
+                _freeOrbitCam = _mainCamGo.GetComponent<FreeOrbitCamera>() ?? _mainCamGo.AddComponent<FreeOrbitCamera>();
+                _freeOrbitCam.Initialize(player.transform,
+                    keepCamAngles ? camYaw : spawn.rotation.eulerAngles.y,
+                    keepCamAngles ? camPitch : 18f,
+                    keepCamAngles ? camDist : 10.0f);
+            }
+
             if (follow != null)
             {
                 var camRoot = FindNamed(player.transform, "PlayerCameraRoot");
                 BindCinemachineFollow(follow, camRoot != null ? camRoot : player.transform);
             }
 
-            Debug.Log("[PlayableScenePlayer] third-person armature at " + spawn.position);
+            Debug.Log("[PlayableScenePlayer] third-person free-orbit camera attached at " + spawn.position);
             return true;
         }
 
@@ -237,7 +373,7 @@ namespace Luna.Player
         {
             if (_starterInput == null)
                 return;
-            if (CursorCapture.BlocksGameInput)
+            if (CursorCapture.BlocksGameInput || LunaUiRoot.IsTypingInInput())
             {
                 CallInput("MoveInput", Vector2.zero);
                 CallInput("LookInput", Vector2.zero);
@@ -258,7 +394,10 @@ namespace Luna.Player
             CallInput("MoveInput", new Vector2(x, y));
             CallInput("JumpInput", Input.GetKey(KeyCode.Space));
             CallInput("SprintInput", Input.GetKey(KeyCode.LeftShift));
-            DriveStarterLook();
+            if (_freeOrbitCam == null)
+                DriveStarterLook();
+            else
+                CallInput("LookInput", Vector2.zero);
         }
 
         void DriveStarterLook()

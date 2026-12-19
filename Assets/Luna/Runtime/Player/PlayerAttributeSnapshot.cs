@@ -18,6 +18,9 @@ namespace Luna.Player
         public float AttackSpeed = 1f;
         public ulong StatsVersion;
         public string LifeState = "ALIVE";
+        public uint HeroId;
+        public uint ProfessionId = 1;
+        public uint Gender;
         public bool FromServer;
     }
 }

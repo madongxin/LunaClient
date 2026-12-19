@@ -4,6 +4,45 @@ package game;
 
 option csharp_namespace = "LunaServer.Protocol";
 
+// 账号票据只在 Gateway 与 Auth 之间流转。选角不会创建在线会话。
+message CharacterBrief {
+  uint64 player_id = 1;
+  uint32 slot_no = 2;
+  string name = 3;
+  uint32 hero_id = 4;
+  uint32 profession_id = 5;
+  uint32 level = 6; // 0 表示暂无权威等级
+  int64 last_login_at = 7;
+}
+message AccountLoginReq {
+  uint64 account_id = 1;
+  string credential = 2;
+  string device_id = 3;
+}
+message ListCharactersReq { uint64 account_id = 1; string account_ticket = 2; }
+message CreateCharacterReq {
+  uint64 account_id = 1;
+  string account_ticket = 2;
+  string name = 3;
+  uint32 hero_id = 4;
+  string idempotency_key = 5;
+}
+message DeleteCharacterReq {
+  uint64 account_id = 1;
+  string account_ticket = 2;
+  uint64 character_id = 3;
+  string confirm_name = 4;
+}
+message CharacterRoster {
+  uint64 account_id = 1;
+  string account_ticket = 2;
+  uint32 max_slots = 3;
+  repeated CharacterBrief characters = 4;
+  uint64 affected_player_id = 5;
+  string error_code = 6;
+  bool ok = 7;
+}
+
 message LoginReq {
   uint64 player_id = 1;
   string device_id = 2;
@@ -12,6 +51,7 @@ message LoginReq {
   bool kick_other_device = 5;
   // 密码/凭证：仅 Gateway→Auth 消费，不入 GameLogic
   string credential = 6;
+  string account_ticket = 7; // 与旧密码互斥
 }
 
 message LoginRsp {
@@ -194,12 +234,18 @@ message ReleaseSkillReq {
   uint32 skill_id = 2;
   float target_x = 3;
   float target_y = 4;
+  uint64 target_entity_id = 5;
+  float target_z = 6;
+  float cast_yaw = 7;
+  uint64 map_instance_id = 8;
 }
 
 message ReleaseSkillRsp {
   bool ok = 1;
   string message = 2;
   uint32 cooldown_ms = 3;
+  string error_code = 4;
+  int32 remain_mp = 5;
 }
 
 // ---------- 道具发放（grant_item）----------
@@ -856,6 +902,9 @@ message PlayerAttributes {
   float attack_speed = 14;  // 次/秒
   uint64 stats_version = 15;
   string life_state = 16;  // ALIVE | DEAD | RESPAWNING；缺省视为 ALIVE
+  uint32 hero_id = 17;        // 0=男勇者, 1=女勇者, 2=弓箭手（历史默认 0）
+  uint32 profession_id = 18;  // 0/1=Warrior, 2=Archer（历史默认 1）
+  uint32 gender = 19;         // 0=Male, 1=Female
 }
 
 message EntitySnapshot {
@@ -872,6 +921,32 @@ message EntitySnapshot {
   // 这组速度开始生效的服务器时间，毫秒。与 AoiEvent.server_time_ms 同一时钟。
   // 外推用 position + (vx,vz) * (现在 - server_time_ms)，不要用本字段当地点时间。
   int64 move_start_ms = 10;
+  // 实体类型：0=PLAYER，1=MONSTER（旧客户端缺省 0 视为玩家）
+  uint32 entity_type = 11;
+  // 怪物模板 ID（玩家为 0）
+  uint32 template_id = 12;
+  int32 mp = 13;
+  int32 max_mp = 14;
+  // ALIVE | DEAD | RESPAWNING（缺省视为 ALIVE）
+  string life_state = 15;
+  // 仅 ENTER / 全量快照填充；op=2 MOVE 保持默认 0，零移动带宽增量
+  uint32 hero_id = 16;
+  uint32 profession_id = 17;
+}
+
+/** 权威选角 / 合法切职请求（服务端校验 hero_id、存活、脱战、冷却并持久化） */
+message SelectHeroReq {
+  uint64 player_id = 1;
+  uint32 hero_id = 2;
+  string operation_id = 3;
+}
+
+message SelectHeroRsp {
+  bool ok = 1;
+  string message = 2;
+  string error_code = 3;
+  PlayerAttributes profile = 4;
+  uint32 cooldown_ms = 5;
 }
 
 message GetSelfProfileReq {
@@ -1077,6 +1152,68 @@ message HeartbeatRsp {
   uint32 jitter_hint_ms = 6;
 }
 
+// ---------- 权威战斗推送（Combat Push）----------
+message CombatSkillCastPush {
+  uint64 caster_id = 1;
+  uint32 caster_type = 2;       // 0=PLAYER, 1=MONSTER
+  uint32 skill_id = 3;
+  uint64 target_entity_id = 4;
+  float origin_x = 5;
+  float origin_z = 6;
+  float target_x = 7;
+  float target_z = 8;
+  float yaw = 9;
+  int64 server_time_ms = 10;
+}
+
+message CombatDamagePush {
+  uint64 attacker_id = 1;
+  uint32 attacker_type = 2;     // 0=PLAYER, 1=MONSTER
+  uint64 target_id = 3;
+  uint32 target_type = 4;       // 0=PLAYER, 1=MONSTER
+  uint32 skill_id = 5;
+  int32 damage = 6;
+  bool is_crit = 7;
+  int32 shield_absorbed = 8;
+  int32 target_hp = 9;
+  int32 target_max_hp = 10;
+  bool target_killed = 11;
+  int64 server_time_ms = 12;
+}
+
+message CombatTelegraphPush {
+  uint64 telegraph_id = 1;
+  uint64 caster_id = 2;
+  uint32 skill_id = 3;
+  float center_x = 4;
+  float center_z = 5;
+  float radius = 6;
+  int64 trigger_at_ms = 7;
+  int64 server_time_ms = 8;
+}
+
+message CombatBuffPush {
+  uint64 target_id = 1;
+  uint32 target_type = 2;       // 0=PLAYER, 1=MONSTER
+  uint32 buff_id = 3;
+  bool active = 4;              // true=施加/刷新，false=移除/过期
+  int64 expire_at_ms = 5;
+  int64 server_time_ms = 6;
+}
+
+message CombatLootItem {
+  uint64 item_id = 1;
+  uint32 count = 2;
+}
+
+message CombatLootPush {
+  uint64 monster_id = 1;
+  uint32 template_id = 2;
+  uint64 player_id = 3;
+  repeated CombatLootItem items = 4;
+  int64 asset_version = 5;
+}
+
 message GameRequest {
   uint64 seq = 1;
   string session_token = 2;
@@ -1130,6 +1267,11 @@ message GameRequest {
     FriendBlockReq friend_block = 87;
     FriendUnblockReq friend_unblock = 88;
     FriendBlockListReq friend_block_list = 89;
+    SelectHeroReq select_hero = 90;
+    AccountLoginReq account_login = 91;
+    ListCharactersReq list_characters = 92;
+    CreateCharacterReq create_character = 93;
+    DeleteCharacterReq delete_character = 94;
   }
 }
 
@@ -1200,5 +1342,15 @@ message GameResponse {
     FriendRemovedPush friend_removed_push = 92;
     FriendPresencePush friend_presence_push = 93;
     FriendSearchRsp friend_search = 94;
+    CombatSkillCastPush combat_skill_cast = 95;
+    CombatDamagePush combat_damage = 96;
+    CombatTelegraphPush combat_telegraph = 97;
+    CombatBuffPush combat_buff = 98;
+    CombatLootPush combat_loot = 99;
+    SelectHeroRsp select_hero = 100;
+    CharacterRoster account_login = 101;
+    CharacterRoster list_characters = 102;
+    CharacterRoster create_character = 103;
+    CharacterRoster delete_character = 104;
   }
 }

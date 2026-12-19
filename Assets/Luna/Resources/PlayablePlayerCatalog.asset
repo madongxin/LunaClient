@@ -14,7 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playerPrefab: {fileID: 7253983127304857660, guid: 761cdc9e4e883334cbdcea062d0befa7,
     type: 3}
-  thirdPersonArmature: {fileID: 5009310481658803623, guid: 46c6a9b86156cbb46a59a30ac5f9ec3d,
+  thirdPersonArmature: {fileID: 8256662615942453847, guid: 787ec2ccbf0697243a4a6af5349556ea,
+    type: 3}
+  thirdPersonFemaleArmature: {fileID: 5411643933459561771, guid: 2f879dad56cfc4b4b90b018812e0c7e6,
     type: 3}
   thirdPersonFollowCamera: {fileID: 2070925441746177671, guid: a1a802ecaf6775746bb2a929fb554ad8,
     type: 3}

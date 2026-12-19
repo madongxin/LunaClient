@@ -36,9 +36,18 @@ namespace Luna.UI
         Image _filterUnclaimed;
         Image _filterExpiring;
         Image _filterFavorite;
+        const string WindowKey = "MailScreen";
 
-        static readonly Color Idle = new Color(0.18f, 0.22f, 0.28f, 1f);
-        static readonly Color On = new Color(0.62f, 0.42f, 0.16f, 1f);
+        public static void ToggleFromHud()
+        {
+            if (_instance == null && LunaClient.Instance != null)
+                Ensure(LunaClient.Instance);
+            if (_instance != null)
+                _instance.ToggleOpen();
+        }
+
+        static readonly Color Idle = new Color(.72f, .72f, .72f);
+        static readonly Color On = Color.white;
 
         public static void Ensure(LunaClient client)
         {
@@ -60,115 +69,91 @@ namespace Luna.UI
         {
             if (_panel != null)
                 return;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_font == null)
-                _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            if (EventSystem.current == null)
-            {
-                var es = new GameObject("EventSystem");
-                DontDestroyOnLoad(es);
-                es.AddComponent<EventSystem>();
-                es.AddComponent<StandaloneInputModule>();
-            }
+            _font = LunaTheme.UiFont;
+            var root = LunaUiRoot.Ensure();
 
-            var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasGo.transform.SetParent(transform, false);
-            var canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 510;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
+            // 经典双栏 MMORPG 邮箱布局（左侧分类+列表，右侧羊皮纸邮件正文+附件，底部一键领取/关闭）
+            var panelRect = LunaUiFactory.CreateWindowFrame(root.WindowLayer, "MailWindow", "冒  险  邮  箱",
+                new Vector2(880f, 588f), () => Collapse(), out _);
+            _panel = panelRect.gameObject;
 
-            var open = MakeButton(canvasGo.transform, "邮箱", new Vector2(1, 1), new Vector2(1, 1),
-                new Vector2(-24, -20), new Vector2(168, 48), ToggleOpen);
-            open.GetComponent<Image>().color = On;
-            _badge = open.GetComponentInChildren<Text>();
+            _summary = MakeLabel(_panel.transform, "", 14, TextAnchor.MiddleLeft);
+            _summary.color = LunaTheme.GoldSoft;
+            Place(_summary.rectTransform, 26, -70, 520, 26);
 
-            _panel = new GameObject("Panel", typeof(Image));
-            _panel.transform.SetParent(canvasGo.transform, false);
-            var panelRect = _panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(1, 1);
-            panelRect.anchorMax = new Vector2(1, 1);
-            panelRect.pivot = new Vector2(1, 1);
-            panelRect.anchoredPosition = new Vector2(-24, -80);
-            panelRect.sizeDelta = new Vector2(440, 680);
-            _panel.GetComponent<Image>().color = new Color(0.08f, 0.09f, 0.12f, 0.94f);
-
-            var title = MakeLabel(_panel.transform, "邮箱", 22, TextAnchor.MiddleLeft);
-            Place(title.rectTransform, 16, -8, 160, 36);
-            MakeButton(_panel.transform, "收起", new Vector2(1, 1), new Vector2(1, 1),
-                new Vector2(-12, -8), new Vector2(88, 32), ToggleOpen);
-
-            _summary = MakeLabel(_panel.transform, "", 15, TextAnchor.MiddleLeft);
-            Place(_summary.rectTransform, 16, -44, 408, 28);
-
-            var tabs = Row(_panel.transform, 12, -80, 416, 36);
+            // 左栏：分类标签、筛选与邮件列表
+            var tabs = Row(_panel.transform, 24, -102, 396, 36);
             _tabAll = Tab(tabs, "全部", () => SetCategory(""));
             _tabSystem = Tab(tabs, "系统", () => SetCategory("SYSTEM"));
             _tabActivity = Tab(tabs, "活动", () => SetCategory("ACTIVITY"));
 
-            var filters = Row(_panel.transform, 12, -124, 416, 36);
+            var filters = Row(_panel.transform, 24, -144, 396, 34);
             _filterUnread = Tab(filters, "未读", () => ToggleFilter(0));
             _filterUnclaimed = Tab(filters, "未领取", () => ToggleFilter(1));
-            _filterExpiring = Tab(filters, "即将过期", () => ToggleFilter(2));
+            _filterExpiring = Tab(filters, "临期", () => ToggleFilter(2));
             _filterFavorite = Tab(filters, "收藏", () => ToggleFilter(3));
 
-            var actions = Row(_panel.transform, 12, -168, 416, 36);
+            var scroll = LunaUiFactory.CreateScrollView(_panel.transform, "MailListScroll",
+                new Vector2(396, 326), out _rows, spacing: 5f, pad: 8);
+            Place(scroll.GetComponent<RectTransform>(), 24, -186, 396, 326);
+
+            // 右栏：羊皮纸邮件详情面板（支持正文滚动）
+            var detailBg = LunaUiFactory.CreatePanel(_panel.transform, "DetailParchment",
+                LunaTheme.Part.PanelParchment, new Vector2(420, 410), raycast: true);
+            Place(detailBg, 436, -102, 420, 410);
+
+            var detailScroll = detailBg.gameObject.AddComponent<ScrollRect>();
+            detailScroll.horizontal = false;
+            detailScroll.vertical = true;
+            detailScroll.movementType = ScrollRect.MovementType.Clamped;
+            detailScroll.scrollSensitivity = 24f;
+
+            var detailVp = new GameObject("DetailViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D));
+            detailVp.transform.SetParent(detailBg, false);
+            LunaUiFactory.Stretch(detailVp.GetComponent<RectTransform>(), 14f, 14f, 14f, 14f);
+            detailVp.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
+
+            var detailContent = new GameObject("DetailContent", typeof(RectTransform),
+                typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            detailContent.transform.SetParent(detailVp.transform, false);
+            _detail = detailContent.GetComponent<RectTransform>();
+            _detail.anchorMin = new Vector2(0f, 1f);
+            _detail.anchorMax = new Vector2(1f, 1f);
+            _detail.pivot = new Vector2(0.5f, 1f);
+            _detail.anchoredPosition = Vector2.zero;
+            _detail.sizeDelta = Vector2.zero;
+            var dl = detailContent.GetComponent<VerticalLayoutGroup>();
+            dl.spacing = 6f;
+            dl.padding = new RectOffset(6, 6, 4, 8);
+            dl.childControlWidth = true;
+            dl.childControlHeight = true;
+            dl.childForceExpandWidth = true;
+            dl.childForceExpandHeight = false;
+            detailContent.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            detailScroll.viewport = detailVp.GetComponent<RectTransform>();
+            detailScroll.content = _detail;
+
+            // 底部状态提示 + 全局操作栏
+            _status = MakeLabel(_panel.transform, "", 13, TextAnchor.MiddleLeft);
+            Place(_status.rectTransform, 26, -522, 396, 42);
+            _status.color = LunaTheme.Gold;
+            _status.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            var actions = Row(_panel.transform, 436, -524, 420, 40);
             Action(actions, "刷新", () => Refresh());
-            Action(actions, "一键领取", () =>
+            var claimAll = MakeButton(actions, "一键领取", () =>
             {
                 if (_client != null)
                     _ = _client.Mail.BatchClaimAsync(default);
             });
+            LunaTheme.ApplyButton(claimAll, LunaTheme.Part.Primary);
+            claimAll.GetComponent<LayoutElement>().preferredWidth = 112;
             Action(actions, "批量已读", () =>
             {
                 if (_client != null)
                     _ = _client.Mail.BatchReadAsync(default);
             });
-
-            _status = MakeLabel(_panel.transform, "", 15, TextAnchor.UpperLeft);
-            Place(_status.rectTransform, 16, -208, 408, 40);
-            _status.color = new Color(1f, 0.85f, 0.45f);
-            _status.horizontalOverflow = HorizontalWrapMode.Wrap;
-
-            var scrollGo = new GameObject("Scroll", typeof(Image), typeof(ScrollRect));
-            scrollGo.transform.SetParent(_panel.transform, false);
-            var scrollRect = scrollGo.GetComponent<RectTransform>();
-            Place(scrollRect, 12, -252, 416, 240);
-            scrollGo.GetComponent<Image>().color = new Color(0, 0, 0, 0.25f);
-            var viewport = new GameObject("Viewport", typeof(Image), typeof(Mask));
-            viewport.transform.SetParent(scrollGo.transform, false);
-            var viewRect = viewport.GetComponent<RectTransform>();
-            viewRect.anchorMin = Vector2.zero;
-            viewRect.anchorMax = Vector2.one;
-            viewRect.offsetMin = Vector2.zero;
-            viewRect.offsetMax = Vector2.zero;
-            viewport.GetComponent<Image>().color = new Color(1, 1, 1, 0.02f);
-            var content = new GameObject("Content", typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            content.transform.SetParent(viewport.transform, false);
-            _rows = content.GetComponent<RectTransform>();
-            _rows.anchorMin = new Vector2(0, 1);
-            _rows.anchorMax = new Vector2(1, 1);
-            _rows.pivot = new Vector2(0.5f, 1);
-            var layout = content.GetComponent<VerticalLayoutGroup>();
-            layout.childControlHeight = true;
-            layout.childControlWidth = true;
-            layout.childForceExpandHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.spacing = 4;
-            layout.padding = new RectOffset(6, 6, 6, 6);
-            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll = scrollGo.GetComponent<ScrollRect>();
-            scroll.viewport = viewRect;
-            scroll.content = _rows;
-            scroll.horizontal = false;
-
-            var detailGo = new GameObject("Detail", typeof(Image));
-            detailGo.transform.SetParent(_panel.transform, false);
-            _detail = detailGo.GetComponent<RectTransform>();
-            Place(_detail, 12, -500, 416, 168);
-            detailGo.GetComponent<Image>().color = new Color(0, 0, 0, 0.28f);
+            Action(actions, "关闭", () => Collapse());
 
             _panel.SetActive(false);
         }
@@ -205,6 +190,7 @@ namespace Luna.UI
                 _instance._panel.SetActive(false);
             if (_instance._client != null && _instance._client.Mail != null)
                 _instance._client.Mail.PanelOpen = false;
+            LunaUiRoot.Instance?.UnregisterWindow(WindowKey);
             _instance._signature = 0;
         }
 
@@ -212,7 +198,15 @@ namespace Luna.UI
         {
             _open = !_open;
             if (_open)
+            {
                 FriendScreen.Collapse();
+                _panel.transform.SetAsLastSibling();
+                LunaUiRoot.Ensure().RegisterOpenWindow(WindowKey, () => Collapse());
+            }
+            else
+            {
+                LunaUiRoot.Instance?.UnregisterWindow(WindowKey);
+            }
             _panel.SetActive(_open);
             if (_client != null && _client.Mail != null)
                 _client.Mail.PanelOpen = _open;
@@ -481,9 +475,11 @@ namespace Luna.UI
 
         void AddLine(Transform parent, string text)
         {
-            var label = MakeLabel(parent, text, 16, TextAnchor.MiddleLeft);
+            var label = MakeLabel(parent, text, 15, TextAnchor.MiddleLeft);
+            if (parent == _detail)
+                label.color = LunaTheme.InkDark;
             var element = label.gameObject.AddComponent<LayoutElement>();
-            element.minHeight = 28;
+            element.minHeight = 26;
         }
 
         Image Tab(Transform parent, string title, UnityEngine.Events.UnityAction click)
@@ -536,15 +532,17 @@ namespace Luna.UI
             rect.pivot = new Vector2(1, 1);
             rect.anchoredPosition = pos;
             rect.sizeDelta = size;
-            go.GetComponent<Image>().color = On;
             var element = go.GetComponent<LayoutElement>();
             element.preferredWidth = size.x;
             element.preferredHeight = size.y;
             element.minHeight = size.y;
             var button = go.GetComponent<Button>();
+            LunaTheme.ApplyButton(button, LunaTheme.Part.Button);
+            go.AddComponent<LunaUiButtonFeedback>();
             if (click != null)
                 button.onClick.AddListener(click);
-            var label = MakeLabel(go.transform, title, 16, TextAnchor.MiddleCenter);
+            var label = MakeLabel(go.transform, title, 14, TextAnchor.MiddleCenter);
+            label.fontStyle = FontStyle.Bold;
             Stretch(label.rectTransform);
             return button;
         }
@@ -557,7 +555,7 @@ namespace Luna.UI
             text.font = _font;
             text.fontSize = size;
             text.alignment = anchor;
-            text.color = Color.white;
+            text.color = LunaTheme.Ink;
             text.text = value;
             text.raycastTarget = false;
             return text;

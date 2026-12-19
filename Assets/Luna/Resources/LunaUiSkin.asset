@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc010839b9d943d6960f2278a785e7b7, type: 3}
+  m_Name: LunaUiSkin
+  m_EditorClassIdentifier: 
+  window: {fileID: 21300000, guid: a777916f63a8ddc47b449c65071e9b14, type: 3}
+  button: {fileID: 21300000, guid: bec4a5aec6202a14b8af963586d62577, type: 3}
+  primary: {fileID: 21300000, guid: 155190f987ece4348a8c43917b4d70d3, type: 3}
+  danger: {fileID: 21300000, guid: 832f65ab34ff38a4890485d93027479d, type: 3}
+  slot: {fileID: 21300000, guid: 07f050f4341f732448c86bb15f897fc1, type: 3}
+  input: {fileID: 21300000, guid: 316fb7bf24ef1524298cea2fea11405d, type: 3}
+  panelParchment: {fileID: 21300000, guid: 2300295890eb9934787535bd88d6f988, type: 3}
+  panelEmerald: {fileID: 21300000, guid: 09643466f57b8ed4e82728330b74d1d1, type: 3}
+  panelEmeraldSmall: {fileID: 21300000, guid: e3483a3c842e26d4889974008077db7c, type: 3}
+  panelRunestone: {fileID: 21300000, guid: 9a06bc583355f524880892710d4d4471, type: 3}
+  tileWood: {fileID: 21300000, guid: ed364efb5d326be4a8a6f88c339fde99, type: 3}
+  tileLeather: {fileID: 21300000, guid: 316fb7bf24ef1524298cea2fea11405d, type: 3}
+  tileParchment: {fileID: 21300000, guid: 5f220c48e32c9814a939fbd971c14770, type: 3}
+  buttonDark: {fileID: 21300000, guid: b75607dc8c2060b479abc8440d743cc1, type: 3}
+  buttonLeather: {fileID: 21300000, guid: fe7e9b7bf169c59489717d63caa2855a, type: 3}
+  buttonParchment: {fileID: 21300000, guid: 39c1d6e34d4c3cc4598630b9f2191c0a, type: 3}
+  buttonClose: {fileID: 21300000, guid: 44d35726a8c963840b9a5d3197a853dd, type: 3}
+  buttonOlive: {fileID: 21300000, guid: 3c929f173bc845c40876a269582ddb6d, type: 3}
+  buttonCrimson: {fileID: 21300000, guid: 44d35726a8c963840b9a5d3197a853dd, type: 3}
+  slotDeep: {fileID: 21300000, guid: a1fd022bcb71e434ba623f252fa2bfe7, type: 3}
+  slotGold: {fileID: 21300000, guid: 27acf368c2d431a4b97fbe47bd163dbe, type: 3}
+  slotBone: {fileID: 21300000, guid: dbc6bfe7fd8047a47aa94a14f13527d7, type: 3}
+  slotCrimson: {fileID: 21300000, guid: bab28baee7b6195439af67fa1a1b36dd, type: 3}
+  barTrack: {fileID: 21300000, guid: 10e30cb2e6937bf4883982917a3b3f21, type: 3}
+  barHp: {fileID: 21300000, guid: 74bbc4dab8e898f48b8f4e8b99dbd2a1, type: 3}
+  barMp: {fileID: 21300000, guid: e6cc26f3e0ff48443a07be0f2ad15f6e, type: 3}
+  barXp: {fileID: 21300000, guid: d0af526d0d387a1488412535ae25368f, type: 3}
+  barBoss: {fileID: 21300000, guid: a9c0f03bdfadcf64188215df530f2e9b, type: 3}
+  barFrameThin: {fileID: 21300000, guid: 3987ed9a41ee19f4da887582993885b4, type: 3}
+  labelWood: {fileID: 21300000, guid: af4a6887d9f79484cb966b7db57fc431, type: 3}
+  labelGold: {fileID: 21300000, guid: aaafc14b145b508459d7a6d3b6ab3719, type: 3}
+  labelParchment: {fileID: 21300000, guid: 8d36209738718a740be1223fb8e09730, type: 3}
+  labelSlate: {fileID: 21300000, guid: 8c6a379f91225d0468e3f85c8d333eb8, type: 3}
+  labelCrimson: {fileID: 21300000, guid: fa011423e9b73de4cb321871c5f507ff, type: 3}
+  labelLeather: {fileID: 21300000, guid: c51a0573bc4f17045b6015bd3e7398c6, type: 3}
+  tooltipBg: {fileID: 21300000, guid: 7bc872c892ae70e47baac2a9f8ada9ac, type: 3}
+  selectionFrame: {fileID: 21300000, guid: 518759be87277c44a8539c878a55e078, type: 3}
+  glowGold: {fileID: 21300000, guid: c13af2d81e4a5a849b8d8f4bb0bbb4b5, type: 3}
+  dividerGold: {fileID: 21300000, guid: 84f034290a54b7342b620bccffe25536, type: 3}
+  ornamentHorizontal: {fileID: 21300000, guid: d4eca97837f03084e84d4364c2301699, type: 3}
+  shadowSoft: {fileID: 21300000, guid: 62b696237c1d3604c825e004c459da98, type: 3}
+  crossIcon: {fileID: 21300000, guid: cf02758d90596554b8868c3b03b06bf7, type: 3}
+  checkmarkIcon: {fileID: 21300000, guid: 03c419b8ca8a1f941ad6a7c576c3e086, type: 3}
+  diamondIcon: {fileID: 21300000, guid: 5950a06f861950d4bb163b946245c5b0, type: 3}
+  radialSoft: {fileID: 21300000, guid: c8fd6e56a3d4de2428a8690ea4daeff8, type: 3}
+  roundedWhite: {fileID: 21300000, guid: f000c913c2de82c4dbc3d5037e430972, type: 3}
+  chevronLeftGold: {fileID: 21300000, guid: a0f50bd9bfaa9a44c8fead7dca69e963, type: 3}
+  chevronRightGold: {fileID: 21300000, guid: 07ff82d852c1f2d47a31e753e30c723c, type: 3}
+  toggleGold: {fileID: 21300000, guid: 680e08bf9f821be4c9e34f3263a6a8bb, type: 3}
+  toggleWood: {fileID: 21300000, guid: 887251d89a244de45a3ad1be0c55b519, type: 3}
+  handleBronze: {fileID: 21300000, guid: b19097aa863e1b94991f101f964a6951, type: 3}
+  iconBackpack: {fileID: 21300000, guid: c0d508c1755aef44e81ec6c8e63c65d2, type: 3}
+  iconScroll: {fileID: 21300000, guid: fe1e18c2b93a5104c913a67c28f2fb12, type: 3}
+  iconRuneScroll: {fileID: 21300000, guid: d07bf36691a7e584ea081ef48fc930b9, type: 3}
+  iconCompass: {fileID: 21300000, guid: 270c5763318c7dd42a85c1f6e18e2e93, type: 3}
+  iconMap: {fileID: 21300000, guid: 522f3cc6351339a4b892c6283e3d8cf6, type: 3}
+  iconSwords: {fileID: 21300000, guid: d1fce13b37dd74c44ab47548efbd4912, type: 3}
+  iconArrow: {fileID: 21300000, guid: 5e94f074a0914f0489e431ae0a30cd44, type: 3}
+  iconHeart: {fileID: 21300000, guid: b4391f83f8f2ec74ebffe3ea543c8c8c, type: 3}
+  iconCoins: {fileID: 21300000, guid: 98dcfbcb3352e9d42b6080057ea5a35f, type: 3}
+  iconCoinPouch: {fileID: 21300000, guid: e96e03c085cc3754ea73caf894ad2811, type: 3}
+  iconPortrait: {fileID: 21300000, guid: f4d9ad179bd9a4341bb4568ae99bd956, type: 3}
+  iconQuill: {fileID: 21300000, guid: 8991f5b84ee698a4192e86ed8a6ed59a, type: 3}
+  iconMedallion: {fileID: 21300000, guid: 432f36aa291f367498c3c72ddbf5588a, type: 3}
+  iconFeather: {fileID: 21300000, guid: 17ca06baab555f2478e39b5f28f51e66, type: 3}
+  iconDagger: {fileID: 21300000, guid: d19b45b12206d6949b8f94213096eaff, type: 3}
+  iconAxe: {fileID: 21300000, guid: d98fe9dd6d7a9244cb97293ad772feaa, type: 3}
+  iconSpear: {fileID: 21300000, guid: e2e09b1aab328454782e7b08aa504cb4, type: 3}
+  iconWarhammer: {fileID: 21300000, guid: cd9e488a8f6ac7d4882f5f9efd9e3c32, type: 3}
+  iconSilhouetteWarrior: {fileID: 21300000, guid: 43fb77c3d2720394d8723cbfb9614357,
+    type: 3}
+  iconSilhouetteHuman: {fileID: 21300000, guid: e1709898c4b8828419a58a766b935024,
+    type: 3}

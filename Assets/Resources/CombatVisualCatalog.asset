@@ -1,0 +1,341 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2498fb0df30552d4b9f9e4d60921e6af, type: 3}
+  m_Name: CombatVisualCatalog
+  m_EditorClassIdentifier: 
+  Monsters:
+  - TemplateId: 1001
+    DisplayName: Forest Slime
+    Prefab: {fileID: 3781432979430852222, guid: 8acf216c8f1399145818b9381d8ed6de,
+      type: 3}
+    Scale: 1.9
+    HpBarHeight: 2.9
+    TintColor: {r: 0.22, g: 0.85, b: 0.35, a: 1}
+    HpBarAnchorName: HpBarAnchor
+    HitAnchorName: HitAnchor
+    SpeedParam: Speed
+    AttackTrigger: Attack
+    CastTrigger: Cast
+    HitTrigger: Hit
+    DeadBool: Dead
+    HitVfxPrefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    DeathVfxPrefab: {fileID: 7226888052703040409, guid: 7ec363c8df426644ea85f8d6d570561c,
+      type: 3}
+    AttackSfx: {fileID: 8300000, guid: a56e3c9f90e17894eb1625f603eceb54, type: 3}
+    HitSfx: {fileID: 8300000, guid: 25e8bbe95ad4f344abd4dd8d7c8636ab, type: 3}
+    DeathSfx: {fileID: 8300000, guid: 0a338d82d61863d4aa095317ca6ce19e, type: 3}
+  - TemplateId: 1002
+    DisplayName: Shadow Mage
+    Prefab: {fileID: 9124545993162218065, guid: 89cf9332f3a9c35498a3ce2b93dfcc81,
+      type: 3}
+    Scale: 1.75
+    HpBarHeight: 4.2
+    TintColor: {r: 0.62, g: 0.28, b: 0.95, a: 1}
+    HpBarAnchorName: HpBarAnchor
+    HitAnchorName: HitAnchor
+    SpeedParam: Speed
+    AttackTrigger: Attack
+    CastTrigger: Cast
+    HitTrigger: Hit
+    DeadBool: Dead
+    HitVfxPrefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    DeathVfxPrefab: {fileID: 7226888052703040409, guid: 7ec363c8df426644ea85f8d6d570561c,
+      type: 3}
+    AttackSfx: {fileID: 8300000, guid: 0d44f0cb2e91f5f4ca09aded9a1bd9ab, type: 3}
+    HitSfx: {fileID: 8300000, guid: 25e8bbe95ad4f344abd4dd8d7c8636ab, type: 3}
+    DeathSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+  - TemplateId: 1101
+    DisplayName: "Elite Slime [\u7CBE\u82F1]"
+    Prefab: {fileID: 3781432979430852222, guid: 8acf216c8f1399145818b9381d8ed6de,
+      type: 3}
+    Scale: 3.2
+    HpBarHeight: 4.6
+    TintColor: {r: 1, g: 0.8, b: 0.14, a: 1}
+    HpBarAnchorName: HpBarAnchor
+    HitAnchorName: HitAnchor
+    SpeedParam: Speed
+    AttackTrigger: Attack
+    CastTrigger: Cast
+    HitTrigger: Hit
+    DeadBool: Dead
+    HitVfxPrefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    DeathVfxPrefab: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7,
+      type: 3}
+    AttackSfx: {fileID: 8300000, guid: a56e3c9f90e17894eb1625f603eceb54, type: 3}
+    HitSfx: {fileID: 8300000, guid: a7fae22399a6e1d448dc0dd2210f1dac, type: 3}
+    DeathSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+  - TemplateId: 1102
+    DisplayName: "Elite Shadow Mage [\u7CBE\u82F1]"
+    Prefab: {fileID: 9124545993162218065, guid: 89cf9332f3a9c35498a3ce2b93dfcc81,
+      type: 3}
+    Scale: 2.85
+    HpBarHeight: 6.2
+    TintColor: {r: 1, g: 0.62, b: 0.16, a: 1}
+    HpBarAnchorName: HpBarAnchor
+    HitAnchorName: HitAnchor
+    SpeedParam: Speed
+    AttackTrigger: Attack
+    CastTrigger: Cast
+    HitTrigger: Hit
+    DeadBool: Dead
+    HitVfxPrefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    DeathVfxPrefab: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7,
+      type: 3}
+    AttackSfx: {fileID: 8300000, guid: 0d44f0cb2e91f5f4ca09aded9a1bd9ab, type: 3}
+    HitSfx: {fileID: 8300000, guid: a7fae22399a6e1d448dc0dd2210f1dac, type: 3}
+    DeathSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+  - TemplateId: 2001
+    DisplayName: Ruin Guardian [BOSS]
+    Prefab: {fileID: 2513754678293321600, guid: 3254fe4645ced9747a28a905608d36d8,
+      type: 3}
+    Scale: 2.65
+    HpBarHeight: 5.6
+    TintColor: {r: 0.95, g: 0.22, b: 0.14, a: 1}
+    HpBarAnchorName: HpBarAnchor
+    HitAnchorName: HitAnchor
+    SpeedParam: Speed
+    AttackTrigger: Attack
+    CastTrigger: Cast
+    HitTrigger: Hit
+    DeadBool: Dead
+    HitVfxPrefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    DeathVfxPrefab: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7,
+      type: 3}
+    AttackSfx: {fileID: 8300000, guid: a56e3c9f90e17894eb1625f603eceb54, type: 3}
+    HitSfx: {fileID: 8300000, guid: a7fae22399a6e1d448dc0dd2210f1dac, type: 3}
+    DeathSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+  Skills:
+  - SkillId: 101
+    DisplayName: Sword Wave
+    HotkeyLabel: 1
+    CooldownSec: 0.8
+    MpCost: 0
+    Range: 12
+    Radius: 12
+    ProjectileSpeed: 28
+    CastVfxPrefab: {fileID: 2360655870356088562, guid: 57a776ff377f3c44e8403e2067a4d41f,
+      type: 3}
+    HitVfxPrefab: {fileID: 6263782476919498309, guid: 1fd2749f2a4056446881dce86ed70c39,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 3432958286849152088, guid: 87ee7299dd44ed747af24dbb91bcd33b,
+      type: 3}
+    ProjectilePrefab: {fileID: 0}
+    QuickCastVfxPrefab: {fileID: 6703250321131892297, guid: 2b987d41506d172419fa18578f6ac380,
+      type: 3}
+    QuickHitVfxPrefab: {fileID: 8525990746615576120, guid: b85d21f3b8fed714bacf0c4fd50fa512,
+      type: 3}
+    CastSfx: {fileID: 8300000, guid: 7b83d61917ac1224f942a0609b1221f2, type: 3}
+    HitSfx: {fileID: 8300000, guid: 25e8bbe95ad4f344abd4dd8d7c8636ab, type: 3}
+    PlayerAnimTrigger: Attack1
+    AccentColor: {r: 1, g: 0.72, b: 0.18, a: 1}
+  - SkillId: 102
+    DisplayName: Frost Nova Lance
+    HotkeyLabel: 2
+    CooldownSec: 2.5
+    MpCost: 15
+    Range: 28
+    Radius: 6
+    ProjectileSpeed: 30
+    CastVfxPrefab: {fileID: 3280519133390621005, guid: a71be3e7990efb040a07565c43cbb198,
+      type: 3}
+    HitVfxPrefab: {fileID: 888444077320411739, guid: 0c2509361b13505428ce788b7f846686,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 5112403345868107898, guid: 6f34ef0d986e9db4199cf75805f79753,
+      type: 3}
+    ProjectilePrefab: {fileID: 0}
+    QuickCastVfxPrefab: {fileID: 0}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 8300000, guid: 0d44f0cb2e91f5f4ca09aded9a1bd9ab, type: 3}
+    HitSfx: {fileID: 8300000, guid: a7fae22399a6e1d448dc0dd2210f1dac, type: 3}
+    PlayerAnimTrigger: Attack2
+    AccentColor: {r: 0.25, g: 0.85, b: 1, a: 1}
+  - SkillId: 103
+    DisplayName: Whirlwind
+    HotkeyLabel: 3
+    CooldownSec: 4.5
+    MpCost: 20
+    Range: 6.5
+    Radius: 6.5
+    ProjectileSpeed: 24
+    CastVfxPrefab: {fileID: 5318118474938795680, guid: 69d8f05fda8421849a84b27b8c0d773d,
+      type: 3}
+    HitVfxPrefab: {fileID: 1141330259687333427, guid: 6718dc24203da53468af9ada8fef7d6d,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 2708598583397607911, guid: 6398d43fe79ea0140913dc5530c646af,
+      type: 3}
+    ProjectilePrefab: {fileID: 0}
+    QuickCastVfxPrefab: {fileID: 0}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 8300000, guid: 6f3e0904bbbace745bdef08cdbcdfec0, type: 3}
+    HitSfx: {fileID: 8300000, guid: a7fae22399a6e1d448dc0dd2210f1dac, type: 3}
+    PlayerAnimTrigger: Attack3
+    AccentColor: {r: 0.32, g: 0.85, b: 1, a: 1}
+  - SkillId: 104
+    DisplayName: Starfall Meteor
+    HotkeyLabel: 4
+    CooldownSec: 3
+    MpCost: 15
+    Range: 32
+    Radius: 6.5
+    ProjectileSpeed: 36
+    CastVfxPrefab: {fileID: 3280519133390621005, guid: a71be3e7990efb040a07565c43cbb198,
+      type: 3}
+    HitVfxPrefab: {fileID: 4593184484909914552, guid: 2e1e9506f5904a64b81744324fb7cd50,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7,
+      type: 3}
+    ProjectilePrefab: {fileID: 1206498299807332555, guid: af6c1e3f046eecd4d81330aeb285600f,
+      type: 3}
+    QuickCastVfxPrefab: {fileID: 725748389856807714, guid: 4bda94453d2ca7444a0fff05b2d425f5,
+      type: 3}
+    QuickHitVfxPrefab: {fileID: 8172849020266659018, guid: 2af5562ce69fc2d448481a1587a352a5,
+      type: 3}
+    CastSfx: {fileID: 8300000, guid: 6f3e0904bbbace745bdef08cdbcdfec0, type: 3}
+    HitSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+    PlayerAnimTrigger: Attack2
+    AccentColor: {r: 1, g: 0.38, b: 0.12, a: 1}
+  - SkillId: 2001
+    DisplayName: FlameShock
+    HotkeyLabel: 
+    CooldownSec: 10
+    MpCost: 0
+    Range: 12
+    Radius: 4.5
+    ProjectileSpeed: 24
+    CastVfxPrefab: {fileID: 0}
+    HitVfxPrefab: {fileID: 6263782476919498309, guid: 1fd2749f2a4056446881dce86ed70c39,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7,
+      type: 3}
+    ProjectilePrefab: {fileID: 0}
+    QuickCastVfxPrefab: {fileID: 0}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+    HitSfx: {fileID: 0}
+    PlayerAnimTrigger: Attack1
+    AccentColor: {r: 1, g: 0.2, b: 0.15, a: 1}
+  - SkillId: 2101
+    DisplayName: MonsterMelee
+    HotkeyLabel: 
+    CooldownSec: 1.6
+    MpCost: 0
+    Range: 3.2
+    Radius: 1.2
+    ProjectileSpeed: 24
+    CastVfxPrefab: {fileID: 0}
+    HitVfxPrefab: {fileID: 4021103657954561961, guid: 5c755f9bc5253ea418e919994537dcc7,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 0}
+    ProjectilePrefab: {fileID: 0}
+    QuickCastVfxPrefab: {fileID: 0}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 0}
+    HitSfx: {fileID: 0}
+    PlayerAnimTrigger: Attack1
+    AccentColor: {r: 1, g: 0.35, b: 0.25, a: 1}
+  - SkillId: 2102
+    DisplayName: MonsterBolt
+    HotkeyLabel: 
+    CooldownSec: 2.2
+    MpCost: 0
+    Range: 11
+    Radius: 0.8
+    ProjectileSpeed: 20
+    CastVfxPrefab: {fileID: 0}
+    HitVfxPrefab: {fileID: 4021103657954561961, guid: 5c755f9bc5253ea418e919994537dcc7,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 5985634496115995773, guid: 463cf9f7af4680240898f6aeba3fe3e6,
+      type: 3}
+    ProjectilePrefab: {fileID: 0}
+    QuickCastVfxPrefab: {fileID: 0}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 0}
+    HitSfx: {fileID: 0}
+    PlayerAnimTrigger: Attack1
+    AccentColor: {r: 0.75, g: 0.3, b: 1, a: 1}
+  - SkillId: 105
+    DisplayName: Thunder Nova
+    HotkeyLabel: 5
+    CooldownSec: 4
+    MpCost: 18
+    Range: 8.5
+    Radius: 8.5
+    ProjectileSpeed: 0
+    CastVfxPrefab: {fileID: 1141330259687333427, guid: 6718dc24203da53468af9ada8fef7d6d,
+      type: 3}
+    HitVfxPrefab: {fileID: 2708598583397607911, guid: 6398d43fe79ea0140913dc5530c646af,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 9027514048236820045, guid: effb650189dc5714e9e9801b1cfb3991,
+      type: 3}
+    ProjectilePrefab: {fileID: 763799897560185588, guid: 798157bad7358b04499c9d71cd3c0d9b,
+      type: 3}
+    QuickCastVfxPrefab: {fileID: 0}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 8300000, guid: 6f3e0904bbbace745bdef08cdbcdfec0, type: 3}
+    HitSfx: {fileID: 8300000, guid: a7fae22399a6e1d448dc0dd2210f1dac, type: 3}
+    PlayerAnimTrigger: Attack3
+    AccentColor: {r: 0.24, g: 0.72, b: 1, a: 1}
+  - SkillId: 106
+    DisplayName: Soul Eruption
+    HotkeyLabel: 6
+    CooldownSec: 5
+    MpCost: 20
+    Range: 28
+    Radius: 6.5
+    ProjectileSpeed: 0
+    CastVfxPrefab: {fileID: 5642766282230003982, guid: b5c8ca7ed10b61e499cce8ec3b6e2e4c,
+      type: 3}
+    HitVfxPrefab: {fileID: 4553287630450876385, guid: 15483e51212e3d74886ea57291f4639a,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 5985634496115995773, guid: 463cf9f7af4680240898f6aeba3fe3e6,
+      type: 3}
+    ProjectilePrefab: {fileID: 4425129568585013132, guid: bbeeb0ddc21369746aaaae5c5c1c09cf,
+      type: 3}
+    QuickCastVfxPrefab: {fileID: 6823200998282874702, guid: 8f8fe12323625f5499b2853dd2ad3e58,
+      type: 3}
+    QuickHitVfxPrefab: {fileID: 4021103657954561961, guid: 5c755f9bc5253ea418e919994537dcc7,
+      type: 3}
+    CastSfx: {fileID: 8300000, guid: 0d44f0cb2e91f5f4ca09aded9a1bd9ab, type: 3}
+    HitSfx: {fileID: 8300000, guid: 65b7d1df144c6944cab9d6686649df0b, type: 3}
+    PlayerAnimTrigger: Attack2
+    AccentColor: {r: 0.72, g: 0.22, b: 0.95, a: 1}
+  - SkillId: 107
+    DisplayName: Radiant Judgment
+    HotkeyLabel: 7
+    CooldownSec: 6
+    MpCost: 22
+    Range: 30
+    Radius: 7.5
+    ProjectileSpeed: 0
+    CastVfxPrefab: {fileID: 8771972552311404799, guid: bbf9e36a48d6c5648a13889afab076fd,
+      type: 3}
+    HitVfxPrefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    ImpactVfxPrefab: {fileID: 1590415177872986601, guid: acdb90624a404aa438447006f1026065,
+      type: 3}
+    ProjectilePrefab: {fileID: 7305185502956871417, guid: 85b062a5517cf8345bb6784ffbed4877,
+      type: 3}
+    QuickCastVfxPrefab: {fileID: 7177991128484655659, guid: 59a35ab9f68edff40b6e5332bed330f5,
+      type: 3}
+    QuickHitVfxPrefab: {fileID: 0}
+    CastSfx: {fileID: 8300000, guid: 6f3e0904bbbace745bdef08cdbcdfec0, type: 3}
+    HitSfx: {fileID: 8300000, guid: 179db782f1044bc48b9dff5d487c4bef, type: 3}
+    PlayerAnimTrigger: Attack2
+    AccentColor: {r: 1, g: 0.86, b: 0.22, a: 1}
+  LootSfx: {fileID: 8300000, guid: 179db782f1044bc48b9dff5d487c4bef, type: 3}
+  PlayerHurtSfx: {fileID: 8300000, guid: ef980d09b569380459e609fe90ef1db2, type: 3}
+  BossWarningSfx: {fileID: 8300000, guid: 7fac2ef5c59df1a45985d3eb894e8d47, type: 3}

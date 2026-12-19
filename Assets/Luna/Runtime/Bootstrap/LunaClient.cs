@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Luna.Aoi;
 using Luna.Auth;
+using Luna.Combat;
 using Luna.Friends;
 using Luna.LoadTest;
 using Luna.Mail;
@@ -18,7 +19,7 @@ using UnityEngine.SceneManagement;
 
 namespace Luna.Bootstrap
 {
-    public sealed class LunaClient : MonoBehaviour
+    public sealed partial class LunaClient : MonoBehaviour
     {
         public static LunaClient Instance { get; private set; }
 
@@ -30,6 +31,7 @@ namespace Luna.Bootstrap
         public MapLineState Lines { get; } = new MapLineState();
         public MailClient Mail { get; private set; }
         public FriendClient Friends { get; private set; }
+        public CombatClient Combat { get; private set; }
         public MoveSampler MoveSampler { get; } = new MoveSampler();
         public MoveCorrector MoveCorrector { get; } = new MoveCorrector();
         public GameConnection Connection { get; private set; }
@@ -91,6 +93,10 @@ namespace Luna.Bootstrap
         public long ServerTimeOffsetMs => HeartbeatClock.ServerTimeOffsetMs;
         public HeartbeatClock HeartbeatClock { get; } = new HeartbeatClock();
         public bool AppPaused { get; private set; }
+        /// <summary>旧联调入口的外观记录，正式营地按角色票据登录。</summary>
+        public uint DesiredHeroId { get; set; }
+        public bool HasExplicitHeroSelection { get; set; }
+        public event Action<PlayerAttributeSnapshot> ProfileUpdated;
 
         LunaMainThreadDispatcher _dispatcher;
         CancellationTokenSource _lifetime;
@@ -181,6 +187,7 @@ namespace Luna.Bootstrap
             Connection.StateChanged += OnTransportState;
             Mail = new MailClient(Session, (req, ct) => RequestAsync(req, null, ct));
             Friends = new FriendClient(Session, (req, ct) => RequestAsync(req, null, ct));
+            Combat = new CombatClient(Session, Aoi, (req, ct) => RequestAsync(req, null, ct));
             MoveSampler.SendHz = Config.moveSendHz > 0f ? Config.moveSendHz : 10f;
             MoveSampler.FastSendHz = Config.moveFastSendHz > 0f ? Config.moveFastSendHz : 20f;
             MoveSampler.FastSpeed = Config.moveFastSpeed > 0f ? Config.moveFastSpeed : 6f;
@@ -198,6 +205,12 @@ namespace Luna.Bootstrap
                 gameObject.AddComponent<LunaWorldBinder>();
             if (GetComponent<LunaPortalWorld>() == null)
                 gameObject.AddComponent<LunaPortalWorld>();
+            if (GetComponent<CombatWorldPresenter>() == null)
+                gameObject.AddComponent<CombatWorldPresenter>();
+            if (GetComponent<PlayerCombatController>() == null)
+                gameObject.AddComponent<PlayerCombatController>();
+            if (GetComponent<CombatHud>() == null)
+                gameObject.AddComponent<CombatHud>();
             if (GetComponent<LunaLoadTestRunner>() == null)
                 gameObject.AddComponent<LunaLoadTestRunner>();
             if (!string.IsNullOrEmpty(LaunchArgs.AutoScenario) &&
@@ -405,7 +418,9 @@ namespace Luna.Bootstrap
             await LoginAsync(LaunchArgs.Password).ConfigureAwait(true);
         }
 
-        public async Task LoginAsync(string password)
+        public Task LoginAsync(string password) => LoginCoreAsync(password, null);
+
+        async Task LoginCoreAsync(string password, string ticket)
         {
             if (_busy || Connection.State == ConnectionState.LoggingOut)
                 return;
@@ -433,7 +448,7 @@ namespace Luna.Bootstrap
                     await TryEnterWorldAfterLoginAsync().ConfigureAwait(true);
                     return;
                 }
-                if (GameErrorCatalog.TryDescribeAuthInput(LaunchArgs.DeviceId, password, true,
+                if (GameErrorCatalog.TryDescribeAuthInput(LaunchArgs.DeviceId, ticket ?? password, true,
                         Session.PlayerId, out var rejectCode, out var rejectMsg))
                 {
                     SetError(rejectCode, rejectMsg, rejectCode);
@@ -450,14 +465,18 @@ namespace Luna.Bootstrap
                         ServerId = 1,
                         TtlSec = 0,
                         KickOtherDevice = true,
-                        Credential = password ?? ""
+                        Credential = password ?? "",
+                        AccountTicket = ticket ?? ""
                     }
                 };
                 loginSent = true;
                 var rsp = await RequestAsync(req).ConfigureAwait(true);
                 loginRspReceived = true;
                 if (req.Login != null)
+                {
                     req.Login.Credential = "";
+                    req.Login.AccountTicket = "";
+                }
                 LaunchArgs.ClearPassword();
                 password = null;
                 if (!AuthResponse.TryAcceptLogin(rsp, Session.PlayerId, out var playerId, out var login,
@@ -475,6 +494,7 @@ namespace Luna.Bootstrap
                 Connection.ResetRequestSeq();
                 if (!ApplyProfile(login.Profile))
                     await LoadSelfProfileAsync().ConfigureAwait(true);
+                HasExplicitHeroSelection = false;
                 Session.AutoReconnect = true;
                 Session.SessionReplaced = false;
                 _logoutRequested = false;
@@ -2320,7 +2340,54 @@ namespace Luna.Bootstrap
             Session.Attributes = mapped;
             if (!string.IsNullOrEmpty(mapped.Name))
                 Session.DisplayName = mapped.Name;
+            LocalIdentityStore.SaveHeroId(mapped.HeroId);
+            ProfileUpdated?.Invoke(mapped);
             return true;
+        }
+
+        /// <summary>
+        /// 向服务端发送权威选角 / 局内切职请求（SelectHeroReq）。
+        /// 成功后刷新 Session.Attributes、清理跨职业冷却并触发 ProfileUpdated。
+        /// </summary>
+        public async Task<SelectHeroRsp> SelectHeroAsync(uint heroId, CancellationToken ct = default)
+        {
+            if (Session == null || !Session.HasIdentity || Connection == null)
+                return null;
+            var normalized = HeroCatalog.NormalizeHeroId((int)heroId);
+            var req = new GameRequest
+            {
+                SelectHero = new SelectHeroReq
+                {
+                    PlayerId = Session.PlayerId,
+                    HeroId = normalized,
+                    OperationId = "hero_" + Session.PlayerId + "_" + normalized + "_" +
+                                  DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                }
+            };
+            try
+            {
+                var rsp = await RequestAsync(req, null, ct).ConfigureAwait(true);
+                var body = rsp?.SelectHero;
+                if (body == null)
+                    return null;
+                if (body.Ok && body.Profile != null)
+                {
+                    ApplyProfile(body.Profile);
+                    Combat?.State?.CooldownUntil.Clear();
+                    LunaLog.Info($"select_hero ok hero_id={Session.Attributes.HeroId} profession={Session.Attributes.ProfessionId}");
+                }
+                else
+                {
+                    var code = !string.IsNullOrEmpty(body.ErrorCode) ? body.ErrorCode : (rsp.ErrorCode ?? body.Message);
+                    LunaLog.Warn($"select_hero rejected hero_id={normalized} code={code} msg={body.Message}");
+                }
+                return body;
+            }
+            catch (Exception ex)
+            {
+                LunaLog.Warn("SelectHeroAsync failed: " + ex.Message);
+                return null;
+            }
         }
 
         void RebaseMoveChain(Vector3 authority)
@@ -2636,6 +2703,8 @@ namespace Luna.Bootstrap
             if (inner.MailboxChanged != null || inner.MailboxSummary != null || inner.MailList != null)
                 Mail.NotifyMailboxChanged(Time.unscaledTime);
             if (Friends.ApplyPush(inner))
+                return true;
+            if (Combat != null && Combat.ApplyPush(inner))
                 return true;
             if (inner.AoiDelta != null)
             {
@@ -3521,10 +3590,38 @@ namespace Luna.Bootstrap
             Config.host = "124.222.244.169";
             Config.NormalizeGatewayPorts();
 
+            // In interactive explore mode (without automation flag), let CharacterSelectLoginFlow
+            // present the Male/Female character selection & login screen before entering the world.
+            if (explore && !flagged)
+            {
+                WriteLiveEnter("DEFER_TO_CHARACTER_SELECT host=" + Config.host + ":" + Config.port);
+                return;
+            }
+
             WriteLiveEnter("AWAKE host=" + Config.host + ":" + Config.port +
                            " template=" + Config.mapTemplateId + " scene=" + Config.mainSceneName +
                            " hash=" + (Config.mapDataHash ?? "") + " flagged=" + flagged);
             _ = AutoEnterLiveServerAsync();
+        }
+
+        public Task LoginFromCharacterSelectAsync(string displayName, int port)
+        {
+            return LoginFromCharacterSelectAsync(displayName, port, LocalIdentityStore.LoadHeroId());
+        }
+
+        public async Task LoginFromCharacterSelectAsync(string displayName, int port, uint heroId)
+        {
+            Config.host = "124.222.244.169";
+            if (port == 8081 || port == 8083)
+                Config.port = port;
+            Config.NormalizeGatewayPorts();
+            if (!string.IsNullOrWhiteSpace(displayName))
+                LaunchArgs.DisplayName = displayName.Trim();
+            DesiredHeroId = HeroCatalog.NormalizeHeroId((int)heroId);
+            HasExplicitHeroSelection = true;
+            WriteLiveEnter("CHAR_SELECT_LOGIN host=" + Config.host + ":" + Config.port +
+                           " name=" + LaunchArgs.DisplayName + " hero=" + DesiredHeroId);
+            await AutoEnterLiveServerAsync().ConfigureAwait(true);
         }
 
         async Task AutoEnterLiveServerAsync()

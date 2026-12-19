@@ -1,0 +1,985 @@
+using System;
+using System.Collections.Generic;
+using Luna.Aoi;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace Luna.Combat
+{
+    /// <summary>
+    /// Visual representation of a server-authoritative monster entity.
+    /// Supports real Asset Store / FPS Prefabs (auto-stripping local offline AI scripts inside
+    /// an inactive holder) and stylized fallbacks, with real Animator auto-binding, URP emissive
+    /// tint/hit-flash, procedural idle/attack-lunge/hit-stagger motion, ground aura, target reticle,
+    /// and FrostSlow / Burn buff overlays.
+    /// </summary>
+    public sealed class MonsterEntityView : MonoBehaviour
+    {
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int ColorId = Shader.PropertyToID("_Color");
+        static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        public ulong MonsterId { get; private set; }
+        public uint TemplateId { get; private set; }
+        public string DisplayName { get; private set; } = "";
+        public float Hp { get; private set; }
+        public float MaxHp { get; private set; }
+        public bool IsDead { get; private set; }
+        public bool IsBoss => TemplateId == 2001;
+        public bool IsElite => TemplateId == 1101 || TemplateId == 1102;
+        public float HpBarHeight { get; private set; } = 3.2f;
+
+        struct PoseSample
+        {
+            public float Time;
+            public long ServerTimeMs;
+            public Vector3 Pos;
+            public float Yaw;
+            public Vector3 Vel;
+        }
+
+        const float InterpDelaySec = 0.23f;
+        const float MaxCoastSec = 0.16f;
+        const float TeleportSnapDistSq = 64f;
+
+        Vector3 _targetPos;
+        float _targetYaw;
+        bool _hasTargetPose;
+        ulong _lastSampleSeq;
+        float _smoothedAnimSpeed;
+        readonly List<PoseSample> _poseBuffer = new List<PoseSample>(16);
+
+        float _hitFlashUntil;
+        float _hitFlashDuration = 0.16f;
+        float _hitPunchTime = -10f;
+        float _hitPunchStrength = 1f;
+        float _hitRollSign = 1f;
+        Vector3 _hitRecoilDir;
+        float _attackLungeTime = -10f;
+        float _deathTime;
+        float _bobPhase;
+        float _baseModelScale = 1f;
+        float _modelBaseY;
+        bool _hasPrefabModel;
+        bool _hasFrostSlow;
+        bool _hasBurn;
+
+        Transform _modelRoot;
+        Animator _animator;
+        Transform _hpBarAnchor;
+        Transform _hitAnchor;
+        MonsterVisualEntry _visual;
+        GameObject _selectionRing;
+        GameObject _auraObj;
+        GameObject _frostBuffObj;
+        GameObject _burnBuffObj;
+
+        readonly List<Renderer> _renderers = new List<Renderer>();
+        readonly List<Material> _instanceMats = new List<Material>();
+        readonly List<Color> _baseColors = new List<Color>();
+        readonly List<Color> _baseEmissions = new List<Color>();
+
+        public Vector3 HpBarWorldPosition =>
+            _hpBarAnchor != null ? _hpBarAnchor.position : transform.position + Vector3.up * HpBarHeight;
+
+        public Vector3 HitWorldPosition =>
+            _hitAnchor != null ? _hitAnchor.position : transform.position + Vector3.up * (HpBarHeight * 0.52f);
+
+        public static MonsterEntityView Spawn(RemoteEntityState state, CombatVisualCatalog catalog,
+            Vector3 seatedPos)
+        {
+            var entry = catalog != null ? catalog.FindMonster(state.TemplateId) : new MonsterVisualEntry();
+            var go = new GameObject($"Monster_{state.TemplateId}_{state.EntityId}");
+            go.transform.position = seatedPos;
+            go.transform.rotation = Quaternion.Euler(0f, state.Yaw, 0f);
+            var view = go.AddComponent<MonsterEntityView>();
+            view.Initialize(state, entry, seatedPos);
+            return view;
+        }
+
+        void Initialize(RemoteEntityState state, MonsterVisualEntry entry, Vector3 seatedPos)
+        {
+            MonsterId = state.EntityId != 0 ? state.EntityId : state.PlayerId;
+            TemplateId = state.TemplateId;
+            _visual = entry ?? new MonsterVisualEntry { TemplateId = TemplateId };
+            DisplayName = !string.IsNullOrEmpty(state.Name)
+                ? state.Name
+                : (!string.IsNullOrEmpty(_visual.DisplayName) ? _visual.DisplayName : $"Monster {TemplateId}");
+            HpBarHeight = _visual.HpBarHeight > 0.5f ? _visual.HpBarHeight : (IsBoss ? 5.6f : 3.4f);
+            _targetPos = seatedPos;
+            _targetYaw = state.Yaw;
+            _hasTargetPose = true;
+            _bobPhase = (MonsterId % 17UL) * 0.45f;
+
+            BuildVisualModel();
+            EnsureClickCollider();
+            BuildAuraAndReticle();
+            ApplyState(state, seatedPos);
+        }
+
+        void BuildVisualModel()
+        {
+            _baseModelScale = Mathf.Max(0.4f, _visual.Scale);
+            if (_visual.Prefab != null)
+            {
+                GameObject holder = null;
+                try
+                {
+                    // Instantiate under an inactive holder so offline Unity.FPS.* scripts
+                    // (e.g. CompassElement / EnemyController) NEVER fire Awake()/OnEnable()
+                    // before StripOfflineGameplayScripts synchronously removes them.
+                    holder = new GameObject("__MonsterStripHolder");
+                    holder.SetActive(false);
+
+                    var inst = Instantiate(_visual.Prefab, holder.transform);
+                    inst.name = "MonsterModel";
+                    StripOfflineGameplayScripts(inst);
+
+                    inst.transform.SetParent(transform, false);
+                    inst.transform.localPosition = Vector3.zero;
+                    inst.transform.localRotation = Quaternion.identity;
+                    inst.transform.localScale = Vector3.one * _baseModelScale;
+                    DestroyImmediate(holder);
+                    holder = null;
+
+                    _modelRoot = inst.transform;
+                    _animator = inst.GetComponentInChildren<Animator>();
+                    WakeUpAnimatorDefaults();
+
+                    _hpBarAnchor = FindChildRecursive(inst.transform, _visual.HpBarAnchorName);
+                    _hitAnchor = FindChildRecursive(inst.transform, _visual.HitAnchorName);
+                    _hasPrefabModel = true;
+                    CacheAndTintRenderers(inst);
+                    SeatModelBoundsToGround(inst);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    if (holder != null)
+                        DestroyImmediate(holder);
+                    Debug.LogWarning($"[LunaCombat] Failed to instantiate monster prefab for template {TemplateId}, falling back to greybox: {ex.Message}");
+                }
+            }
+
+            _hasPrefabModel = false;
+            var root = new GameObject("GreyboxModel");
+            root.transform.SetParent(transform, false);
+            root.transform.localScale = Vector3.one * _baseModelScale;
+            _modelRoot = root.transform;
+
+            if (TemplateId == 1001 || TemplateId == 1101)
+            {
+                var body = CreatePart(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.55f, 0f),
+                    new Vector3(1.25f, 0.95f, 1.25f), _visual.TintColor);
+                CreatePart(PrimitiveType.Sphere, body.transform, new Vector3(-0.22f, 0.16f, 0.42f),
+                    new Vector3(0.16f, 0.16f, 0.16f), new Color(0.95f, 0.2f, 0.15f));
+                CreatePart(PrimitiveType.Sphere, body.transform, new Vector3(0.22f, 0.16f, 0.42f),
+                    new Vector3(0.16f, 0.16f, 0.16f), new Color(0.95f, 0.2f, 0.15f));
+            }
+            else if (TemplateId == 1002 || TemplateId == 1102)
+            {
+                CreatePart(PrimitiveType.Capsule, root.transform, new Vector3(0f, 1.0f, 0f),
+                    new Vector3(0.75f, 0.9f, 0.75f), _visual.TintColor);
+                CreatePart(PrimitiveType.Sphere, root.transform, new Vector3(0f, 1.75f, 0f),
+                    new Vector3(0.55f, 0.55f, 0.55f), new Color(0.15f, 0.1f, 0.22f));
+                CreatePart(PrimitiveType.Cylinder, root.transform, new Vector3(0.55f, 1.05f, 0.25f),
+                    new Vector3(0.08f, 0.9f, 0.08f), new Color(0.45f, 0.3f, 0.2f));
+                CreatePart(PrimitiveType.Sphere, root.transform, new Vector3(0.55f, 1.98f, 0.25f),
+                    new Vector3(0.28f, 0.28f, 0.28f), new Color(0.85f, 0.35f, 1f));
+            }
+            else
+            {
+                CreatePart(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.05f, 0f),
+                    new Vector3(1.1f, 1.35f, 0.75f), _visual.TintColor);
+                CreatePart(PrimitiveType.Sphere, root.transform, new Vector3(0f, 1.95f, 0f),
+                    new Vector3(0.65f, 0.65f, 0.65f), new Color(0.35f, 0.08f, 0.08f));
+                CreatePart(PrimitiveType.Cube, root.transform, new Vector3(-0.78f, 1.45f, 0f),
+                    new Vector3(0.45f, 0.45f, 0.55f), new Color(0.95f, 0.65f, 0.15f));
+                CreatePart(PrimitiveType.Cube, root.transform, new Vector3(0.78f, 1.45f, 0f),
+                    new Vector3(0.45f, 0.45f, 0.55f), new Color(0.95f, 0.65f, 0.15f));
+                CreatePart(PrimitiveType.Sphere, root.transform, new Vector3(0f, 1.25f, 0.4f),
+                    new Vector3(0.32f, 0.32f, 0.22f), new Color(1f, 0.75f, 0.15f));
+            }
+
+            CacheAndTintRenderers(root);
+            SeatModelBoundsToGround(root);
+        }
+
+        void WakeUpAnimatorDefaults()
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null)
+                return;
+            _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            // Turret_AnimationController stays folded until IsActive=true; HoverBot uses Alerted
+            TrySetAnimatorBool("IsActive", true);
+            TrySetAnimatorBool("Alerted", true);
+        }
+
+        /// <summary>
+        /// Strips local single-player FPS/NavMesh scripts so imported prefabs (e.g. Enemy_HoverBot)
+        /// run strictly under server authority without local AI or physics interference.
+        /// </summary>
+        static void StripOfflineGameplayScripts(GameObject root)
+        {
+            var audioSources = root.GetComponentsInChildren<AudioSource>(true);
+            for (var i = 0; i < audioSources.Length; i++)
+                audioSources[i].playOnAwake = false;
+
+            for (var pass = 0; pass < 8; pass++)
+            {
+                var all = root.GetComponentsInChildren<Component>(true);
+                var anyRemoved = false;
+                for (var i = 0; i < all.Length; i++)
+                {
+                    var mb = all[i] as MonoBehaviour;
+                    if (mb == null)
+                        continue;
+                    var ns = mb.GetType().Namespace ?? "";
+                    if (!ns.StartsWith("Unity.FPS", StringComparison.Ordinal))
+                        continue;
+                    mb.enabled = false;
+                    if (IsRequiredBySibling(mb))
+                        continue;
+                    DestroyImmediate(mb);
+                    anyRemoved = true;
+                }
+                if (!anyRemoved)
+                    break;
+            }
+
+            var navAgents = root.GetComponentsInChildren<NavMeshAgent>(true);
+            for (var i = 0; i < navAgents.Length; i++)
+                if (!IsRequiredBySibling(navAgents[i]))
+                    DestroyImmediate(navAgents[i]);
+
+            var bodies = root.GetComponentsInChildren<Rigidbody>(true);
+            for (var i = 0; i < bodies.Length; i++)
+                if (!IsRequiredBySibling(bodies[i]))
+                    DestroyImmediate(bodies[i]);
+
+            var cols = root.GetComponentsInChildren<Collider>(true);
+            for (var i = 0; i < cols.Length; i++)
+                if (!IsRequiredBySibling(cols[i]))
+                    DestroyImmediate(cols[i]);
+
+            var canvases = root.GetComponentsInChildren<Canvas>(true);
+            for (var i = 0; i < canvases.Length; i++)
+                canvases[i].gameObject.SetActive(false);
+        }
+
+        static bool IsRequiredBySibling(Component target)
+        {
+            if (target == null)
+                return false;
+            var targetType = target.GetType();
+            var siblings = target.gameObject.GetComponents<Component>();
+            for (var i = 0; i < siblings.Length; i++)
+            {
+                var sib = siblings[i];
+                if (sib == null || sib == target)
+                    continue;
+                var attrs = sib.GetType().GetCustomAttributes(typeof(RequireComponent), true);
+                for (var a = 0; a < attrs.Length; a++)
+                {
+                    var rc = attrs[a] as RequireComponent;
+                    if (rc == null)
+                        continue;
+                    if ((rc.m_Type0 != null && rc.m_Type0.IsAssignableFrom(targetType)) ||
+                        (rc.m_Type1 != null && rc.m_Type1.IsAssignableFrom(targetType)) ||
+                        (rc.m_Type2 != null && rc.m_Type2.IsAssignableFrom(targetType)))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        static void DestroyComponentSafe(Component c)
+        {
+            if (c == null)
+                return;
+            if (Application.isPlaying)
+                Destroy(c);
+            else
+                DestroyImmediate(c);
+        }
+
+        static Transform FindChildRecursive(Transform parent, string targetName)
+        {
+            if (parent == null || string.IsNullOrEmpty(targetName))
+                return null;
+            for (var i = 0; i < parent.childCount; i++)
+            {
+                var child = parent.GetChild(i);
+                if (string.Equals(child.name, targetName, StringComparison.OrdinalIgnoreCase))
+                    return child;
+                var nested = FindChildRecursive(child, targetName);
+                if (nested != null)
+                    return nested;
+            }
+            return null;
+        }
+
+        void SeatModelBoundsToGround(GameObject root)
+        {
+            if (_renderers.Count == 0)
+                return;
+            var bounds = _renderers[0].bounds;
+            for (var i = 1; i < _renderers.Count; i++)
+            {
+                if (_renderers[i] != null)
+                    bounds.Encapsulate(_renderers[i].bounds);
+            }
+
+            var isHoverBot = _visual.Prefab != null && _visual.Prefab.name.Contains("HoverBot");
+            var minOffset = bounds.min.y - transform.position.y;
+            if (minOffset < -0.05f && minOffset > -4.0f)
+            {
+                _modelBaseY = -minOffset + (isHoverBot ? 0.18f : 0.0f);
+                if (_modelRoot != null)
+                    _modelRoot.localPosition = new Vector3(0f, _modelBaseY, 0f);
+            }
+            else if (isHoverBot)
+            {
+                _modelBaseY = 0.22f;
+                if (_modelRoot != null)
+                    _modelRoot.localPosition = new Vector3(0f, _modelBaseY, 0f);
+            }
+
+            if (_hpBarAnchor == null)
+            {
+                var measured = (bounds.max.y - transform.position.y) + _modelBaseY + 0.65f;
+                if (measured > 1.2f && measured < 16f)
+                    HpBarHeight = Mathf.Max(HpBarHeight, measured);
+            }
+        }
+
+        void EnsureClickCollider()
+        {
+            if (GetComponent<Collider>() != null)
+                return;
+            var cap = gameObject.AddComponent<CapsuleCollider>();
+            cap.isTrigger = true;
+            cap.radius = IsBoss ? 2.1f : (IsElite ? 1.85f : Mathf.Clamp(0.65f * _baseModelScale, 0.9f, 1.65f));
+            cap.height = Mathf.Max(2.2f, HpBarHeight);
+            cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
+        }
+
+        void BuildAuraAndReticle()
+        {
+            _auraObj = CombatVfxFactory.CreateMonsterAura(transform, TemplateId, _baseModelScale, _visual.TintColor);
+            var reticleRadius = IsBoss ? 2.85f : (IsElite ? 2.35f : Mathf.Clamp(0.75f * _baseModelScale, 1.15f, 1.85f));
+            _selectionRing = CombatVfxFactory.CreateTargetReticle(transform, reticleRadius);
+        }
+
+        static GameObject CreatePart(PrimitiveType type, Transform parent, Vector3 localPos,
+            Vector3 localScale, Color color)
+        {
+            var part = GameObject.CreatePrimitive(type);
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPos;
+            part.transform.localScale = localScale;
+            var col = part.GetComponent<Collider>();
+            DestroyComponentSafe(col);
+            var r = part.GetComponent<Renderer>();
+            if (r != null)
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                var mat = new Material(shader);
+                CombatVfxFactory.SetMaterialColor(mat, color);
+                if (Application.isPlaying)
+                    r.material = mat;
+                else
+                    r.sharedMaterial = mat;
+            }
+            return part;
+        }
+
+        void CacheAndTintRenderers(GameObject root)
+        {
+            _renderers.Clear();
+            _instanceMats.Clear();
+            _baseColors.Clear();
+            _baseEmissions.Clear();
+
+            var rs = root.GetComponentsInChildren<Renderer>(true);
+            for (var i = 0; i < rs.Length; i++)
+            {
+                var r = rs[i];
+                if (r == null || r is ParticleSystemRenderer)
+                    continue;
+                _renderers.Add(r);
+
+                var mat = Application.isPlaying ? r.material : r.sharedMaterial;
+                _instanceMats.Add(mat);
+
+                var origColor = Color.white;
+                if (mat != null)
+                {
+                    if (mat.HasProperty(BaseColorId))
+                        origColor = mat.GetColor(BaseColorId);
+                    else if (mat.HasProperty(ColorId))
+                        origColor = mat.GetColor(ColorId);
+                }
+
+                // Preserve hand-painted PBR albedo on fantasy monster prefabs; only apply
+                // heavy color tinting on fallback grey FPS robot models or subtle Boss magma glow.
+                var isRobotFallback = root.name.Contains("HoverBot") || root.name.Contains("Turret") ||
+                                      (_visual.Prefab != null && (_visual.Prefab.name.Contains("HoverBot") || _visual.Prefab.name.Contains("Turret")));
+                var tintStrength = isRobotFallback ? (IsBoss ? 0.55f : 0.38f) : (IsBoss ? 0.22f : 0.0f);
+                var tinted = _hasPrefabModel
+                    ? Color.Lerp(origColor, _visual.TintColor, tintStrength)
+                    : origColor;
+                var baseEmiss = isRobotFallback
+                    ? _visual.TintColor * (IsBoss ? 0.42f : 0.18f)
+                    : (IsBoss ? _visual.TintColor * 0.22f : Color.black);
+
+                _baseColors.Add(tinted);
+                _baseEmissions.Add(baseEmiss);
+
+                if (Application.isPlaying && mat != null)
+                {
+                    CombatVfxFactory.SetMaterialColor(mat, tinted);
+                    if (mat.HasProperty(EmissionColorId))
+                    {
+                        mat.EnableKeyword("_EMISSION");
+                        mat.SetColor(EmissionColorId, baseEmiss);
+                    }
+                }
+            }
+        }
+
+        public void SetSelected(bool selected)
+        {
+            if (_selectionRing != null)
+                _selectionRing.SetActive(selected && !IsDead);
+        }
+
+        public void SyncBuffVisuals(bool hasFrostSlow, bool hasBurn)
+        {
+            if (!Application.isPlaying)
+                return;
+            _hasFrostSlow = hasFrostSlow && !IsDead;
+            _hasBurn = hasBurn && !IsDead;
+
+            var radius = IsBoss ? 2.2f : Mathf.Clamp(0.68f * _baseModelScale, 1.0f, 1.65f);
+            if (_hasFrostSlow && _frostBuffObj == null)
+                _frostBuffObj = CombatVfxFactory.CreateBuffVfx(transform, 1001u, radius);
+            else if (!_hasFrostSlow && _frostBuffObj != null)
+            {
+                Destroy(_frostBuffObj);
+                _frostBuffObj = null;
+            }
+
+            if (_hasBurn && _burnBuffObj == null)
+                _burnBuffObj = CombatVfxFactory.CreateBuffVfx(transform, 1002u, radius);
+            else if (!_hasBurn && _burnBuffObj != null)
+            {
+                Destroy(_burnBuffObj);
+                _burnBuffObj = null;
+            }
+        }
+
+        public void ApplyState(RemoteEntityState state, Vector3 seatedPos)
+        {
+            if (state == null)
+                return;
+            if (!string.IsNullOrEmpty(state.Name))
+                DisplayName = state.Name;
+            Hp = state.Hp;
+            if (state.MaxHp > 0f)
+                MaxHp = state.MaxHp;
+            _targetPos = seatedPos;
+            _targetYaw = state.Yaw;
+            _hasTargetPose = true;
+
+            PushPoseSample(state, seatedPos);
+
+            var nowDead = string.Equals(state.LifeState, "DEAD", StringComparison.OrdinalIgnoreCase) ||
+                          (MaxHp > 0f && Hp <= 0f);
+            if (nowDead && !IsDead)
+                TriggerDeath();
+            else if (!nowDead && IsDead)
+                ReviveVisual();
+        }
+
+        void PushPoseSample(RemoteEntityState state, Vector3 seatedPos)
+        {
+            var now = Time.unscaledTime;
+            var vel = new Vector3(state.Vx, 0f, state.Vz);
+
+            if (_poseBuffer.Count == 0)
+            {
+                _poseBuffer.Add(new PoseSample
+                {
+                    Time = now,
+                    ServerTimeMs = state.ServerTimeMs,
+                    Pos = seatedPos,
+                    Yaw = state.Yaw,
+                    Vel = vel
+                });
+                _lastSampleSeq = state.StateSeq;
+                return;
+            }
+
+            var last = _poseBuffer[_poseBuffer.Count - 1];
+            var dx = seatedPos.x - last.Pos.x;
+            var dz = seatedPos.z - last.Pos.z;
+            var distSq = dx * dx + dz * dz;
+
+            // Snap cleanly on respawn/teleport (> 8m jump)
+            if (distSq > TeleportSnapDistSq)
+            {
+                _poseBuffer.Clear();
+                transform.position = seatedPos;
+                transform.rotation = Quaternion.Euler(0f, state.Yaw, 0f);
+                _poseBuffer.Add(new PoseSample
+                {
+                    Time = now,
+                    ServerTimeMs = state.ServerTimeMs,
+                    Pos = seatedPos,
+                    Yaw = state.Yaw,
+                    Vel = vel
+                });
+                _lastSampleSeq = state.StateSeq;
+                return;
+            }
+
+            var seqChanged = state.StateSeq != 0 && state.StateSeq != _lastSampleSeq;
+            var posChanged = distSq > 0.0004f;
+            var yawChanged = Mathf.Abs(Mathf.DeltaAngle(state.Yaw, last.Yaw)) > 1.0f;
+            var velChanged = (vel - last.Vel).sqrMagnitude > 0.04f;
+            if (!seqChanged && !posChanged && !yawChanged && !velChanged)
+                return;
+
+            // Preserve server tick spacing across WAN TCP bursts while staying anchored to local clock
+            var sampleTime = now;
+            if (state.ServerTimeMs > last.ServerTimeMs && last.ServerTimeMs > 0)
+            {
+                var srvDt = (state.ServerTimeMs - last.ServerTimeMs) * 0.001f;
+                if (srvDt >= 0.04f && srvDt <= 0.6f)
+                {
+                    var predicted = last.Time + srvDt;
+                    var drift = now - predicted;
+                    sampleTime = Mathf.Abs(drift) > 0.25f ? now : predicted + drift * 0.2f;
+                }
+            }
+            if (sampleTime <= last.Time + 0.01f)
+                sampleTime = last.Time + 0.01f;
+
+            _poseBuffer.Add(new PoseSample
+            {
+                Time = sampleTime,
+                ServerTimeMs = state.ServerTimeMs,
+                Pos = seatedPos,
+                Yaw = state.Yaw,
+                Vel = vel
+            });
+            _lastSampleSeq = state.StateSeq;
+
+            while (_poseBuffer.Count > 12)
+                _poseBuffer.RemoveAt(0);
+        }
+
+        public void TriggerHitFlash()
+        {
+            TriggerHitFlash(Vector3.zero, false, false);
+        }
+
+        public void TriggerHitFlash(Vector3 attackerPos)
+        {
+            TriggerHitFlash(attackerPos, false, false);
+        }
+
+        public void TriggerHitFlash(Vector3 attackerPos, bool isCrit, bool isHeavy)
+        {
+            _hitFlashDuration = isCrit ? 0.20f : (isHeavy ? 0.16f : 0.13f);
+            _hitFlashUntil = Time.unscaledTime + _hitFlashDuration;
+            _hitPunchTime = Time.unscaledTime;
+            _hitPunchStrength = isCrit ? 1.55f : (isHeavy ? 1.22f : 1.0f);
+            _hitRollSign = -_hitRollSign;
+            if (attackerPos.sqrMagnitude > 0.01f)
+            {
+                var away = transform.position - attackerPos;
+                away.y = 0f;
+                _hitRecoilDir = away.sqrMagnitude > 0.001f ? away.normalized : -transform.forward;
+            }
+            else
+            {
+                _hitRecoilDir = -transform.forward;
+            }
+
+            if (!TrySetAnimatorTrigger(_visual.HitTrigger))
+                TrySetAnimatorTrigger("OnDamaged");
+
+            if (_visual.HitVfxPrefab != null && Application.isPlaying)
+            {
+                CombatVfxFactory.InstantiateTamedVfx(_visual.HitVfxPrefab, HitWorldPosition,
+                    Quaternion.identity, IsBoss ? 1.65f : (isCrit ? 1.45f : 1.15f), 1.5f);
+            }
+            if (_visual.HitSfx != null && Application.isPlaying)
+                CombatVfxFactory.PlayPitchedClip(_visual.HitSfx, HitWorldPosition, isCrit ? 0.85f : 0.65f, isCrit ? 0.88f : 0.94f, isCrit ? 1.04f : 1.10f);
+        }
+
+        public void TriggerAttack()
+        {
+            _attackLungeTime = Time.unscaledTime;
+            if (!TrySetAnimatorTrigger(_visual.AttackTrigger))
+                TrySetAnimatorTrigger("Attack");
+            if (_visual.AttackSfx != null && Application.isPlaying)
+                AudioSource.PlayClipAtPoint(_visual.AttackSfx, HitWorldPosition, 0.75f);
+        }
+
+        public void TriggerCast()
+        {
+            _attackLungeTime = Time.unscaledTime;
+            if (!TrySetAnimatorTrigger(_visual.CastTrigger))
+                TrySetAnimatorTrigger(_visual.AttackTrigger);
+            if (_visual.AttackSfx != null && Application.isPlaying)
+                AudioSource.PlayClipAtPoint(_visual.AttackSfx, HitWorldPosition, 0.85f);
+        }
+
+        public void TriggerDeath()
+        {
+            IsDead = true;
+            _deathTime = Time.unscaledTime;
+            SetSelected(false);
+            SyncBuffVisuals(false, false);
+            if (_auraObj != null)
+                _auraObj.SetActive(false);
+
+            TrySetAnimatorBool(_visual.DeadBool, true);
+            TrySetAnimatorTrigger("Death");
+            TrySetAnimatorBool("IsActive", false);
+
+            if (Application.isPlaying)
+            {
+                if (_visual.DeathVfxPrefab != null)
+                {
+                    CombatVfxFactory.InstantiateTamedVfx(_visual.DeathVfxPrefab, HitWorldPosition,
+                        Quaternion.identity, IsBoss ? 2.2f : 1.45f, 2.8f);
+                }
+                CombatVfxFactory.SpawnShockwaveRing(transform.position + Vector3.up * 0.15f,
+                    0.5f, IsBoss ? 5.0f : 2.8f, 0.45f, _visual.TintColor);
+                if (_visual.DeathSfx != null)
+                    AudioSource.PlayClipAtPoint(_visual.DeathSfx, HitWorldPosition, 0.85f);
+            }
+        }
+
+        void ReviveVisual()
+        {
+            IsDead = false;
+            transform.localRotation = Quaternion.Euler(0f, _targetYaw, 0f);
+            if (_auraObj != null)
+                _auraObj.SetActive(true);
+            if (_modelRoot != null)
+            {
+                _modelRoot.localScale = Vector3.one * _baseModelScale;
+                _modelRoot.localPosition = new Vector3(0f, _modelBaseY, 0f);
+                _modelRoot.localRotation = Quaternion.identity;
+            }
+            TrySetAnimatorBool(_visual.DeadBool, false);
+            WakeUpAnimatorDefaults();
+        }
+
+        bool TrySetAnimatorTrigger(string param)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
+                return false;
+            for (var i = 0; i < _animator.parameterCount; i++)
+            {
+                var p = _animator.GetParameter(i);
+                if (p.type == AnimatorControllerParameterType.Trigger && p.name == param)
+                {
+                    _animator.SetTrigger(param);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool TrySetAnimatorBool(string param, bool val)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
+                return false;
+            for (var i = 0; i < _animator.parameterCount; i++)
+            {
+                var p = _animator.GetParameter(i);
+                if (p.type == AnimatorControllerParameterType.Bool && p.name == param)
+                {
+                    _animator.SetBool(param, val);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        void TrySetAnimatorFloat(string param, float val)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
+                return;
+            for (var i = 0; i < _animator.parameterCount; i++)
+            {
+                var p = _animator.GetParameter(i);
+                if (p.type == AnimatorControllerParameterType.Float && p.name == param)
+                {
+                    _animator.SetFloat(param, val);
+                    return;
+                }
+            }
+        }
+
+        bool HasAnimatorBool(string param)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
+                return false;
+            for (var i = 0; i < _animator.parameterCount; i++)
+            {
+                var p = _animator.GetParameter(i);
+                if (p.type == AnimatorControllerParameterType.Bool && p.name == param)
+                    return true;
+            }
+            return false;
+        }
+
+        void Update()
+        {
+            var moveSpeed = 0f;
+            if (_hasTargetPose)
+            {
+                var dt = Time.deltaTime;
+                var prev = transform.position;
+                Vector3 desiredPos;
+                float desiredYaw;
+                float targetAnimSpeed;
+
+                SampleInterpolatedPose(out desiredPos, out desiredYaw, out targetAnimSpeed);
+
+                // Smoothly seat on terrain at the exact interpolated XZ every frame so hills never step
+                desiredPos.y = SampleTerrainY(desiredPos.x, desiredPos.z, desiredPos.y);
+
+                // Frame-rate-independent light smoothing eliminates micro-hitches at coast transitions
+                var smoothT = 1f - Mathf.Exp(-18f * dt);
+                transform.position = Vector3.Lerp(prev, desiredPos, smoothT);
+
+                if (!IsDead)
+                {
+                    var rotT = 1f - Mathf.Exp(-14f * dt);
+                    var rot = Quaternion.Euler(0f, desiredYaw, 0f);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, rot, rotT);
+                }
+
+                var frameSpeed = new Vector2(transform.position.x - prev.x, transform.position.z - prev.z).magnitude
+                                 / Mathf.Max(0.001f, dt);
+                var rawSpeed = Mathf.Max(targetAnimSpeed, frameSpeed);
+                if (rawSpeed < 0.12f)
+                    rawSpeed = 0f;
+                _smoothedAnimSpeed = Mathf.Lerp(_smoothedAnimSpeed, IsDead ? 0f : rawSpeed,
+                    1f - Mathf.Exp(-10f * dt));
+                moveSpeed = _smoothedAnimSpeed;
+
+                TrySetAnimatorFloat(_visual.SpeedParam, moveSpeed);
+                if (!string.Equals(_visual.SpeedParam, "MoveSpeed", StringComparison.Ordinal))
+                    TrySetAnimatorFloat("MoveSpeed", moveSpeed);
+            }
+
+            UpdateProceduralMotion(moveSpeed);
+            UpdateMaterialFeedback();
+        }
+
+        void SampleInterpolatedPose(out Vector3 pos, out float yaw, out float speed)
+        {
+            if (_poseBuffer.Count == 0)
+            {
+                pos = _targetPos;
+                yaw = _targetYaw;
+                speed = 0f;
+                return;
+            }
+
+            if (_poseBuffer.Count == 1)
+            {
+                var only = _poseBuffer[0];
+                pos = only.Pos;
+                yaw = only.Yaw;
+                speed = only.Vel.magnitude;
+                return;
+            }
+
+            var renderTime = Time.unscaledTime - InterpDelaySec;
+
+            // Prune samples older than the bracketing pair
+            while (_poseBuffer.Count > 2 && _poseBuffer[1].Time <= renderTime)
+                _poseBuffer.RemoveAt(0);
+
+            var a = _poseBuffer[0];
+            var b = _poseBuffer[1];
+
+            if (renderTime <= b.Time)
+            {
+                var span = Mathf.Max(0.001f, b.Time - a.Time);
+                var t = Mathf.Clamp01((renderTime - a.Time) / span);
+                pos = Vector3.Lerp(a.Pos, b.Pos, t);
+                yaw = Mathf.LerpAngle(a.Yaw, b.Yaw, t);
+                var segDist = new Vector2(b.Pos.x - a.Pos.x, b.Pos.z - a.Pos.z).magnitude;
+                speed = segDist / span;
+                return;
+            }
+
+            // Render clock slightly ahead of latest sample (mild WAN jitter): gently coast along velocity
+            var last = _poseBuffer[_poseBuffer.Count - 1];
+            var extra = Mathf.Clamp(renderTime - last.Time, 0f, MaxCoastSec);
+            var decel = 1f - 0.5f * (extra / MaxCoastSec);
+            pos = last.Pos + last.Vel * (extra * decel);
+            yaw = last.Yaw;
+            speed = extra < MaxCoastSec ? last.Vel.magnitude * decel : 0f;
+        }
+
+        static float SampleTerrainY(float x, float z, float fallbackY)
+        {
+            var terrains = Terrain.activeTerrains;
+            if (terrains != null && terrains.Length > 0)
+            {
+                var best = float.NegativeInfinity;
+                var found = false;
+                for (var i = 0; i < terrains.Length; i++)
+                {
+                    var terrain = terrains[i];
+                    if (terrain == null || terrain.terrainData == null)
+                        continue;
+                    var origin = terrain.GetPosition();
+                    var size = terrain.terrainData.size;
+                    if (x < origin.x || z < origin.z || x > origin.x + size.x || z > origin.z + size.z)
+                        continue;
+                    var y = terrain.SampleHeight(new Vector3(x, 0f, z)) + origin.y;
+                    if (!found || y > best)
+                    {
+                        best = y;
+                        found = true;
+                    }
+                }
+                if (found)
+                    return best;
+            }
+            return fallbackY;
+        }
+
+        void UpdateProceduralMotion(float moveSpeed)
+        {
+            if (_modelRoot == null)
+                return;
+
+            if (IsDead)
+            {
+                if (!_hasPrefabModel || !HasAnimatorBool(_visual.DeadBool))
+                {
+                    var t = Mathf.Clamp01((Time.unscaledTime - _deathTime) / 0.45f);
+                    transform.rotation = Quaternion.Slerp(
+                        Quaternion.Euler(0f, _targetYaw, 0f),
+                        Quaternion.Euler(82f, _targetYaw, 0f), t);
+                    var shrink = Mathf.Lerp(1f, 0.35f, t);
+                    _modelRoot.localScale = Vector3.one * (_baseModelScale * shrink);
+                }
+                else
+                {
+                    _modelRoot.localPosition = new Vector3(0f, _modelBaseY, 0f);
+                    _modelRoot.localRotation = Quaternion.identity;
+                    _modelRoot.localScale = Vector3.one * _baseModelScale;
+                }
+                return;
+            }
+
+            var now = Time.unscaledTime;
+            var isFloatingModel = _visual.Prefab == null || _visual.Prefab.name.Contains("HoverBot");
+            var bob = isFloatingModel
+                ? Mathf.Sin(now * (IsBoss ? 2.1f : 2.9f) + _bobPhase) * (IsBoss ? 0.16f : 0.11f)
+                : 0f;
+            var localOffset = new Vector3(0f, _modelBaseY + bob, 0f);
+            var scaleMul = Vector3.one;
+            var pitchLean = isFloatingModel ? Mathf.Clamp(moveSpeed * 2.2f, 0f, 12f) : 0f;
+
+            // Attack forward lunge & brief power flare
+            var atkElapsed = now - _attackLungeTime;
+            if (atkElapsed >= 0f && atkElapsed < 0.32f)
+            {
+                var lunge = atkElapsed < 0.10f
+                    ? Mathf.Lerp(0f, 1f, atkElapsed / 0.10f)
+                    : Mathf.Lerp(1f, 0f, (atkElapsed - 0.10f) / 0.22f);
+                localOffset += Vector3.forward * (lunge * (IsBoss ? 1.3f : 0.85f));
+                scaleMul *= (1f + lunge * 0.12f);
+                pitchLean += lunge * 16f;
+            }
+
+            // Hit stagger recoil + high-frequency impact shudder + elastic squash-and-stretch punch
+            var rollLean = 0f;
+            var hitElapsed = now - _hitPunchTime;
+            var hitDur = 0.28f;
+            if (hitElapsed >= 0f && hitElapsed < hitDur)
+            {
+                var p = 1f - (hitElapsed / hitDur);
+                var punch = p * p * _hitPunchStrength;
+                var localRecoil = transform.InverseTransformDirection(_hitRecoilDir);
+                localRecoil.y = 0f;
+                localOffset += localRecoil * (punch * (IsBoss ? 0.36f : 0.66f));
+
+                // Crisp 48Hz hit-shudder in the first 0.09s for visceral weapon-bite feel
+                if (hitElapsed < 0.09f)
+                {
+                    var vibAmp = (1f - hitElapsed / 0.09f) * (IsBoss ? 0.08f : 0.14f) * _hitPunchStrength;
+                    var vib = Mathf.Sin(hitElapsed * 300f) * vibAmp;
+                    localOffset += Vector3.right * vib;
+                }
+
+                // Elastic squash on impact -> brief vertical rebound
+                var squash = Mathf.Min(0.32f, punch * 0.24f);
+                scaleMul = new Vector3(
+                    scaleMul.x * (1f + squash),
+                    scaleMul.y * (1f - squash * 0.85f),
+                    scaleMul.z * (1f + squash));
+                pitchLean -= Mathf.Min(28f, punch * 20f);
+                rollLean = _hitRollSign * Mathf.Min(16f, punch * 11f);
+            }
+
+            _modelRoot.localPosition = localOffset;
+            _modelRoot.localRotation = Quaternion.Euler(pitchLean, 0f, rollLean);
+            _modelRoot.localScale = Vector3.Scale(Vector3.one * _baseModelScale, scaleMul);
+        }
+
+        void UpdateMaterialFeedback()
+        {
+            if (!Application.isPlaying)
+                return;
+
+            var flashRem = Mathf.Clamp01((_hitFlashUntil - Time.unscaledTime) / Mathf.Max(0.05f, _hitFlashDuration));
+            for (var i = 0; i < _instanceMats.Count; i++)
+            {
+                var mat = _instanceMats[i];
+                if (mat == null)
+                    continue;
+
+                var targetCol = _baseColors[i];
+                var targetEmiss = _baseEmissions[i];
+
+                if (_hasFrostSlow)
+                {
+                    targetCol = Color.Lerp(targetCol, new Color(0.38f, 0.86f, 1.0f), 0.62f);
+                    targetEmiss = Color.Lerp(targetEmiss, new Color(0.18f, 0.72f, 1.0f) * 0.85f, 0.75f);
+                }
+                else if (_hasBurn)
+                {
+                    targetEmiss = Color.Lerp(targetEmiss, new Color(1.0f, 0.35f, 0.06f) * 0.90f, 0.65f);
+                }
+
+                if (flashRem > 0f)
+                {
+                    // Crisp white-gold hit flash without triggering bloom overexposure
+                    targetCol = Color.Lerp(targetCol, new Color(1f, 0.98f, 0.90f), flashRem * 0.92f);
+                    targetEmiss = Color.Lerp(targetEmiss, new Color(1.0f, 0.92f, 0.72f) * 1.35f, flashRem);
+                }
+
+                CombatVfxFactory.SetMaterialColor(mat, targetCol);
+                if (mat.HasProperty(EmissionColorId))
+                    mat.SetColor(EmissionColorId, targetEmiss);
+            }
+        }
+    }
+}

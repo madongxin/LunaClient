@@ -24,6 +24,15 @@ namespace Luna.Aoi
         public float Vz;
         /// <summary>Non-zero marks an active velocity segment (not the position epoch).</summary>
         public long MoveStartMs;
+        /// <summary>0 = PLAYER, 1 = MONSTER.</summary>
+        public uint EntityType;
+        public uint TemplateId;
+        public float Mp;
+        public float MaxMp;
+        public string LifeState = "ALIVE";
+        public uint HeroId;
+        public uint ProfessionId;
+        public bool IsMonster => EntityType == 1;
     }
 
     public sealed class AoiDeltaDto
@@ -51,6 +60,15 @@ namespace Luna.Aoi
         public long LastLocalMs;
         /// <summary>Bumped on snapshot/ENTER replace so the view drops the old pose trail.</summary>
         public uint PoseEpoch;
+        /// <summary>0 = PLAYER, 1 = MONSTER.</summary>
+        public uint EntityType;
+        public uint TemplateId;
+        public float Mp;
+        public float MaxMp;
+        public string LifeState = "ALIVE";
+        public uint HeroId;
+        public uint ProfessionId;
+        public bool IsMonster => EntityType == 1;
     }
 
     public sealed class AoiWorld
@@ -104,6 +122,8 @@ namespace Luna.Aoi
             List<ulong> dead = null;
             foreach (var kv in _entities)
             {
+                if (kv.Value.IsMonster)
+                    continue;
                 var seen = kv.Value.LastLocalMs;
                 if (seen <= 0)
                     seen = nowMs;
@@ -230,6 +250,8 @@ namespace Luna.Aoi
                 var name = existing.Name;
                 var hp = existing.Hp;
                 var maxHp = existing.MaxHp;
+                var heroId = existing.HeroId;
+                var profId = existing.ProfessionId;
                 Copy(delta.Entity, existing, delta.ServerTimeMs);
                 if (string.IsNullOrEmpty(existing.Name))
                     existing.Name = name;
@@ -237,6 +259,12 @@ namespace Luna.Aoi
                 {
                     existing.Hp = hp;
                     existing.MaxHp = maxHp;
+                }
+                // op=2 MOVE 协议为 0 字节增量不填 hero_id/profession_id，必须保留 ENTER 提供的身份
+                if (delta.Op == AoiOp.Move && delta.Entity.HeroId == 0 && delta.Entity.ProfessionId == 0)
+                {
+                    existing.HeroId = heroId;
+                    existing.ProfessionId = profId;
                 }
 
                 if (entityId != 0)
@@ -356,6 +384,13 @@ namespace Luna.Aoi
             dst.Yaw = src.Yaw;
             dst.Hp = src.Hp;
             dst.MaxHp = src.MaxHp;
+            dst.Mp = src.Mp;
+            dst.MaxMp = src.MaxMp;
+            dst.EntityType = src.EntityType;
+            dst.TemplateId = src.TemplateId;
+            dst.LifeState = string.IsNullOrEmpty(src.LifeState) ? "ALIVE" : src.LifeState;
+            dst.HeroId = src.HeroId;
+            dst.ProfessionId = src.ProfessionId != 0 ? src.ProfessionId : (src.HeroId == 2 ? 2u : 1u);
             dst.Vx = src.Vx;
             dst.Vz = src.Vz;
             dst.MoveStartMs = src.MoveStartMs;

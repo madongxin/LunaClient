@@ -45,9 +45,6 @@ namespace Luna.UI
         Texture2D _bg;
         Texture2D _header;
         Texture2D _accent;
-        Texture2D _btn;
-        Texture2D _btnLogin;
-        Texture2D _btnLogout;
         GUIStyle _title;
         GUIStyle _section;
         GUIStyle _label;
@@ -98,16 +95,16 @@ namespace Luna.UI
                 if (firstEnter && !_userKeptOpen)
                     SetPanelOpen(false, userAction: false);
                 if (state == ConnectionState.Disconnected || state == ConnectionState.LoggingOut)
+                {
                     _userKeptOpen = false;
+                    LunaUiRoot.Instance?.CloseAllWindows();
+                }
                 _lastState = state;
             }
 
-            // IMGUI text fields use Tab to move focus; that must not toggle the panel.
-            var typing = GUIUtility.keyboardControl != 0;
-            if (!typing && Input.GetKeyDown(KeyCode.F2))
-                SetPanelOpen(!_panelOpen, userAction: true);
-
-            if (!typing && (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.F1)))
+            // 开发者联调与 200 机器人压测面板保留 F2 / F1 快捷键；释放 Tab 给战斗目标切换
+            var typing = LunaUiRoot.IsTypingInInput();
+            if (!typing && (Input.GetKeyDown(KeyCode.F2) || Input.GetKeyDown(KeyCode.F1)))
                 SetPanelOpen(!_panelOpen, userAction: true);
 
             if (!PlayableScenePlayer.SceneUsesFpsLook && !PlayableScenePlayer.UsesHoldToLook)
@@ -116,11 +113,15 @@ namespace Luna.UI
                 ApplyCursor();
             }
 
+            LunaUiRoot.Ensure();
+            LunaGameHud.Ensure();
+            LunaWorldOverlay.Ensure();
             FriendScreen.Ensure(client);
             MailScreen.Ensure(client);
-            var overLauncher = !_panelOpen && GuiToScreen(LauncherRect()).Contains(Input.mousePosition);
+            var showLegacyLauncher = !PlayableScenePlayer.IsExploreScene || client == null || !client.IsOnMap;
+            var overLauncher = !_panelOpen && showLegacyLauncher && GuiToScreen(LauncherRect()).Contains(Input.mousePosition);
             var altUi = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-            var social = FriendScreen.OwnsPointer || MailScreen.OwnsPointer;
+            var social = LunaUiRoot.WantsCursorUnlocked();
             CursorCapture.UiOwnsCursor = _panelOpen || altUi || social;
             if (social)
             {
@@ -150,9 +151,10 @@ namespace Luna.UI
         void RefreshCursorCapture()
         {
             var altUi = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
-            var social = FriendScreen.OwnsPointer || MailScreen.OwnsPointer;
-            CursorCapture.UiOwnsCursor = _panelOpen || altUi || social;
-            if (_panelOpen || altUi || social)
+            var social = LunaUiRoot.WantsCursorUnlocked();
+            var charSelect = CharacterSelectLoginFlow.IsOpen;
+            CursorCapture.UiOwnsCursor = _panelOpen || altUi || social || charSelect;
+            if (_panelOpen || altUi || social || charSelect)
             {
                 _cursorUnlocked = true;
                 ApplyCursor();
@@ -176,6 +178,8 @@ namespace Luna.UI
 
         void OnGUI()
         {
+            if (CharacterSelectLoginFlow.IsOpen)
+                return;
             var client = LunaClient.Instance;
             if (client == null)
                 return;
@@ -183,8 +187,12 @@ namespace Luna.UI
             EnsureStyles();
             if (!_panelOpen)
             {
-                DrawLauncher(client);
-                DrawDungeonBanner(client);
+                // 正式大世界游玩界面不显示左上角开发者联调按钮（避免遮挡主角血条），按 F2 / F1 随时呼出
+                if (!PlayableScenePlayer.IsExploreScene || !client.IsOnMap)
+                {
+                    DrawLauncher(client);
+                    DrawDungeonBanner(client);
+                }
                 return;
             }
 
@@ -192,9 +200,9 @@ namespace Luna.UI
             var height = Screen.height - 16f;
             var area = new Rect(16f, 8f, width, height);
 
-            GUI.DrawTexture(area, _bg);
-            GUI.DrawTexture(new Rect(area.x, area.y, area.width, 96f), _header);
-            GUI.DrawTexture(new Rect(area.x, area.y + 96f, 10f, area.height - 96f), _accent);
+            LunaTheme.Window(area);
+            GUI.DrawTexture(new Rect(area.x + 6f, area.y + 6f, area.width - 12f, 90f), _header);
+            GUI.DrawTexture(new Rect(area.x + 8f, area.y + 96f, area.width - 16f, 2f), _accent);
 
             GUILayout.BeginArea(new Rect(area.x + 24f, area.y + 14f, area.width - 44f, area.height - 28f));
             GUILayout.BeginHorizontal();
@@ -231,7 +239,7 @@ namespace Luna.UI
             GUI.DrawTexture(tint, overlay);
             GUI.color = old;
             var banner = new Rect(Screen.width * 0.5f - 140f, 18f, 280f, 64f);
-            GUI.DrawTexture(banner, _header);
+            LunaTheme.Window(banner);
             GUI.Label(new Rect(banner.x + 16f, banner.y + 8f, banner.width - 32f, banner.height - 16f),
                 "副本", _title);
         }
@@ -260,7 +268,7 @@ namespace Luna.UI
             }
 
             var hint = new Rect(24f, launcher.yMax + 12f, Mathf.Min(Screen.width - 48f, 1400f), 96f);
-            GUI.DrawTexture(hint, _bg);
+            LunaTheme.Window(hint);
             GUI.Label(new Rect(hint.x + 16f, hint.y + 10f, hint.width - 32f, hint.height - 20f), text, _hudHint);
             if (client.ReconnectGaveUp &&
                 GUI.Button(new Rect(hint.x + 16f, hint.y + 52f, 160f, 32f), "手动重试", _btnStyle))
@@ -1057,11 +1065,8 @@ namespace Luna.UI
             if (_stylesReady)
                 return;
             _bg = ColorTex(new Color(0.06f, 0.08f, 0.12f, 0.94f));
-            _header = ColorTex(new Color(0.12f, 0.22f, 0.38f, 1f));
+            _header = ColorTex(new Color(.30f, .18f, .10f, 1f));
             _accent = ColorTex(new Color(1f, 0.78f, 0.16f, 1f));
-            _btn = ColorTex(new Color(0.20f, 0.32f, 0.48f, 1f));
-            _btnLogin = ColorTex(new Color(0.12f, 0.52f, 0.28f, 1f));
-            _btnLogout = ColorTex(new Color(0.62f, 0.20f, 0.18f, 1f));
 
             _title = new GUIStyle(GUI.skin.label)
             {
@@ -1100,26 +1105,24 @@ namespace Luna.UI
                 fontSize = 22,
                 alignment = TextAnchor.MiddleLeft
             };
-            _btnStyle = ButtonStyle(_btn, Color.white);
-            _loginStyle = ButtonStyle(_btnLogin, Color.white);
-            _logoutStyle = ButtonStyle(_btnLogout, Color.white);
+            LunaTheme.Style(_field, LunaTheme.Part.Input);
+            _btnStyle = ButtonStyle(LunaTheme.Part.Button);
+            _loginStyle = ButtonStyle(LunaTheme.Part.Primary);
+            _logoutStyle = ButtonStyle(LunaTheme.Part.Danger);
             _statusOk = Banner(new Color(0.10f, 0.38f, 0.20f, 1f), Color.white);
             _statusWarn = Banner(new Color(0.55f, 0.38f, 0.06f, 1f), new Color(1f, 0.97f, 0.82f));
             _statusErr = Banner(new Color(0.48f, 0.12f, 0.12f, 1f), Color.white);
             _stylesReady = true;
         }
 
-        static GUIStyle ButtonStyle(Texture2D bg, Color text)
+        static GUIStyle ButtonStyle(LunaTheme.Part part)
         {
-            return new GUIStyle(GUI.skin.button)
+            return LunaTheme.Style(new GUIStyle(GUI.skin.button)
             {
                 fontSize = 24,
                 fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter,
-                normal = { background = bg, textColor = text },
-                hover = { background = bg, textColor = Color.yellow },
-                active = { background = bg, textColor = Color.white }
-            };
+                alignment = TextAnchor.MiddleCenter
+            }, part);
         }
 
         GUIStyle Banner(Color bg, Color text)

@@ -36,6 +36,18 @@ namespace Luna.UI
         bool _open;
         Text _diag;
         bool _diagOpen;
+        Button _tabBtnFriends;
+        Button _tabBtnRequests;
+        Button _tabBtnBlocked;
+        const string WindowKey = "FriendScreen";
+
+        public static void ToggleFromHud()
+        {
+            if (_instance == null && LunaClient.Instance != null)
+                Ensure(LunaClient.Instance);
+            if (_instance != null)
+                _instance.ToggleOpen();
+        }
 
         public static void Ensure(LunaClient client)
         {
@@ -65,104 +77,60 @@ namespace Luna.UI
         {
             if (_panel != null)
                 return;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_font == null)
-                _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            if (EventSystem.current == null)
-            {
-                var es = new GameObject("EventSystem");
-                DontDestroyOnLoad(es);
-                es.AddComponent<EventSystem>();
-                es.AddComponent<StandaloneInputModule>();
-            }
+            _font = LunaTheme.UiFont;
+            var root = LunaUiRoot.Ensure();
 
-            var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasGo.transform.SetParent(transform, false);
-            var canvas = canvasGo.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 500;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
+            var panelRect = LunaUiFactory.CreateWindowFrame(root.WindowLayer, "FriendWindow", "好  友  系  统",
+                new Vector2(540f, 660f), () => Collapse(), out _);
+            _panel = panelRect.gameObject;
 
-            var open = MakeButton(canvasGo.transform, "好友", new Vector2(1, 1), new Vector2(1, 1),
-                new Vector2(-208, -20), new Vector2(168, 48), ToggleOpen);
-            _badge = open.GetComponentInChildren<Text>();
+            _count = LunaUiFactory.CreateText(_panel.transform, "FriendCount", "好友 0/0", 14, FontStyle.Bold,
+                TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
+            Place(_count.rectTransform, 26, -72, 220, 26);
 
-            _panel = new GameObject("Panel", typeof(Image));
-            _panel.transform.SetParent(canvasGo.transform, false);
-            var panelRect = _panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = new Vector2(1, 1);
-            panelRect.anchorMax = new Vector2(1, 1);
-            panelRect.pivot = new Vector2(1, 1);
-            panelRect.anchoredPosition = new Vector2(-24, -80);
-            panelRect.sizeDelta = new Vector2(440, 680);
-            _panel.GetComponent<Image>().color = new Color(0.08f, 0.09f, 0.12f, 0.94f);
-
-            _count = MakeLabel(_panel.transform, "0/0", 18, TextAnchor.MiddleLeft);
-            Place(_count.rectTransform, 16, -8, 200, 32);
-            MakeButton(_panel.transform, "收起", new Vector2(1, 1), new Vector2(1, 1),
-                new Vector2(-12, -8), new Vector2(88, 32), ToggleOpen);
-            var tabs = new GameObject("Tabs", typeof(HorizontalLayoutGroup));
+            var tabs = new GameObject("Tabs", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             tabs.transform.SetParent(_panel.transform, false);
-            var tabsRect = tabs.GetComponent<RectTransform>();
-            Place(tabsRect, 12, -48, 416, 40);
-            tabs.GetComponent<HorizontalLayoutGroup>().spacing = 8;
-            MakeButton(tabs.transform, "好友", TabFriends);
-            MakeButton(tabs.transform, "申请", TabRequests);
-            MakeButton(tabs.transform, "黑名单", TabBlocked);
+            Place(tabs.GetComponent<RectTransform>(), 24, -104, 492, 40);
+            var tabLayout = tabs.GetComponent<HorizontalLayoutGroup>();
+            tabLayout.spacing = 10;
+            tabLayout.childControlWidth = true;
+            tabLayout.childControlHeight = true;
+            tabLayout.childForceExpandWidth = true;
+            tabLayout.childForceExpandHeight = true;
+            _tabBtnFriends = MakeButton(tabs.transform, "好  友", TabFriends);
+            _tabBtnRequests = MakeButton(tabs.transform, "申  请", TabRequests);
+            _tabBtnBlocked = MakeButton(tabs.transform, "黑名单", TabBlocked);
 
-            var searchRow = new GameObject("Search", typeof(HorizontalLayoutGroup));
+            var searchRow = new GameObject("Search", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             searchRow.transform.SetParent(_panel.transform, false);
-            Place(searchRow.GetComponent<RectTransform>(), 12, -96, 416, 40);
-            searchRow.GetComponent<HorizontalLayoutGroup>().spacing = 8;
-            _query = MakeField(searchRow.transform, "角色名或 PlayerID");
-            MakeButton(searchRow.transform, "搜索", DoSearch);
+            Place(searchRow.GetComponent<RectTransform>(), 24, -154, 492, 42);
+            var sLayout = searchRow.GetComponent<HorizontalLayoutGroup>();
+            sLayout.spacing = 10;
+            sLayout.childControlWidth = false;
+            sLayout.childControlHeight = true;
+            sLayout.childForceExpandWidth = false;
+            _query = MakeField(searchRow.transform, "输入角色名或 PlayerID 搜索添加");
+            _query.GetComponent<LayoutElement>().minWidth = 370;
+            _query.GetComponent<LayoutElement>().preferredWidth = 370;
+            var searchBtn = MakeButton(searchRow.transform, "搜  索", DoSearch);
+            LunaTheme.ApplyButton(searchBtn, LunaTheme.Part.Primary);
+            searchBtn.GetComponent<LayoutElement>().preferredWidth = 112;
 
-            _status = MakeLabel(_panel.transform, "", 16, TextAnchor.UpperLeft);
-            Place(_status.rectTransform, 16, -144, 408, 48);
-            _status.color = new Color(1f, 0.85f, 0.45f);
+            _status = MakeLabel(_panel.transform, "", 14, TextAnchor.UpperLeft);
+            Place(_status.rectTransform, 26, -204, 488, 36);
+            _status.color = LunaTheme.Gold;
 
-            var scrollGo = new GameObject("Scroll", typeof(Image), typeof(ScrollRect));
-            scrollGo.transform.SetParent(_panel.transform, false);
-            var scrollRect = scrollGo.GetComponent<RectTransform>();
-            Place(scrollRect, 12, -200, 416, 460);
-            scrollGo.GetComponent<Image>().color = new Color(0, 0, 0, 0.25f);
-            var viewport = new GameObject("Viewport", typeof(Image), typeof(Mask));
-            viewport.transform.SetParent(scrollGo.transform, false);
-            var viewRect = viewport.GetComponent<RectTransform>();
-            viewRect.anchorMin = Vector2.zero;
-            viewRect.anchorMax = Vector2.one;
-            viewRect.offsetMin = Vector2.zero;
-            viewRect.offsetMax = Vector2.zero;
-            viewport.GetComponent<Image>().color = new Color(1, 1, 1, 0.02f);
-            var content = new GameObject("Content", typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
-            content.transform.SetParent(viewport.transform, false);
-            _rows = content.GetComponent<RectTransform>();
-            _rows.anchorMin = new Vector2(0, 1);
-            _rows.anchorMax = new Vector2(1, 1);
-            _rows.pivot = new Vector2(0.5f, 1);
-            _rows.anchoredPosition = Vector2.zero;
-            _rows.sizeDelta = new Vector2(0, 0);
-            var layout = content.GetComponent<VerticalLayoutGroup>();
-            layout.childControlHeight = true;
-            layout.childControlWidth = true;
-            layout.childForceExpandHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.spacing = 6;
-            layout.padding = new RectOffset(8, 8, 8, 8);
-            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            _scroll = scrollGo.GetComponent<ScrollRect>();
-            _scroll.viewport = viewRect;
-            _scroll.content = _rows;
-            _scroll.horizontal = false;
+            _scroll = LunaUiFactory.CreateScrollView(_panel.transform, "FriendScroll", new Vector2(492, 392),
+                out _rows, spacing: 6f, pad: 10);
+            Place(_scroll.GetComponent<RectTransform>(), 24, -244, 492, 392);
+
             if (_client != null && _client.Config != null && _client.Config.friendDiagnostics)
             {
-                panelRect.sizeDelta = new Vector2(460, 820);
+                panelRect.sizeDelta = new Vector2(540f, 780f);
                 MakeButton(_panel.transform, "诊断", new Vector2(1, 1), new Vector2(1, 1),
-                    new Vector2(-16, -668), new Vector2(120, 36), ToggleDiag);
-                _diag = MakeLabel(_panel.transform, "", 14, TextAnchor.UpperLeft);
-                Place(_diag.rectTransform, 16, -708, 428, 96);
+                    new Vector2(-24, -648), new Vector2(108, 34), ToggleDiag);
+                _diag = MakeLabel(_panel.transform, "", 13, TextAnchor.UpperLeft);
+                Place(_diag.rectTransform, 24, -688, 492, 76);
                 _diag.horizontalOverflow = HorizontalWrapMode.Wrap;
                 _diag.verticalOverflow = VerticalWrapMode.Overflow;
                 _diag.gameObject.SetActive(false);
@@ -214,6 +182,7 @@ namespace Luna.UI
                 _instance._panel.SetActive(false);
             if (_instance._client != null && _instance._client.Friends != null)
                 _instance._client.Friends.PanelOpen = false;
+            LunaUiRoot.Instance?.UnregisterWindow(WindowKey);
             _instance._signature = 0;
         }
 
@@ -221,11 +190,33 @@ namespace Luna.UI
         {
             _open = !_open;
             if (_open)
+            {
                 MailScreen.Collapse();
+                _panel.transform.SetAsLastSibling();
+                LunaUiRoot.Ensure().RegisterOpenWindow(WindowKey, () => Collapse());
+            }
+            else
+            {
+                LunaUiRoot.Instance?.UnregisterWindow(WindowKey);
+            }
             _panel.SetActive(_open);
             if (_client != null && _client.Friends != null)
                 _client.Friends.PanelOpen = _open;
             _signature = 0;
+            UpdateTabHighlight();
+        }
+
+        void UpdateTabHighlight()
+        {
+            if (_client?.Friends == null)
+                return;
+            var tab = _client.Friends.Tab;
+            if (_tabBtnFriends != null)
+                LunaTheme.ApplyButton(_tabBtnFriends, tab == FriendPanelTab.Friends ? LunaTheme.Part.Primary : LunaTheme.Part.ButtonDark);
+            if (_tabBtnRequests != null)
+                LunaTheme.ApplyButton(_tabBtnRequests, tab == FriendPanelTab.Requests ? LunaTheme.Part.Primary : LunaTheme.Part.ButtonDark);
+            if (_tabBtnBlocked != null)
+                LunaTheme.ApplyButton(_tabBtnBlocked, tab == FriendPanelTab.Blocked ? LunaTheme.Part.Primary : LunaTheme.Part.ButtonDark);
         }
 
         void TabFriends()
@@ -247,6 +238,7 @@ namespace Luna.UI
         {
             var friends = _client.Friends;
             friends.Tab = tab;
+            UpdateTabHighlight();
             _signature = 0;
             if (tab == FriendPanelTab.Requests)
                 _ = friends.RefreshRequestsAsync(default);
@@ -681,15 +673,17 @@ namespace Luna.UI
             rect.pivot = new Vector2(1, 1);
             rect.anchoredPosition = pos;
             rect.sizeDelta = size;
-            go.GetComponent<Image>().color = new Color(0.18f, 0.45f, 0.62f, 1f);
             var element = go.GetComponent<LayoutElement>();
             element.preferredWidth = size.x;
             element.preferredHeight = size.y;
             element.minHeight = size.y;
             var button = go.GetComponent<Button>();
+            LunaTheme.ApplyButton(button, LunaTheme.Part.Button);
+            go.AddComponent<LunaUiButtonFeedback>();
             if (click != null)
                 button.onClick.AddListener(click);
-            var label = MakeLabel(go.transform, title, 18, TextAnchor.MiddleCenter);
+            var label = MakeLabel(go.transform, title, 15, TextAnchor.MiddleCenter);
+            label.fontStyle = FontStyle.Bold;
             Stretch(label.rectTransform);
             return button;
         }
@@ -700,13 +694,13 @@ namespace Luna.UI
             go.transform.SetParent(parent, false);
             go.GetComponent<LayoutElement>().minWidth = 280;
             go.GetComponent<LayoutElement>().minHeight = 36;
-            go.GetComponent<Image>().color = new Color(1, 1, 1, 0.92f);
+            LunaTheme.Apply(go.GetComponent<Image>(), LunaTheme.Part.Input);
             var text = MakeLabel(go.transform, "", 16, TextAnchor.MiddleLeft);
-            text.color = Color.black;
+            text.color = LunaTheme.Ink;
             Stretch(text.rectTransform);
             text.rectTransform.offsetMin = new Vector2(8, 0);
             var hint = MakeLabel(go.transform, placeholder, 16, TextAnchor.MiddleLeft);
-            hint.color = new Color(0, 0, 0, 0.35f);
+            hint.color = new Color(1f, .92f, .79f, .7f);
             hint.fontStyle = FontStyle.Italic;
             Stretch(hint.rectTransform);
             hint.rectTransform.offsetMin = new Vector2(8, 0);
@@ -725,7 +719,7 @@ namespace Luna.UI
             text.font = _font;
             text.fontSize = size;
             text.alignment = anchor;
-            text.color = Color.white;
+            text.color = LunaTheme.Ink;
             text.text = value;
             text.raycastTarget = false;
             return text;
