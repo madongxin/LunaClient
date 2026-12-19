@@ -15,6 +15,7 @@ namespace Luna.LoginCamp
         public Action OnRefresh;
         public Action OnSignOut;
         public string AccountText => _loginNickInput.text.Trim();
+        public int PasswordLength => _password.text.Length;
         public string TakePassword()
         {
             var value = _password.text;

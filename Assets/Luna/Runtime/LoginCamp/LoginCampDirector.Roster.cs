@@ -49,6 +49,14 @@ namespace Luna.LoginCamp
         {
             if (_submitting || _state != CampVisualState.LoginIdle) return;
             ulong.TryParse(_ui.AccountText, out var account);
+            // 本地校验失败时保留输入，允许继续补齐。真正发起认证时再清空密码框。
+            if (!guest && ((!register && account == 0) || _ui.PasswordLength < 6))
+            {
+                _errorText = !register && account == 0 ? "请输入数字账号，新用户可直接注册" :
+                    _ui.PasswordLength == 0 ? "请先输入密码，至少 6 位" : "密码不足 6 位，请继续输入";
+                SyncUi();
+                return;
+            }
             var password = _ui.TakePassword();
             _ = RunRoster(client => client.AccountLoginAsync(account,password,_selectedPort,register,guest));
         }

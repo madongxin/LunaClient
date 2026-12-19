@@ -277,8 +277,8 @@ namespace Luna.UI
 
             // 右侧系统快捷菜单栏（全部接入真实业务窗口，无假按钮）
             var menuBar = LunaUiFactory.CreatePanel(parent, "SystemMenuBar", LunaTheme.Part.LabelWood,
-                new Vector2(364f, 54f), raycast: true);
-            LunaUiFactory.SetAnchorBottomRight(menuBar, -18f, 18f, 364f, 54f);
+                new Vector2(450f, 54f), raycast: true);
+            LunaUiFactory.SetAnchorBottomRight(menuBar, -18f, 18f, 450f, 54f);
 
             var hlg = menuBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(8, 8, 6, 6);
@@ -296,6 +296,9 @@ namespace Luna.UI
                 out _, out _);
             CreateMenuButton(menuBar, "分线", LunaTheme.Skin?.iconMap, () => LunaMapLineWindow.Toggle(),
                 out _, out _);
+            CreateMenuButton(menuBar, "换角色", null, () =>
+                LunaUiPopup.ShowConfirm("切换角色", "退出当前角色并返回营地？需要重新验证账号。",
+                    () => CharacterSelectLoginFlow.Instance?.RequestReturnToCamp(), "返回营地"), out _, out _);
         }
 
         Button CreateMenuButton(Transform parent, string label, Sprite iconSprite, System.Action onClick,

@@ -84,9 +84,47 @@ namespace Luna.UI
             _director?.BootAndOpen(playOpening: true);
         }
 
+        bool _returning;
+
+        public async void RequestReturnToCamp()
+        {
+            var client = LunaClient.Instance;
+            if (_returning || IsOpen || client == null || client.IsBusy || !client.IsOnMap)
+                return;
+            _returning = true;
+            try
+            {
+                var result = await client.LogoutAsync();
+                if (this == null) return;
+                if (result.AuthorityOk)
+                    ReturnToCampFromLogout();
+                else
+                    LunaUiPopup.ShowError("退出未确认", "服务器尚未确认登出，请检查连接后重新登录。");
+            }
+            catch (Exception ex)
+            {
+                if (this != null) LunaUiPopup.ShowError("退出失败", ex.Message);
+            }
+            finally { _returning = false; }
+        }
+
+        void Update()
+        {
+            // 被顶号时旧端不能再发 Logout。普通掉线交给原重连流程处理。
+            var client = LunaClient.Instance;
+            if (!_returning && _director != null && _director.State == CampVisualState.InGame &&
+                client != null && client.Session.SessionReplaced)
+            {
+                ReturnToCampFromLogout();
+                LunaUiPopup.ShowToast("当前角色已在另一台设备登录");
+            }
+        }
+
         public void ReturnToCampFromLogout()
         {
-            _director?.BootAndOpen(playOpening: false);
+            if (_director == null || IsOpen) return;
+            FindObjectOfType<PlayableScenePlayer>()?.ReleaseForCamp();
+            _director.BootAndOpen(playOpening: false);
         }
 
         public static GameObject ResolveHeroPrefab(bool isFemale)

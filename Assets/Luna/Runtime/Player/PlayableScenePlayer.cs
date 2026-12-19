@@ -156,6 +156,22 @@ namespace Luna.Player
                 SpawnOrSwitchHero(serverHero);
         }
 
+        // 角色切换不能沿用前一个角色的位置或输入控制器。
+        public void ReleaseForCamp()
+        {
+            _spawned = false;
+            _currentHeroId = -1;
+            if (_activePlayer != null)
+            {
+                _activePlayer.SetActive(false);
+                _keep.Remove(_activePlayer);
+                Destroy(_activePlayer);
+                _activePlayer = null;
+            }
+            _starterInput = null;
+            _playerInput = null;
+        }
+
         public void SpawnOrSwitchGender(bool isFemale) => SpawnOrSwitchHero(isFemale ? 1 : 0);
 
         public void SpawnOrSwitchHero(int heroId)

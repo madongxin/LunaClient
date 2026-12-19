@@ -523,7 +523,7 @@ namespace Luna.Bootstrap
                     _ = QueryMapLinesAsync();
                 }
                 else
-                    await TryEnterWorldAfterLoginAsync().ConfigureAwait(true);
+                    await TryEnterWorldAfterLoginAsync(!string.IsNullOrEmpty(ticket) && !login.KickedPrevious).ConfigureAwait(true);
             }
             catch (Exception ex)
             {
@@ -1498,7 +1498,9 @@ namespace Luna.Bootstrap
                 rsp.InteractPortal?.Message ?? rsp.Message, code);
         }
 
-        public async Task TryEnterWorldAfterLoginAsync()
+        public Task TryEnterWorldAfterLoginAsync() => TryEnterWorldAfterLoginAsync(false);
+
+        async Task TryEnterWorldAfterLoginAsync(bool freshCharacterLogin)
         {
             for (var attempt = 0; attempt < 5 && !IsOnMap; attempt++)
             {
@@ -1507,6 +1509,11 @@ namespace Luna.Bootstrap
                 WriteLiveEnter("POST_LOGIN restore attempt=" + (attempt + 1));
                 if (await TryRestoreWorldFromSnapshotAsync().ConfigureAwait(true))
                     return;
+                // 新选角先探测一次快照。没有任何地图归属时直接走正常进图，
+                // 顶号、重连、旧会话恢复仍保留原重试窗口。
+                if (freshCharacterLogin && _serverMapInstanceId == 0 && Session.MapInstanceId == 0 &&
+                    LastErrorCode == "ERR_AOI_RESYNC_REQUIRED")
+                    break;
                 if (!GameErrorCatalog.IsStaleGeneration(LastErrorCode, LastError) &&
                     !GameErrorCatalog.NeedsWorldSnapshot(LastErrorCode, LastError))
                     break;
