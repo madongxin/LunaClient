@@ -17,6 +17,14 @@ namespace Luna.Editor
         [InitializeOnLoadMethod]
         static void AutoRun()
         {
+            // 命令行 PlayMode 测试必须启动 Test Runner 创建的场景，不能被地形场景覆盖。
+            if (Array.Exists(Environment.GetCommandLineArgs(),
+                    arg => string.Equals(arg, "-runTests", StringComparison.OrdinalIgnoreCase)))
+            {
+                EditorSceneManager.playModeStartScene = null;
+                return;
+            }
+
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged -= RestoreTerrainAfterPlay;

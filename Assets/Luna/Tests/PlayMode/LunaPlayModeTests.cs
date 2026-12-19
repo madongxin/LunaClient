@@ -16,6 +16,33 @@ namespace Luna.Tests.PlayMode
     public sealed class LunaPlayModeTests
     {
         [UnityTest]
+        public IEnumerator CampStarfield_PlaysWithConfiguredDurationOnEveryVisit()
+        {
+            // 首次打开和登出返回都会重新创建营地，Unity 的粒子系统错误也会使测试失败。
+            for (int visit = 0; visit < 2; ++visit)
+            {
+                var root = new GameObject("CampStarfieldTest");
+                try
+                {
+                    root.AddComponent<Luna.LoginCamp.LoginCampEnvironment>().Build(null);
+                    yield return null;
+                    var stars = Array.Find(root.GetComponentsInChildren<ParticleSystem>(),
+                        ps => ps.name == "Starfield");
+                    Assert.IsNotNull(stars);
+                    Assert.AreEqual(20f, stars.main.duration);
+                    Assert.IsTrue(stars.main.loop);
+                    Assert.IsTrue(stars.main.prewarm);
+                    Assert.IsTrue(stars.isPlaying);
+                }
+                finally
+                {
+                    UnityEngine.Object.Destroy(root);
+                }
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Socket_HalfPacketAndReconnect()
         {
             using var server = new FakeGatewayServer { SplitWrites = true };

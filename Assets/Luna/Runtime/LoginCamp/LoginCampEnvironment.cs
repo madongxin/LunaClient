@@ -266,6 +266,8 @@ namespace Luna.LoginCamp
             starGo.transform.SetParent(skyRoot, false);
             starGo.transform.localPosition = new Vector3(0f, 24f, -76f);
             var ps = starGo.AddComponent<ParticleSystem>();
+            // 活跃对象上的粒子系统会自动播放。先完全停止，再设置周期和预热参数。
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.loop = true;
             main.duration = 20f;
@@ -282,6 +284,7 @@ namespace Luna.LoginCamp
             sh.scale = new Vector3(130f, 34f, 10f);
             var pr = starGo.GetComponent<ParticleSystemRenderer>();
             pr.sharedMaterial = MakeParticleSoftMat(new Color(0.95f, 0.98f, 1f, 0.95f));
+            ps.Play();
         }
 
         void BuildDistantMountainsAndCastle()
