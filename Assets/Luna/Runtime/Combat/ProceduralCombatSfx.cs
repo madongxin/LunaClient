@@ -420,6 +420,34 @@ namespace Luna.Combat
             return CreateClip("Sfx_HitKill", data);
         }
 
+        // 将打击拆为短促的金属瞬态、下滑的低频和材质尾音。离线合成一次，播放复用缓存。
+        public static AudioClip HeroContact(bool heavy, bool frost, bool bow, bool critical)
+        {
+            int tone = frost ? 2 : bow ? 3 : heavy ? 1 : 0;
+            int key = -1200 - tone - (critical ? 4 : 0);
+            if (Cache.TryGetValue(key,out var clip) && clip) return clip;
+            var samples = new float[(int)(SampleRate*(critical ? .40f : .31f))];
+            var rng = new System.Random(783+tone);
+            float last=0;
+            const float tau=2*Mathf.PI;
+            float note=frost ? 1550 : bow ? 610 : heavy ? 842 : 1180;
+            for (int i=0;i<samples.Length;i++)
+            {
+                float t=(float)i/SampleRate;
+                float noise=(float)rng.NextDouble()*2-1;
+                float click=(noise-last)*.21f*Mathf.Exp(-t*112);
+                last=noise;
+                float thump=Mathf.Sin(tau*((heavy ? 69 : 105)*t+2.6f*(1-Mathf.Exp(-t*68))));
+                float body=thump*Mathf.Exp(-t*(heavy ? 20 : 34))*(heavy ? .52f : .36f);
+                float ring=(Mathf.Sin(tau*note*t)+.52f*Mathf.Sin(tau*note*1.61f*t))*
+                    Mathf.Exp(-t*(frost ? 12 : bow ? 47 : 25))*.18f;
+                float tail=critical ? .13f*Mathf.Sin(tau*2020*t)*Mathf.Exp(-t*11) : 0;
+                float fade=Mathf.Clamp01((samples.Length-1-i)/440f)*Mathf.Clamp01(t*1450);
+                samples[i]=Mathf.Clamp((click+body+ring+tail)*fade,-.88f,.88f);
+            }
+            return Cache[key]=CreateClip("HeroContact"+key,samples);
+        }
+
         static AudioClip CreateClip(string name, float[] samples)
         {
             var clip = AudioClip.Create(name, samples.Length, 1, SampleRate, false);

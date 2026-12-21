@@ -50,6 +50,12 @@ namespace Luna.LoginCamp
         float _mouseDownX;
         float _mouseDownY;
 
+        internal void ResumeWorld()
+        {
+            Instance = this;
+            _state = CampVisualState.InGame;
+        }
+
         public void BootAndOpen(bool playOpening = true)
         {
             Instance = this;
@@ -76,8 +82,9 @@ namespace Luna.LoginCamp
             }
             else
             {
-                EnterState(CampVisualState.LoginIdle);
+                // 先设置回营时的初始遮罩，再由 LoginIdle 将目标透明度设为零，淡出后放行点击。
                 _ui.SetCurtainImmediate(0.65f, new Color(0.02f, 0.04f, 0.09f, 1f));
+                EnterState(CampVisualState.LoginIdle);
                 _camera.SnapToShot(CampCameraShot.LoginIdle);
             }
 

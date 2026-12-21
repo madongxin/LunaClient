@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Luna.UI;
 using Unity.FPS.Game;
 using UnityEngine;
@@ -145,14 +146,23 @@ namespace Luna.Player
             transform.LookAt(_smoothedPivot);
         }
 
+        // 仅在主线程同步采样时借用列表。每次重新获取地形，避免切图沿用旧地块。
+        static readonly List<Terrain> terrainBuffer = new List<Terrain>(16);
+
+        static List<Terrain> ActiveTiles()
+        {
+            Terrain.GetActiveTerrains(terrainBuffer);
+            return terrainBuffer;
+        }
+
         static float SampleActiveTerrainsHeight(Vector3 pos, float fallbackY)
         {
-            var terrains = Terrain.activeTerrains;
-            if (terrains != null && terrains.Length > 0)
+            var terrains = ActiveTiles();
+            if (terrains != null && terrains.Count > 0)
             {
                 var found = false;
                 var best = float.NegativeInfinity;
-                for (var i = 0; i < terrains.Length; i++)
+                for (var i = 0; i < terrains.Count; i++)
                 {
                     var t = terrains[i];
                     if (t == null || t.terrainData == null)

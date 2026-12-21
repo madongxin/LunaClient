@@ -22,6 +22,7 @@ namespace Luna.Combat
         static readonly int Attack2FallbackId = Animator.StringToHash("Attack2");
         static readonly int Attack3FallbackId = Animator.StringToHash("Attack3");
 
+        HeroStrikeAccent _accent;
         Animator _animator;
         Transform _weaponSocket;
         Transform _bladeTip;
@@ -82,9 +83,10 @@ namespace Luna.Combat
                 if (_swordTrail == null)
                     _swordTrail = tip.gameObject.AddComponent<TrailRenderer>();
 
-                _swordTrail.time = 0.22f;
-                _swordTrail.startWidth = 0.36f * HeroScaleFactor;
-                _swordTrail.endWidth = 0.04f * HeroScaleFactor;
+                _swordTrail.time = .16f;
+                _swordTrail.widthCurve = new AnimationCurve(
+                    new Keyframe(0,.92f),new Keyframe(.24f,1),new Keyframe(1,0));
+                _swordTrail.widthMultiplier = .28f * HeroScaleFactor;
                 _swordTrail.minVertexDistance = 0.05f;
                 _swordTrail.emitting = false;
                 _swordTrail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -136,6 +138,13 @@ namespace Luna.Combat
             if (!float.IsNaN(castYawDeg))
                 transform.rotation = Quaternion.Euler(0f, castYawDeg, 0f);
 
+            var live = GetComponentInChildren<Luna.Gallery.LiveHero>();
+            if (live)
+            {
+                live.Cast(skillId,targetWorldPos);
+                return;
+            }
+
             // 弓箭手表现完全由 ArcherPresentation + ArcherVfxPool 接管，
             // 对所有技能立即返回，彻底根除 102~107 剑士特效叠加泄漏的问题。
             if (TryGetComponent<ArcherPresentation>(out var archer))
@@ -145,18 +154,27 @@ namespace Luna.Combat
                     ? slot.Range
                     : (catalog != null ? catalog.FindSkill(skillId)?.Range ?? 22f : 22f);
                 archer.Cast(skillId, range, targetWorldPos, isQuickCombo);
+                if (isLocal) Accent(skillId,isQuickCombo,true,castYawDeg);
                 return;
             }
             else
                 TriggerSkillAnimation(skillId, isQuickCombo);
 
+            if (isLocal) Accent(skillId,isQuickCombo,false,castYawDeg);
             // Never cancel a previous skill's VFX coroutine when casting another skill!
             StartCoroutine(RunFrameSyncedVfx(skillId, isQuickCombo,
                 targetWorldPos, castYawDeg, isLocal, catalog));
         }
 
+        void Accent(uint skill, bool quick, bool archer, float yaw)
+        {
+            if (!_accent) _accent = GetComponent<HeroStrikeAccent>() ?? gameObject.AddComponent<HeroStrikeAccent>();
+            _accent.Play(skill,quick,archer,_comboIndex,yaw);
+        }
+
         public void PlayHitReaction(bool critical = false)
         {
+            GetComponentInChildren<Luna.Gallery.LiveHero>()?.Hit();
             EnsureBindings();
             if (TryGetComponent<ArcherPresentation>(out var archer))
                 archer.Hit(critical);
@@ -166,6 +184,7 @@ namespace Luna.Combat
 
         public void SyncStunnedState(bool isStunned)
         {
+            if (isStunned && _accent) _accent.Cancel();
             if (TryGetComponent<ArcherPresentation>(out var archer))
                 archer.SetStunned(isStunned);
         }
@@ -175,6 +194,8 @@ namespace Luna.Combat
             if (isDead == _lastDead)
                 return;
             _lastDead = isDead;
+            GetComponentInChildren<Luna.Gallery.LiveHero>()?.Dead(isDead);
+            if (isDead && _accent) _accent.Cancel();
             if (TryGetComponent<ArcherPresentation>(out var archer))
             {
                 archer.SetDead(isDead);
@@ -234,7 +255,8 @@ namespace Luna.Combat
             var stateHash = Animator.StringToHash(stateName);
             if (_animator.HasState(0, stateHash))
             {
-                _animator.CrossFadeInFixedTime(stateHash, 0.05f, 0, 0f);
+                var blend = trigHash == FrostCastId ? .085f : trigHash == HeavySlashId ? .055f : .035f;
+                _animator.CrossFadeInFixedTime(stateHash, blend, 0, 0f);
                 return;
             }
 
@@ -281,7 +303,7 @@ namespace Luna.Combat
                 yield return new WaitForSeconds(0.14f);
                 var origin = transform.position + Vector3.up * (1.15f * HeroScaleFactor);
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(101, false), origin,
-                    isLocal ? 0.92f : 0.52f, 0.94f, 1.06f);
+                    isLocal ? .69f : 0.52f, 0.94f, 1.06f);
 
                 var waveRange = skillVis != null && skillVis.Range > 4f ? skillVis.Range : 12.0f;
                 CombatVfxFactory.SpawnForwardSwordWave(
@@ -305,7 +327,7 @@ namespace Luna.Combat
                 yield return new WaitForSeconds(0.10f);
                 var origin = CastOriginWorld;
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(102, false), origin,
-                    isLocal ? 0.92f : 0.52f, 0.95f, 1.08f);
+                    isLocal ? .69f : 0.52f, 0.95f, 1.08f);
                 var speed = skillVis != null && skillVis.ProjectileSpeed > 1f ? skillVis.ProjectileSpeed : 30f;
                 var radius = skillVis != null && skillVis.Radius > 2.5f ? skillVis.Radius : 6.0f;
                 CombatVfxFactory.SpawnFrostbolt(origin, targetWorldPos, speed, radius,
@@ -319,7 +341,7 @@ namespace Luna.Combat
                 ActivateSwordTrail(new Color(0.42f, 0.92f, 1f, 0.92f), new Color(0.06f, 0.35f, 1f, 0f), 1.05f, 2.4f);
                 var origin = transform.position;
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(103, false),
-                    origin + Vector3.up * (1.1f * HeroScaleFactor), isLocal ? 0.92f : 0.52f, 0.95f, 1.05f);
+                    origin + Vector3.up * (1.1f * HeroScaleFactor), isLocal ? .69f : 0.52f, 0.95f, 1.05f);
 
                 var radius = skillVis != null && skillVis.Radius > 1.0f ? skillVis.Radius : 6.5f;
                 CombatVfxFactory.SpawnWhirlwind(transform, origin, radius,
@@ -346,7 +368,7 @@ namespace Luna.Combat
                 ActivateSwordTrail(new Color(1.0f, 0.86f, 0.25f, 1f), new Color(1.0f, 0.22f, 0.05f, 0f), 0.72f, 2.4f);
                 var origin = transform.position;
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(104, false),
-                    origin + Vector3.up * (1.2f * HeroScaleFactor), isLocal ? 0.90f : 0.48f, 0.95f, 1.05f);
+                    origin + Vector3.up * (1.2f * HeroScaleFactor), isLocal ? .69f : 0.48f, 0.95f, 1.05f);
 
                 var targetGround = targetWorldPos;
                 targetGround.y = CombatVfxFactory.SampleGroundHeight(targetWorldPos, origin.y);
@@ -375,7 +397,7 @@ namespace Luna.Combat
                 ActivateSwordTrail(new Color(0.45f, 0.88f, 1.0f, 1f), new Color(0.08f, 0.32f, 1.0f, 0f), 0.65f, 2.4f);
                 var origin = transform.position;
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(105, false),
-                    origin + Vector3.up * (1.1f * HeroScaleFactor), isLocal ? 0.95f : 0.55f, 0.94f, 1.06f);
+                    origin + Vector3.up * (1.1f * HeroScaleFactor), isLocal ? .69f : 0.55f, 0.94f, 1.06f);
 
                 var ground = origin;
                 ground.y = CombatVfxFactory.SampleGroundHeight(origin, origin.y);
@@ -395,7 +417,7 @@ namespace Luna.Combat
                 ActivateSwordTrail(new Color(0.88f, 0.32f, 1.0f, 1f), new Color(0.85f, 0.08f, 0.16f, 0f), 0.68f, 2.4f);
                 var origin = transform.position;
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(106, false),
-                    origin + Vector3.up * (1.1f * HeroScaleFactor), isLocal ? 0.95f : 0.52f, 0.94f, 1.06f);
+                    origin + Vector3.up * (1.1f * HeroScaleFactor), isLocal ? .69f : 0.52f, 0.94f, 1.06f);
 
                 var targetGround = targetWorldPos;
                 targetGround.y = CombatVfxFactory.SampleGroundHeight(targetWorldPos, origin.y);
@@ -418,7 +440,7 @@ namespace Luna.Combat
                 ActivateSwordTrail(new Color(1.0f, 0.94f, 0.42f, 1f), new Color(1.0f, 0.65f, 0.08f, 0f), 0.72f, 2.4f);
                 var origin = transform.position;
                 CombatVfxFactory.PlayPitchedClip(ProceduralCombatSfx.GetCastClip(107, false),
-                    origin + Vector3.up * (1.2f * HeroScaleFactor), isLocal ? 0.95f : 0.52f, 0.96f, 1.04f);
+                    origin + Vector3.up * (1.2f * HeroScaleFactor), isLocal ? .69f : 0.52f, 0.96f, 1.04f);
 
                 var targetGround = targetWorldPos;
                 targetGround.y = CombatVfxFactory.SampleGroundHeight(targetWorldPos, origin.y);

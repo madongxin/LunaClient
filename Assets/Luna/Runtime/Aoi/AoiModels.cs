@@ -390,7 +390,7 @@ namespace Luna.Aoi
             dst.TemplateId = src.TemplateId;
             dst.LifeState = string.IsNullOrEmpty(src.LifeState) ? "ALIVE" : src.LifeState;
             dst.HeroId = src.HeroId;
-            dst.ProfessionId = src.ProfessionId != 0 ? src.ProfessionId : (src.HeroId == 2 ? 2u : 1u);
+            dst.ProfessionId = src.ProfessionId != 0 ? src.ProfessionId : (uint)Luna.Player.HeroCatalog.Get(src.HeroId).Profession;
             dst.Vx = src.Vx;
             dst.Vz = src.Vz;
             dst.MoveStartMs = src.MoveStartMs;

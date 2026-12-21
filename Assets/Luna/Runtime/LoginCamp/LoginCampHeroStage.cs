@@ -40,7 +40,7 @@ namespace Luna.LoginCamp
             public bool WalkingOut;
         }
 
-        readonly HeroSlot[] _slots = new HeroSlot[3];
+        readonly HeroSlot[] _slots = new HeroSlot[6];
         LoginCampConfig _config;
         GameObject _selectionRing;
         GameObject _activeShowcaseFx;
@@ -62,15 +62,25 @@ namespace Luna.LoginCamp
             ClearExisting();
 
             // 半月形黄金构图（镜头朝 -Z 时 +X 为屏幕左侧、-X 为屏幕右侧；三名主角身高视觉统一约 1.65m）：
-            // Hero 0 男勇者：画面中左翼（+X），手持长剑与盾，3/4 正面朝向镜头与篝火
-            SpawnSlot(0, new Vector3(2.45f, 0f, 0.35f), baseScale: 1.14f, homeYaw: -22f, focusYaw: -14f, idlePhase: 0.0f);
-            // Hero 1 女勇者：画面右翼（-X），手持光辉剑盾，3/4 正面朝向镜头与篝火
-            SpawnSlot(1, new Vector3(-2.35f, 0f, 0.25f), baseScale: 1.12f, homeYaw: 24f, focusYaw: 14f, idlePhase: 0.37f);
-            // Hero 2 弓箭手：中后中心位，背靠明月城堡与营地灯笼，scale=0.80f 与双勇者身高完美协调！
-            SpawnSlot(2, new Vector3(0.05f, 0f, -1.45f), baseScale: 0.80f, homeYaw: 8f, focusYaw: 8f, idlePhase: 0.69f);
+            // 同职业共用一个机位，焦点切换时只显示该职业当前选中的模板。
+            for (int i = 0; i < 6; ++i)
+            {
+                var spot = i < 2 ? new Vector3(2.45f,0,.35f) :
+                    i < 4 ? new Vector3(.05f,0,-1.45f) : new Vector3(-2.35f,0,.25f);
+                float yaw = i < 2 ? -22 : i < 4 ? 8 : 24;
+                SpawnSlot(i,spot,1,yaw,yaw*.62f,i*.12f);
+            }
+            RefreshPairs();
 
             // 选中角色脚下柔和金色光环
-            _selectionRing = CombatVfxFactory.CreateTargetReticle(transform, 1.05f);
+            var environment = transform.parent ? transform.parent.GetComponentInChildren<LoginCampEnvironment>() : null;
+            foreach (var slot in _slots)
+            {
+                if (slot == null) continue;
+                if (environment && slot.Root) environment.AddFootShadow(slot.Root);
+            }
+            _selectionRing = environment ? environment.CreateHeroSeal(transform)
+                : CombatVfxFactory.CreateTargetReticle(transform, 1.05f);
             if (_selectionRing != null)
             {
                 _selectionRing.name = "CampHeroSelectionRing";
@@ -80,6 +90,14 @@ namespace Luna.LoginCamp
             var bridges = GetComponentsInChildren<ArcherArmBridge>(true);
             for (var i = 0; i < bridges.Length; i++)
                 if (bridges[i] != null) bridges[i].SyncNow();
+        }
+
+        void RefreshPairs()
+        {
+            for (int i = 0; i < _slots.Length; ++i)
+                if (_slots[i]?.Root)
+                    _slots[i].Root.gameObject.SetActive(i / 2 == _selectedHeroId / 2 ?
+                        i == _selectedHeroId : (i & 1) == 0);
         }
 
         void ClearExisting()
@@ -126,42 +144,8 @@ namespace Luna.LoginCamp
             Animator anim = null;
             ArcherPresentation archer = null;
 
-            if (def.UsesArcherPresentation)
-            {
-                model = ArcherPresentation.Preview(rootGo.transform, baseScale);
-                if (model != null)
-                {
-                    // Archer.prefab 与勇者模型同为 +Z 朝前，保持 identity 统一坐标系
-                    model.transform.localRotation = Quaternion.identity;
-                    archer = model.GetComponent<ArcherPresentation>();
-                    anim = model.GetComponentInChildren<Animator>(true);
-                }
-            }
-            else
-            {
-                var prefab = heroId == 1
-                    ? (_config != null && _config.femaleHeroPrefab != null ? _config.femaleHeroPrefab : CharacterSelectLoginFlow.ResolveHeroPrefab(true))
-                    : (_config != null && _config.maleHeroPrefab != null ? _config.maleHeroPrefab : CharacterSelectLoginFlow.ResolveHeroPrefab(false));
-                if (prefab != null)
-                {
-                    model = Instantiate(prefab, rootGo.transform, false);
-                    model.name = "HeroModel_" + heroId;
-                    model.transform.localPosition = Vector3.zero;
-                    model.transform.localRotation = Quaternion.identity;
-                    model.transform.localScale = Vector3.one * baseScale;
-                    StripGameplayComponents(model);
-                    anim = model.GetComponent<Animator>() ?? model.GetComponentInChildren<Animator>(true);
-                }
-            }
-
-            if (anim != null)
-            {
-                anim.applyRootMotion = false;
-                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                anim.updateMode = AnimatorUpdateMode.UnscaledTime;
-                var info = anim.GetCurrentAnimatorStateInfo(0);
-                anim.Play(info.shortNameHash, 0, idlePhase);
-            }
+            model = Luna.Gallery.LiveHero.Attach(rootGo.transform, (uint)heroId, 2.15f).gameObject;
+            model.transform.localRotation = Quaternion.identity;
 
             _slots[heroId] = new HeroSlot
             {
@@ -237,6 +221,7 @@ namespace Luna.LoginCamp
         public void SetSelectedHero(int heroId, bool focusMode, bool playShowcase)
         {
             _selectedHeroId = Mathf.Clamp(heroId, 0, _slots.Length - 1);
+            RefreshPairs();
             _isFocusMode = focusMode;
             _walkingOut = false;
 
@@ -259,7 +244,7 @@ namespace Luna.LoginCamp
             for (var i = 0; i < _slots.Length; i++)
             {
                 var s = _slots[i];
-                if (s == null || s.Root == null) continue;
+                if (s == null || s.Root == null || !s.Root.gameObject.activeSelf) continue;
                 s.CurrentYaw = (_isFocusMode && i == _selectedHeroId)
                     ? (s.FocusYaw + s.UserDragYaw)
                     : s.HomeYaw;
@@ -287,82 +272,15 @@ namespace Luna.LoginCamp
 
             ClearShowcaseFx();
 
-            if (slot.Archer != null)
-            {
-                if (Application.isPlaying)
-                {
-                    slot.Archer.PlayShowcase();
-                }
-                else if (slot.Animator != null && slot.Animator.runtimeAnimatorController != null)
-                {
-                    string[] archerStates = { "powershot loop", "volley", "attack1" };
-                    for (var i = 0; i < archerStates.Length; i++)
-                    {
-                        var h = Animator.StringToHash(archerStates[i]);
-                        if (slot.Animator.HasState(0, h))
-                        {
-                            slot.Animator.Play(h, 0, 0.35f);
-                            break;
-                        }
-                    }
-                }
-            }
-            else if (slot.Animator != null && slot.Animator.runtimeAnimatorController != null)
-            {
-                string[] preferred = heroId == 0
-                    ? new[] { "HeavySlash", "QuickSlash1", "Attack1" }
-                    : new[] { "Whirlwind", "HeavySlash", "Attack1" };
-                for (var i = 0; i < preferred.Length; i++)
-                {
-                    var h = Animator.StringToHash(preferred[i]);
-                    if (slot.Animator.HasState(0, h))
-                    {
-                        if (Application.isPlaying)
-                            slot.Animator.CrossFadeInFixedTime(h, 0.08f, 0, 0f);
-                        else
-                            slot.Animator.Play(h, 0, 0.28f);
-                        break;
-                    }
-                }
-            }
-
-            // 克制的角色专属展示特效（受控单实例与紧凑缩放，绝不遮挡脸部与镜头）
-            GameObject fxPrefab = null;
-            if (_config != null)
-            {
-                fxPrefab = heroId == 0 ? _config.maleWarriorFx
-                    : (heroId == 1 ? _config.femaleWarriorFx : _config.archerWindFx);
-            }
-            if (fxPrefab != null && slot.Root != null)
-            {
-                _activeShowcaseFx = Instantiate(fxPrefab, slot.Root, false);
-                // 按特效类型精准对齐高度：女勇者符文光环落于脚底地面，男勇者剑轨对齐腰间剑势，弓箭手风痕绕身
-                if (heroId == 1)
-                {
-                    _activeShowcaseFx.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-                    _activeShowcaseFx.transform.localScale = Vector3.one * 0.62f;
-                }
-                else if (heroId == 0)
-                {
-                    _activeShowcaseFx.transform.localPosition = new Vector3(0f, 0.56f, 0.14f);
-                    _activeShowcaseFx.transform.localScale = Vector3.one * 0.36f;
-                }
-                else
-                {
-                    _activeShowcaseFx.transform.localPosition = new Vector3(0f, 0.18f, 0f);
-                    _activeShowcaseFx.transform.localScale = Vector3.one * 0.46f;
-                }
-                var lights = _activeShowcaseFx.GetComponentsInChildren<Light>(true);
-                for (var i = 0; i < lights.Length; i++)
-                    if (lights[i] != null) lights[i].enabled = false;
-                _showcaseFxExpireAt = Time.unscaledTime + 2.2f;
-            }
+            if (Application.isPlaying && slot.Model)
+                slot.Model.GetComponent<Luna.Gallery.LiveHero>()?.Preview();
         }
 
         /// <summary>触发进入世界过渡动作：选中的英雄转身走向月光森林小路。</summary>
         public void BeginWalkIntoForest(int heroId)
         {
             _selectedHeroId = Mathf.Clamp(heroId, 0, _slots.Length - 1);
+            RefreshPairs();
             _walkingOut = true;
             _walkTimer = 0f;
             _nextFootstepAt = Time.unscaledTime + 0.18f;
@@ -440,7 +358,7 @@ namespace Luna.LoginCamp
             for (var i = 0; i < _slots.Length; i++)
             {
                 var s = _slots[i];
-                if (s == null || s.Root == null)
+                if (s == null || s.Root == null || !s.Root.gameObject.activeSelf)
                     continue;
 
                 if (s.WalkingOut && _walkingOut)
@@ -491,6 +409,9 @@ namespace Luna.LoginCamp
                 _selectionRing.transform.localPosition = Vector3.Lerp(
                     _selectionRing.transform.localPosition, targetPos, 1f - Mathf.Exp(-10f * dt));
                 _selectionRing.SetActive(!_walkingOut);
+                _selectionRing.transform.localRotation = Quaternion.Euler(0, now * 8, 0);
+                float radius = _isFocusMode ? .94f : 1f;
+                _selectionRing.transform.localScale = Vector3.one * (radius + .014f * Mathf.Sin(now * 2.4f));
             }
         }
 

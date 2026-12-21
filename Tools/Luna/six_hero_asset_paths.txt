@@ -1,0 +1,206 @@
+Assets/A.M.P. DEMO/AMP_Buff_01.wav
+Assets/A.M.P. DEMO/AMP_Buff_08.wav
+Assets/A.M.P. DEMO/AMP_Cast_General_01.wav
+Assets/A.M.P. DEMO/AMP_Cast_General_04.wav
+Assets/A.M.P. DEMO/AMP_DeBuff_06.wav
+Assets/A.M.P. DEMO/AMP_Earth_Cast_02.wav
+Assets/A.M.P. DEMO/AMP_Earth_Impact_01.wav
+Assets/A.M.P. DEMO/AMP_Fire_Cast_04.wav
+Assets/A.M.P. DEMO/AMP_Fire_Impact_01.wav
+Assets/A.M.P. DEMO/AMP_Ice_Cast_06.wav
+Assets/A.M.P. DEMO/AMP_Ice_Impact_01.wav
+Assets/A.M.P. DEMO/AMP_Lightning_Cast_05.wav
+Assets/A.M.P. DEMO/AMP_Lightning_Impact_06.wav
+Assets/A.M.P. DEMO/AMP_Water_Impact_02.wav
+Assets/A.M.P. DEMO/AMP_Wind_Cast_02.wav
+Assets/A.M.P. DEMO/AMP_Wind_Impact_01.wav
+Assets/A.M.P. DEMO/Dark_magic_03.wav
+Assets/Bow and Hammer Sound Effects/Bow/Bow14.wav
+Assets/Bow and Hammer Sound Effects/Bow/Bow4.wav
+Assets/Bow and Hammer Sound Effects/Bow/BowFire4.wav
+Assets/Bow and Hammer Sound Effects/Bow/BowFlesh2.wav
+Assets/Bow and Hammer Sound Effects/Bow/BowFlesh3.wav
+Assets/Bow and Hammer Sound Effects/Bow/BowIce4.wav
+Assets/Bow and Hammer Sound Effects/Bow/BowStringPull1.wav
+Assets/Bow and Hammer Sound Effects/Bow/BowStringPull5.wav
+Assets/Bow and Hammer Sound Effects/Hammer/HammerImpact1.wav
+Assets/Bow and Hammer Sound Effects/Hammer/HammerImpact6.wav
+Assets/Deadly Kombat Free version/blade_hit_07.wav
+Assets/Deadly Kombat Free version/blade_hit_08.wav
+Assets/Deadly Kombat Free version/block_large_71.wav
+Assets/Deadly Kombat Free version/body_hit_finisher_23.wav
+Assets/Deadly Kombat Free version/body_hit_large_76.wav
+Assets/Deadly Kombat Free version/body_hit_small_11.wav
+Assets/Deadly Kombat Free version/body_hit_small_23.wav
+Assets/Deadly Kombat Free version/metal_punch_06.wav
+Assets/Deadly Kombat Free version/metal_punch_finisher_07.wav
+Assets/Deadly Kombat Free version/punch_long_whoosh_21.wav
+Assets/Deadly Kombat Free version/punch_long_whoosh_30.wav
+Assets/Deadly Kombat Free version/somersalt_01.wav
+Assets/Demo Ancient Weapons Pack/AWP_Impacts/AWP_Block_Axe_03.wav
+Assets/Demo Ancient Weapons Pack/AWP_Impacts/AWP_Block_Metal_01.wav
+Assets/Demo Ancient Weapons Pack/AWP_Impacts/AWP_Impact_Crunch_07.wav
+Assets/Demo Ancient Weapons Pack/AWP_SheathUnsheath/AWP_Dagger_UnSheath.wav
+Assets/Demo Ancient Weapons Pack/AWP_Swings/AWP_Swing_Axe_01.wav
+Assets/Demo Ancient Weapons Pack/AWP_Swings/AWP_Swing_Dagger_03.wav
+Assets/Demo Ancient Weapons Pack/AWP_Swings/AWP_Swing_Katana_02.wav
+Assets/Epic Game Hits SFX/Arcade Creature Hit Pop 1.wav
+Assets/Epic Game Hits SFX/Arcade Creature Hit Pop 4.wav
+Assets/Free Pack/Dragon Spit Fire 1.wav
+Assets/Free Pack/Monster Bite.wav
+Assets/Leohpaz/RPG_Essentials_Free/10_Battle_SFX/03_Claw_03.wav
+Assets/Leohpaz/RPG_Essentials_Free/10_Battle_SFX/35_Miss_Evade_02.wav
+Assets/Leohpaz/RPG_Essentials_Free/10_Battle_SFX/69_Enemy_death_01.wav
+Assets/Leohpaz/RPG_Essentials_Free/8_Atk_Magic_SFX/04_Fire_explosion_04_medium.wav
+Assets/Leohpaz/RPG_Essentials_Free/8_Atk_Magic_SFX/13_Ice_explosion_01.wav
+Assets/Leohpaz/RPG_Essentials_Free/8_Atk_Magic_SFX/45_Charge_05.wav
+Assets/Luna/Resources/SixHeroes.asset
+Assets/LunaGallery/AstralLight.shader
+Assets/LunaGallery/MoonRegalia.shader
+Assets/LunaGallery/SixHeroes.cs
+Assets/ModularRPGHeroesPBR/Animations/Bow/Attack01RepeatFire_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Attack01_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Attack02RepeatFire_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Attack02_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/DashBackward_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/DashForward_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/DashLeft_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/DashRight_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/DieRecover_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Die_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Dizzy_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/EquipmentChange_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/GetHit_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Idle_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/JumpAir_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/JumpAttack_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/JumpEnd_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/JumpStart_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/RollBack_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/RollLeft_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/RollRight_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Roll_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/RunBack_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Run_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Slide_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Sprint_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/VictoryMaintain_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Victory_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/WalkBack_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/WalkLeft_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/WalkRight_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/Bow/Walk_Bow.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Attack01_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Attack02Maintain_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Attack02_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/DashBackward_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/DashForward_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/DashLeft_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/DashRight_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/DieRecover_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Die_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Dizzy_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/EquipmentChange_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/GetHit_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Idle_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/JumpAir_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/JumpAttack_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/JumpEnd_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/JumpStart_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/RollBack_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/RollLeft_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/RollRight_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Roll_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/RunBack_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Run_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Slide_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Sprint_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/VictoryMaintain_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Victory_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/WalkBack_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/WalkLeft_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/WalkRight_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/MagicWand/Walk_MagicWand.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Combo01_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Combo02_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Combo03_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Combo04_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Combo05_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/DashBackward_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/DashForward_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/DashLeft_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/DashRight_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/DefendHit_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Defend_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/DieRecover_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Die_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Dizzy_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/EquipmentChange_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/GetHit_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Idle_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/JumpAir_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/JumpAttack_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/JumpEnd_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/JumpStart_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/NormalAttack01_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/NormalAttack02_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/RollBack_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/RollLeft_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/RollRight_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Roll_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/RunBack_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Run_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Slide_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Sprint_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/VictoryMaintain_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Victory_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/WalkBack_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/WalkLeft_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/WalkRight_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animations/SwordShield/Walk_SwordShield.fbx
+Assets/ModularRPGHeroesPBR/Animators/Bow.controller
+Assets/ModularRPGHeroesPBR/Animators/MagicWand.controller
+Assets/ModularRPGHeroesPBR/Animators/SwordShield.controller
+Assets/ModularRPGHeroesPBR/Material/RegularPBR/BodyParts.mat
+Assets/ModularRPGHeroesPBR/Material/RegularPBR/Costumes.mat
+Assets/ModularRPGHeroesPBR/Material/RegularPBR/HeadParts.mat
+Assets/ModularRPGHeroesPBR/Material/RegularPBR/Weapons.mat
+Assets/ModularRPGHeroesPBR/Mesh/Arrow01.fbx
+Assets/ModularRPGHeroesPBR/Mesh/Arrow02.fbx
+Assets/ModularRPGHeroesPBR/Mesh/DefaultCharacter.fbx
+Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/Bow01.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/Bow02.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/MagicWand01.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/MagicWand02.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/SwordAndShield03.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/SwordAndShield05.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/Weapons/Arrow01.prefab
+Assets/ModularRPGHeroesPBR/Prefabs/Weapons/Arrow02.prefab
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/BodyParts_AO.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/BodyParts_Albedo.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/BodyParts_MetallicSmoothness.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/BodyParts_Normal.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_AO.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_Albedo.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_MetallicSmoothness.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_Normal.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_AO.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_Albedo.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_MetallicSmoothness.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_Normal.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Weapons_AO.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Weapons_Albedo.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Weapons_MetallicSmoothness.png
+Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Weapons_Normal.png
+Assets/Monster Roars/01. Primal Roar.wav
+Assets/Monster Roars/02. Ferocious Roar.wav
+Assets/Monster Roars/05. Chilling Roar.wav
+Assets/Monster Roars/07. Behemoth Roar.wav
+Assets/Monster Roars/08. Titan Roar.wav
+Assets/Monster Roars/09. Mythic Roar.wav
+Assets/Monster Roars/18. Rumbling Growl.wav
+Assets/Monster Roars/25. Warning Growl.wav
+Assets/NPC or Player/Damage Sounds/07. Damage Grunt (Male).wav
+Assets/NPC or Player/Damage Sounds/13. Damage Grunt (Male).wav
+Assets/NPC or Player/Damage Sounds/22. Damage Grunt (Male).wav
+Assets/SFX Packs/General RPG SFX Pack/Magic SFX/Lightning Magic.wav

@@ -57,28 +57,21 @@ namespace Luna.LoginCamp
             }
         }
 
-        public void PlayUiClick()
-        {
-            if (_cfg != null && _cfg.uiClickSfx != null && _sfxSource != null)
-                _sfxSource.PlayOneShot(_cfg.uiClickSfx, 0.45f * _fadeMul);
-        }
+        public void PlayUiClick() => Luna.UI.LunaUiChimes.Play(Luna.UI.LunaUiChimes.Cue.Tap);
 
-        public void PlayUiConfirm()
-        {
-            if (_cfg != null && _cfg.uiConfirmSfx != null && _sfxSource != null)
-                _sfxSource.PlayOneShot(_cfg.uiConfirmSfx, 0.58f * _fadeMul);
-        }
+        public void PlayUiConfirm() => Luna.UI.LunaUiChimes.Play(Luna.UI.LunaUiChimes.Cue.Confirm);
 
         public void PlayHeroShowcase(int heroId)
         {
+            Luna.UI.LunaUiChimes.Play(Luna.UI.LunaUiChimes.Cue.Hero);
             if (_sfxSource == null)
                 return;
-            if (heroId == 2 && _cfg != null && _cfg.archerPowerShotSfx != null)
+            if (heroId / 2 == 1 && _cfg != null && _cfg.archerPowerShotSfx != null)
             {
                 _sfxSource.PlayOneShot(_cfg.archerPowerShotSfx, 0.52f * _fadeMul);
                 return;
             }
-            var castClip = ProceduralCombatSfx.GetCastClip(heroId == 0 ? 101u : 107u, false);
+            var castClip = ProceduralCombatSfx.GetCastClip(heroId < 2 ? 101u : 107u, false);
             if (castClip != null)
                 _sfxSource.PlayOneShot(castClip, 0.48f * _fadeMul);
             else

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Kind = Luna.Combat.CombatEffectPool.Kind;
 
 namespace Luna.Combat
 {
@@ -30,7 +31,11 @@ namespace Luna.Combat
         /// </summary>
         public static float SampleGroundHeight(Vector3 pos, float fallbackY)
         {
-            var terrains = Terrain.activeTerrains;
+            return SampleGroundHeight(pos, fallbackY, Terrain.activeTerrains);
+        }
+
+        static float SampleGroundHeight(Vector3 pos, float fallbackY, Terrain[] terrains)
+        {
             if (terrains != null && terrains.Length > 0)
             {
                 var found = false;
@@ -82,6 +87,11 @@ namespace Luna.Combat
             return Mathf.Min(rawIntensity * 0.30f, maxIntensity);
         }
 
+        // 仅在主线程、激活完实例后同步遍历，不为每次命中分配三组组件数组。
+        static readonly List<Light> lights = new List<Light>(4);
+        static readonly List<AudioSource> sources = new List<AudioSource>(4);
+        static readonly List<ParticleSystem> systems = new List<ParticleSystem>(16);
+
         /// <summary>
         /// Instantiates a VFX prefab (including Cartoon FX Remaster prefabs) while taming
         /// embedded blinding Point Lights, CFXR animated lights, and extreme HDR particle colors
@@ -93,9 +103,9 @@ namespace Luna.Combat
             if (prefab == null)
                 return null;
 
-            var inst = parent != null
-                ? Object.Instantiate(prefab, parent)
-                : Object.Instantiate(prefab, pos, rot);
+            var inst = CombatEffectPool.TakePrepared(prefab, pos, rot, parent);
+            if (!inst)
+                inst = parent ? Object.Instantiate(prefab, parent) : Object.Instantiate(prefab, pos, rot);
             if (parent != null)
             {
                 inst.transform.position = pos;
@@ -105,8 +115,8 @@ namespace Luna.Combat
                 inst.transform.localScale = Vector3.one * scale;
 
             // Disable embedded point lights inside stacked CFXR prefabs (we drive controlled lights ourselves)
-            var lights = inst.GetComponentsInChildren<Light>(true);
-            for (var i = 0; i < lights.Length; i++)
+            inst.GetComponentsInChildren(true, lights);
+            for (var i = 0; i < lights.Count; i++)
             {
                 if (lights[i] != null)
                 {
@@ -115,9 +125,15 @@ namespace Luna.Combat
                 }
             }
 
+            // 预制体自带声音只作点缀，给独立的施法音和命中音留出余量。
+            lights.Clear();
+            inst.GetComponentsInChildren(true, sources);
+            foreach (var source in sources) source.volume *= .45f;
+            sources.Clear();
+
             // Clamp HDR particle start colors so additive stacking never flashes the whole viewport white
-            var systems = inst.GetComponentsInChildren<ParticleSystem>(true);
-            for (var i = 0; i < systems.Length; i++)
+            inst.GetComponentsInChildren(true, systems);
+            for (var i = 0; i < systems.Count; i++)
             {
                 var ps = systems[i];
                 if (ps == null)
@@ -140,6 +156,7 @@ namespace Luna.Combat
                 }
             }
 
+            systems.Clear();
             if (destroyAfter > 0f)
                 Object.Destroy(inst, destroyAfter);
             return inst;
@@ -153,17 +170,7 @@ namespace Luna.Combat
         {
             if (clip == null || !Application.isPlaying)
                 return;
-            var go = new GameObject("CombatSfxOneShot");
-            go.transform.position = pos;
-            var src = go.AddComponent<AudioSource>();
-            src.clip = clip;
-            src.volume = Mathf.Clamp01(volume);
-            src.pitch = Random.Range(minPitch, maxPitch);
-            src.spatialBlend = 0.55f;
-            src.minDistance = 4f;
-            src.maxDistance = 45f;
-            src.Play();
-            Object.Destroy(go, clip.length / Mathf.Max(0.25f, Mathf.Abs(src.pitch)) + 0.15f);
+            CombatEffectPool.Current.Play(clip,pos,volume,Random.Range(minPitch,maxPitch));
         }
 
         // ------------------------------------------------------------------
@@ -181,19 +188,21 @@ namespace Luna.Combat
             root.transform.position = origin + Vector3.up * 0.25f;
             root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
+            // 冷月刃与暖金重斩共用明亮刃芯，外缘保留职业技能色。
             var primary = isQuickCombo
-                ? new Color(0.55f, 0.92f, 1.0f, 0.95f)
-                : new Color(1.0f, 0.72f, 0.18f, 0.95f);
+                ? new Color(.21f, .68f, 1f, .82f)
+                : new Color(1f, .48f, .09f, .88f);
+            if (accentColor.a > 0) primary = Color.Lerp(primary, accentColor, .18f);
             var secondary = isQuickCombo
-                ? new Color(0.85f, 0.98f, 1.0f, 0.9f)
-                : new Color(1.0f, 0.34f, 0.08f, 0.85f);
+                ? new Color(.85f, .99f, 1f, .95f)
+                : new Color(1f, .91f, .60f, .94f);
 
             var reach = isQuickCombo ? 2.8f : 3.7f;
             var dur = isQuickCombo ? 0.22f : 0.32f;
             var tilt = isQuickCombo ? (Time.frameCount % 2 == 0 ? 22f : -22f) : -10f;
 
             // Main outer fiery/energy crescent arc
-            var arc1 = CreateMeshObject("CrescentOuter", GetCrescentMesh(),
+            var arc1 = CreateOwnedMesh("CrescentOuter", GetCrescentMesh(),
                 CreateGlowMaterial(primary, true), root.transform);
             arc1.transform.localRotation = Quaternion.Euler(0f, -68f, tilt);
             arc1.transform.localScale = Vector3.one * reach;
@@ -201,7 +210,7 @@ namespace Luna.Combat
             sweep1.Init(-72f, 76f, tilt, reach * 0.75f, reach * 1.08f, dur, primary);
 
             // Inner white-hot core blade arc
-            var arc2 = CreateMeshObject("CrescentCore", GetCrescentMesh(),
+            var arc2 = CreateOwnedMesh("CrescentCore", GetCrescentMesh(),
                 CreateGlowMaterial(secondary, true), root.transform);
             arc2.transform.localPosition = new Vector3(0f, 0.06f, 0f);
             arc2.transform.localRotation = Quaternion.Euler(0f, -62f, tilt * 0.5f);
@@ -219,7 +228,7 @@ namespace Luna.Combat
             // Directional spark fan particles
             var forward = Quaternion.Euler(0f, yawDeg, 0f) * Vector3.forward;
             SpawnBurstParticles(origin + forward * 1.4f, primary, secondary,
-                isQuickCombo ? 18 : 34, isQuickCombo ? 5.5f : 8.5f, 0.35f, 0.16f);
+                isQuickCombo ? 18 : 34, isQuickCombo ? 5.5f : 8.5f, 0.35f, 0.16f, forward);
 
             SpawnTransientLight(origin + forward * 1.5f, primary, isQuickCombo ? 2.6f : 4.2f, 6.5f, dur);
 
@@ -239,6 +248,9 @@ namespace Luna.Combat
         public static void SpawnFrostbolt(Vector3 start, Vector3 end, float speed, float burstRadius,
             GameObject customProjectilePrefab, GameObject extraImpactPrefab)
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             var deepBlue = new Color(0.06f, 0.32f, 0.90f, 0.96f);
             var iceCyan = new Color(0.24f, 0.86f, 1.0f, 0.96f);
             var iceWhite = new Color(0.84f, 0.98f, 1.0f, 1.0f);
@@ -247,9 +259,38 @@ namespace Luna.Combat
             var castRot = dir.sqrMagnitude > 0.01f ? Quaternion.LookRotation(dir.normalized) : Quaternion.identity;
             SpawnCastSigil(start, castRot, iceCyan, 1.6f, 0.30f);
 
-            var root = new GameObject("Vfx_FrostNovaLance");
-            root.transform.position = start;
-            root.transform.rotation = castRot;
+            // 只复用我们自己构造的长矛。配置的外部预制件保留原脚本的启停与销毁生命周期。
+            bool pooled = !customProjectilePrefab;
+            var root = pooled ? CombatEffectPool.Current.Rent(Kind.Lance, "Vfx_FrostNovaLance", start)
+                              : new GameObject("Vfx_FrostNovaLance");
+            root.transform.SetPositionAndRotation(start, castRot);
+            bool reused = root.TryGetComponent<ProjectileFlightBehaviour>(out var beh);
+            if (!reused) beh = BuildLance(root, customProjectilePrefab);
+            if (pooled) beh.ResetTrail();
+
+            var dist = Vector3.Distance(start, end);
+            var dur = Mathf.Clamp(dist / Mathf.Max(8f, speed), 0.14f, 0.58f);
+            beh.Init(start, end, dur, burstRadius > 1.0f ? burstRadius : 6.0f, iceWhite, deepBlue,
+                true, extraImpactPrefab);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            MeasureFrost(false, reused, started);
+#endif
+        }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        internal static event System.Action<bool, bool, double> FrostMeasured;
+        static void MeasureFrost(bool impact, bool reused, long started)
+        {
+            FrostMeasured?.Invoke(impact, reused, (System.Diagnostics.Stopwatch.GetTimestamp() - started)
+                * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        }
+#endif
+
+        static ProjectileFlightBehaviour BuildLance(GameObject root, GameObject customProjectilePrefab)
+        {
+            var deepBlue = new Color(0.06f, 0.32f, 0.90f, 0.96f);
+            var iceCyan = new Color(0.24f, 0.86f, 1.0f, 0.96f);
+            var iceWhite = new Color(0.84f, 0.98f, 1.0f, 1.0f);
 
             if (customProjectilePrefab != null)
             {
@@ -269,6 +310,7 @@ namespace Luna.Combat
                 spin.Axis = Vector3.forward;
                 spin.SpeedDeg = 540f;
 
+                var pair = root.AddComponent<EffectMaterialPair>();
                 // Bright white-cyan crystalline core
                 var core = CreateMeshObject("IceCrystalCore", GetLanceMesh(),
                     CreateOpaqueEmissiveMaterial(new Color(0.75f, 0.96f, 1.0f), new Color(1.4f, 3.8f, 5.5f)),
@@ -285,6 +327,8 @@ namespace Luna.Combat
                 orbitSpin.Axis = Vector3.forward;
                 orbitSpin.SpeedDeg = 640f;
                 var shardMat = CreateOpaqueEmissiveMaterial(new Color(0.10f, 0.55f, 1.0f), new Color(0.3f, 2.2f, 4.5f));
+                pair.Init(lance.GetComponent<Renderer>().sharedMaterial, core.GetComponent<Renderer>().sharedMaterial);
+                root.AddComponent<EffectMaterialPair>().Init(shardMat, null);
                 for (var i = 0; i < 3; i++)
                 {
                     var ang = i * 120f * Mathf.Deg2Rad;
@@ -301,6 +345,7 @@ namespace Luna.Combat
             trail.endWidth = 0.14f;
             trail.minVertexDistance = 0.08f;
             trail.material = CreateGlowMaterial(deepBlue, false);
+            root.AddComponent<EffectMaterialPair>().Init(trail.sharedMaterial, null);
             trail.startColor = iceCyan;
             trail.endColor = new Color(deepBlue.r, deepBlue.g, deepBlue.b, 0f);
             trail.shadowCastingMode = ShadowCastingMode.Off;
@@ -314,11 +359,10 @@ namespace Luna.Combat
             lt.intensity = TamePointLightIntensity(7.0f, 2.2f);
             lt.range = 12.0f;
 
-            var dist = Vector3.Distance(start, end);
-            var dur = Mathf.Clamp(dist / Mathf.Max(8f, speed), 0.14f, 0.58f);
-            var beh = root.AddComponent<ProjectileFlightBehaviour>();
-            beh.Init(start, end, dur, burstRadius > 1.0f ? burstRadius : 6.0f, iceWhite, deepBlue,
-                true, extraImpactPrefab);
+            var flight = root.AddComponent<ProjectileFlightBehaviour>();
+            if (!customProjectilePrefab)
+                flight.BindTrail(trail, root.GetComponentInChildren<ParticleSystem>(), root.GetComponentsInChildren<SpinBehaviour>());
+            return flight;
         }
 
         /// <summary>
@@ -327,32 +371,24 @@ namespace Luna.Combat
         /// </summary>
         static void SpawnGlacialNovaExplosion(Vector3 impactPos, float radius, GameObject extraImpactPrefab)
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+            var tiles = Terrain.activeTerrains;
             var r = radius > 1.5f ? radius : 6.0f;
-            var ground = new Vector3(impactPos.x, SampleGroundHeight(impactPos, impactPos.y - 1.0f), impactPos.z);
+            var ground = new Vector3(impactPos.x, InMoonVault ? Luna.Player.MoonVault.Floor : SampleGroundHeight(impactPos, impactPos.y - 1.0f, tiles), impactPos.z);
             var deepBlue = new Color(0.05f, 0.32f, 0.92f, 0.92f);
             var iceCyan = new Color(0.24f, 0.88f, 1.0f, 0.95f);
             var iceWhite = new Color(0.86f, 0.98f, 1.0f, 1.0f);
 
-            // 1) Frozen glacial ground circle so the entire 6m AOE radius is unmistakable on grass
-            var floorRoot = new GameObject("Vfx_GlacialFrostFloor");
-            floorRoot.transform.position = ground + Vector3.up * 0.10f;
-            var disk = CreateMeshObject("FrostDisk", GetRingMesh(0.01f, 0.96f),
-                CreateGlowMaterial(new Color(0.06f, 0.42f, 0.95f, 0.48f), false), floorRoot.transform);
-            disk.transform.localScale = Vector3.one * r;
-            var rim = CreateMeshObject("FrostRim", GetRingMesh(0.84f, 1.0f),
-                CreateGlowMaterial(iceCyan, false), floorRoot.transform);
-            rim.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-            rim.transform.localScale = Vector3.one * r;
-            var floorFade = floorRoot.AddComponent<FrostFloorFadeBehaviour>();
-            floorFade.Init(disk, rim, 2.0f);
-
-            // 2) 12 GIANT SOLID 3D JAGGED ICE SPIKES bursting straight out of the ground!
-            var spikeMatOuter = CreateOpaqueEmissiveMaterial(new Color(0.05f, 0.35f, 0.92f), new Color(0.25f, 2.1f, 4.4f));
-            var spikeMatInner = CreateOpaqueEmissiveMaterial(new Color(0.45f, 0.90f, 1.0f), new Color(0.8f, 3.2f, 5.2f));
-
-            // Center giant crystal spire
-            SpawnSingleIceSpike(ground, 1.45f, 5.4f, Quaternion.Euler(Random.Range(-8f, 8f), Random.Range(0f, 360f), Random.Range(-8f, 8f)),
-                spikeMatInner, 0.0f, 1.55f);
+            // 每次命中独占一组地面、冰晶和材质，两个同时发生的爆发不会互相重置。
+            var floorRoot = CombatEffectPool.Current.Rent(Kind.Nova, "Vfx_GlacialFrostFloor", ground + Vector3.up * .10f);
+            bool reused = floorRoot.TryGetComponent<FrostFloorFadeBehaviour>(out var floor);
+            if (!reused) floor = BuildNova(floorRoot);
+            floor.Restart(r);
+            // Center crystal spire
+            floor.Spikes[0].Rise(ground, .56f, 1.9f, Quaternion.Euler(Random.Range(-8f, 8f), Random.Range(0f, 360f), Random.Range(-8f, 8f)),
+                0.0f, .69f);
 
             // Inner ring (4 tall spikes) + Outer ring (8 outward-tilted glacier spikes)
             for (var i = 0; i < 12; i++)
@@ -363,7 +399,7 @@ namespace Luna.Combat
                 var ang = (idx / (float)count) * Mathf.PI * 2f + (isInner ? 0.4f : 0.0f);
                 var dist = isInner ? (r * 0.36f) : (r * 0.78f);
                 var pos = ground + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
-                pos.y = SampleGroundHeight(pos, ground.y);
+                pos.y = SampleGroundHeight(pos, ground.y, tiles);
 
                 var outDir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
                 var tiltAxis = Vector3.Cross(Vector3.up, outDir);
@@ -373,49 +409,73 @@ namespace Luna.Combat
                 var height = isInner ? Random.Range(3.8f, 4.8f) : Random.Range(2.8f, 3.9f);
                 var delay = isInner ? 0.02f : (0.04f + (idx % 3) * 0.03f);
 
-                SpawnSingleIceSpike(pos, width, height, rot,
-                    isInner ? spikeMatInner : spikeMatOuter, delay, 1.45f);
+                floor.Spikes[i + 1].Rise(pos, width*.47f, height*.46f, rot, delay, .73f);
             }
 
             // 3) High-contrast deep-blue & cyan double expanding shockwaves + CFXR Ice Burst
             SpawnAlphaShockwaveRing(ground + Vector3.up * 0.16f, 0.8f, r * 1.18f, 0.38f, iceCyan);
             SpawnAlphaShockwaveRing(ground + Vector3.up * 0.28f, 1.2f, r * 1.45f, 0.54f, deepBlue);
-            SpawnBurstParticles(ground + Vector3.up * 1.4f, iceWhite, iceCyan, 65, 15f, 0.68f, 0.34f);
+            SpawnBurstParticles(ground + Vector3.up * 1.4f, iceWhite, iceCyan, 36, 10f, .48f, .19f);
             SpawnTransientLight(ground + Vector3.up * 2.2f, iceCyan, 12.0f, 20.0f, 0.50f);
 
             if (extraImpactPrefab != null)
             {
-                InstantiateTamedVfx(extraImpactPrefab, ground + Vector3.up * 0.6f, Quaternion.identity, 3.2f, 2.6f);
+                InstantiateTamedVfx(extraImpactPrefab, ground + Vector3.up * 0.6f, Quaternion.identity, 1.55f, 1.65f);
             }
 
-            PlayPitchedClip(ProceduralCombatSfx.GetImpactClip(102), ground + Vector3.up * 0.8f, 0.88f, 0.94f, 1.08f);
+            PlayPitchedClip(ProceduralCombatSfx.GetImpactClip(102), ground + Vector3.up * 0.8f, .65f, 0.94f, 1.08f);
             CombatCameraFeedback.AddImpactFeedback(Vector3.down, 0.42f, -1.6f, 0.025f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            MeasureFrost(true, reused, started);
+#endif
         }
 
-        static void SpawnSingleIceSpike(Vector3 groundPos, float width, float height, Quaternion rot,
-            Material mat, float delay, float lifeSec)
+        static FrostFloorFadeBehaviour BuildNova(GameObject floorRoot)
         {
-            var pivot = new GameObject("Vfx_IceSpike");
-            pivot.transform.position = groundPos;
-            pivot.transform.rotation = rot;
+            // 1) Frozen glacial ground circle so the entire 6m AOE radius is unmistakable on grass
+            var iceCyan = new Color(.24f, .88f, 1f, .95f);
+            var disk = CreateMeshObject("FrostDisk", GetRingMesh(0.01f, 0.96f),
+                CreateGlowMaterial(new Color(0.06f, 0.42f, 0.95f, 0.18f), false), floorRoot.transform);
+            var rim = CreateMeshObject("FrostRim", GetRingMesh(0.956f, 1.0f),
+                CreateGlowMaterial(iceCyan, false), floorRoot.transform);
+            rim.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            var floorFade = floorRoot.AddComponent<FrostFloorFadeBehaviour>();
+            floorFade.Init(disk, rim, 1.06f);
 
-            // Reuse faceted lance mesh rotated vertically (+Z -> +Y) so it forms a razor-sharp 3D crystal spire!
-            var crystal = CreateMeshObject("SpikeCrystal", GetLanceMesh(), mat, pivot.transform);
-            crystal.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            crystal.transform.localPosition = new Vector3(0f, height * 0.45f, 0f);
-            crystal.transform.localScale = new Vector3(width, width, height);
+            // 2) 冰晶沿落点向外展开，内圈留出角色和地面预警的视野。
+            var spikeMatOuter = CreateOpaqueEmissiveMaterial(new Color(0.05f, 0.35f, 0.92f), new Color(.035f,.24f,.58f));
+            var spikeMatInner = CreateOpaqueEmissiveMaterial(new Color(0.45f, 0.90f, 1.0f), new Color(.12f,.45f,.68f));
 
-            var beh = pivot.AddComponent<IceSpikeEruptionBehaviour>();
-            beh.Init(delay, lifeSec);
+            var crystals = floorRoot.AddComponent<EffectMaterialPair>();
+            crystals.Init(spikeMatOuter,spikeMatInner);
+            for (int i = 0; i < floorFade.Spikes.Length; ++i)
+            {
+                var pivot = new GameObject("Vfx_IceSpike");
+                pivot.transform.SetParent(floorRoot.transform, false);
+                var crystal = CreateMeshObject("SpikeCrystal", GetLanceMesh(),
+                    i < 5 ? spikeMatInner : spikeMatOuter, pivot.transform);
+                crystal.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                var spike = pivot.AddComponent<IceSpikeEruptionBehaviour>();
+                spike.Crystal = crystal.transform;
+                floorFade.Spikes[i] = spike;
+            }
+            return floorFade;
         }
+
 
         /// <summary>
         /// Tempest Whirlwind (103): Sleek, camera-friendly waist-height 360° blade cyclone around the hero
         /// with ground storm rings showing the full AOE zone — clearly visible without ever blocking the camera!
         /// </summary>
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        internal static event System.Action<bool, double> WhirlwindMeasured;
+#endif
         public static void SpawnWhirlwind(Transform followTarget, Vector3 fallbackOrigin, float radius,
             GameObject extraVfxPrefab, GameObject impactWavePrefab = null)
         {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             var r = radius > 1.0f ? radius : 6.5f;
             // Keep waist-level 3D blades sleek & compact (~3.0m) so they never sweep into the 7.2m camera lens!
             var bladeR = Mathf.Clamp(r * 0.46f, 2.4f, 3.2f);
@@ -424,12 +484,93 @@ namespace Luna.Combat
             var electricCyan = new Color(0.22f, 0.90f, 1.0f, 0.82f);
             var iceWhite = new Color(0.88f, 0.98f, 1.0f, 0.95f);
 
-            var root = new GameObject("Vfx_TempestWhirlwind");
-            root.transform.position = fallbackOrigin;
+            var pool = CombatEffectPool.Current;
+            var root = pool.Rent(Kind.Whirlwind, "Vfx_TempestWhirlwind", fallbackOrigin);
+            bool reused = root.TryGetComponent<WhirlwindBody>(out var body);
+            if (!reused)
+                body = BuildWhirlwind(root, deepBlue, electricCyan);
+            body.Restart(r, bladeR, followTarget, dur, deepBlue, electricCyan, iceWhite);
+            SpawnTransientLight(fallbackOrigin + Vector3.up * 1.4f, electricCyan, 6.0f, r * 2.0f, dur);
 
-            var follower = root.AddComponent<FollowPositionBehaviour>();
-            follower.Init(followTarget, Vector3.zero, dur + 0.30f);
+            if (extraVfxPrefab != null)
+            {
+                var extra = InstantiateTamedVfx(extraVfxPrefab, root.transform.position + new Vector3(0f, 0.95f, 0f),
+                    Quaternion.identity, 1.9f, 1.9f, root.transform);
+                body.Extra = extra;
+                if (extra != null)
+                    extra.transform.localPosition = new Vector3(0f, 0.95f, 0f);
+            }
+            if (impactWavePrefab != null)
+            {
+                InstantiateTamedVfx(impactWavePrefab, fallbackOrigin + Vector3.up * 0.16f, Quaternion.identity, 1.85f, 1.9f);
+            }
 
+            pool.Schedule(root, Kind.Whirlwind, dur + 0.30f);
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            WhirlwindMeasured?.Invoke(reused, (System.Diagnostics.Stopwatch.GetTimestamp() - started)
+                * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+#endif
+        }
+
+        // 只池化由工厂构建的部分。第三方预制体仍按原来的生命周期播放并独立销毁。
+        sealed class WhirlwindBody : MonoBehaviour
+        {
+            public readonly Transform[] Tiers = new Transform[2];
+            public readonly Transform[] Orbs = new Transform[3];
+            public readonly TrailRenderer[] Trails = new TrailRenderer[3];
+            public Transform Outer, Inner, Orbit;
+            public ParticleSystem Vortex;
+            public GameObject Extra;
+            public FollowPositionBehaviour Follow;
+            public WhirlwindPulseBehaviour Pulse;
+            public Material[] Materials;
+
+            public void Restart(float radius, float blade, Transform target, float duration,
+                Color blue, Color cyan, Color white)
+            {
+                Follow.Init(target, Vector3.zero, duration + .30f);
+                Pulse.Init(Mathf.Min(radius * .85f, 5.4f), duration, blue, cyan, white);
+                Outer.localRotation = Inner.localRotation = Orbit.localRotation = Quaternion.identity;
+                Outer.localScale = Vector3.one * Mathf.Min(radius * .82f, 5.2f);
+                Inner.localScale = Vector3.one * blade;
+                for (int i = 0; i < Tiers.Length; ++i)
+                {
+                    Tiers[i].localRotation = Quaternion.identity;
+                    float size = i == 0 ? blade : blade * .82f;
+                    Tiers[i].localScale = new Vector3(size, 1f, size);
+                }
+                for (int i = 0; i < Orbs.Length; ++i)
+                {
+                    float angle = i * 120f * Mathf.Deg2Rad;
+                    Orbs[i].localPosition = new Vector3(Mathf.Cos(angle) * blade, (i % 2) * .25f,
+                        Mathf.Sin(angle) * blade);
+                    Trails[i].Clear();
+                }
+                var shape = Vortex.shape;
+                shape.radius = blade * .9f;
+                Vortex.Play();
+            }
+
+            void OnDisable()
+            {
+                if (Vortex) Vortex.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (Extra) Destroy(Extra);
+                Extra = null;
+                if (Follow) Follow.Init(null, Vector3.zero, 0);
+            }
+
+            void OnDestroy()
+            {
+                if (Materials == null) return;
+                foreach (var mat in Materials) if (mat) Destroy(mat);
+            }
+        }
+
+        static WhirlwindBody BuildWhirlwind(GameObject root, Color deepBlue, Color electricCyan)
+        {
+            var body = root.AddComponent<WhirlwindBody>();
+            body.Follow = root.AddComponent<FollowPositionBehaviour>();
+            body.Pulse = root.AddComponent<WhirlwindPulseBehaviour>();
             // 1) 2 sleek waist-height counter-rotating curved blade rings (low profile: 0.45m tall, never blocks hero or camera!)
             var matSapphire = CreateGlowMaterial(deepBlue, false);
             var matCyan = CreateGlowMaterial(electricCyan, false);
@@ -443,14 +584,14 @@ namespace Luna.Combat
                 sp.Axis = Vector3.up;
                 sp.SpeedDeg = (i == 0 ? 840f : -720f);
 
-                var tierR = bladeR * (i == 0 ? 1.0f : 0.82f);
+                body.Tiers[i] = ringPivot.transform;
                 var mat = i == 0 ? matSapphire : matCyan;
 
                 for (var j = 0; j < 2; j++)
                 {
                     var wall = CreateMeshObject($"BladeArc_{i}_{j}", GetVolumetricWaveMesh(), mat, ringPivot.transform);
                     wall.transform.localRotation = Quaternion.Euler(0f, j * 180f + i * 60f, 0f);
-                    wall.transform.localScale = new Vector3(tierR, 0.46f, tierR);
+                    wall.transform.localScale = new Vector3(1f, 0.46f, 1f);
                 }
             }
 
@@ -458,7 +599,7 @@ namespace Luna.Combat
             var groundRingOuter = CreateMeshObject("GroundStormOuter", GetRingMesh(0.86f, 1.0f),
                 CreateGlowMaterial(deepBlue, false), root.transform);
             groundRingOuter.transform.localPosition = new Vector3(0f, 0.14f, 0f);
-            groundRingOuter.transform.localScale = Vector3.one * Mathf.Min(r * 0.82f, 5.2f);
+            body.Outer = groundRingOuter.transform;
             var gs1 = groundRingOuter.AddComponent<SpinBehaviour>();
             gs1.Axis = Vector3.up;
             gs1.SpeedDeg = 420f;
@@ -466,7 +607,7 @@ namespace Luna.Combat
             var groundRingInner = CreateMeshObject("GroundStormInner", GetRingMesh(0.76f, 0.90f),
                 CreateGlowMaterial(electricCyan, false), root.transform);
             groundRingInner.transform.localPosition = new Vector3(0f, 0.18f, 0f);
-            groundRingInner.transform.localScale = Vector3.one * bladeR;
+            body.Inner = groundRingInner.transform;
             var gs2 = groundRingInner.AddComponent<SpinBehaviour>();
             gs2.Axis = Vector3.up;
             gs2.SpeedDeg = -540f;
@@ -475,15 +616,15 @@ namespace Luna.Combat
             var orbitPivot = new GameObject("CycloneOrbitBlades");
             orbitPivot.transform.SetParent(root.transform, false);
             orbitPivot.transform.localPosition = Vector3.up * 0.95f;
+            body.Orbit = orbitPivot.transform;
             var orbitSpin = orbitPivot.AddComponent<SpinBehaviour>();
             orbitSpin.Axis = Vector3.up;
             orbitSpin.SpeedDeg = 780f;
             var orbMat = CreateOpaqueEmissiveMaterial(new Color(0.25f, 0.88f, 1.0f), new Color(0.6f, 2.8f, 4.8f));
             for (var i = 0; i < 3; i++)
             {
-                var ang = i * 120f * Mathf.Deg2Rad;
                 var orb = CreateMeshObject($"CycloneOrb_{i}", GetLanceMesh(), orbMat, orbitPivot.transform);
-                orb.transform.localPosition = new Vector3(Mathf.Cos(ang) * bladeR, (i % 2) * 0.25f, Mathf.Sin(ang) * bladeR);
+                body.Orbs[i] = orb.transform;
                 orb.transform.localRotation = Quaternion.Euler(0f, i * 120f + 90f, 0f);
                 orb.transform.localScale = new Vector3(0.24f, 0.24f, 1.15f);
 
@@ -491,33 +632,19 @@ namespace Luna.Combat
                 tr.time = 0.20f;
                 tr.startWidth = 0.42f;
                 tr.endWidth = 0.05f;
-                tr.material = CreateGlowMaterial(deepBlue, false);
+                tr.sharedMaterial = matSapphire;
+                body.Trails[i] = tr;
                 tr.startColor = electricCyan;
                 tr.endColor = new Color(deepBlue.r, deepBlue.g, deepBlue.b, 0f);
                 tr.shadowCastingMode = ShadowCastingMode.Off;
                 tr.receiveShadows = false;
             }
 
-            // 4) Low-profile pulsing ground shockwaves + crisp sparks
-            var pulseBeh = root.AddComponent<WhirlwindPulseBehaviour>();
-            pulseBeh.Init(Mathf.Min(r * 0.85f, 5.4f), dur, deepBlue, electricCyan, iceWhite);
-
-            SpawnVortexParticles(root.transform, bladeR * 0.9f, deepBlue, electricCyan, 42, dur);
-            SpawnTransientLight(fallbackOrigin + Vector3.up * 1.4f, electricCyan, 6.0f, r * 2.0f, dur);
-
-            if (extraVfxPrefab != null)
-            {
-                var extra = InstantiateTamedVfx(extraVfxPrefab, root.transform.position + new Vector3(0f, 0.95f, 0f),
-                    Quaternion.identity, 1.9f, 1.9f, root.transform);
-                if (extra != null)
-                    extra.transform.localPosition = new Vector3(0f, 0.95f, 0f);
-            }
-            if (impactWavePrefab != null)
-            {
-                InstantiateTamedVfx(impactWavePrefab, fallbackOrigin + Vector3.up * 0.16f, Quaternion.identity, 1.85f, 1.9f);
-            }
-
-            Object.Destroy(root, dur + 0.30f);
+            body.Materials = new[] { matSapphire, matCyan, orbMat,
+                groundRingOuter.GetComponent<MeshRenderer>().sharedMaterial,
+                groundRingInner.GetComponent<MeshRenderer>().sharedMaterial };
+            body.Vortex = SpawnVortexParticles(root.transform, 1f, deepBlue, electricCyan, 42, .92f, true);
+            return body;
         }
 
         /// <summary>
@@ -547,17 +674,17 @@ namespace Luna.Combat
             root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
             // 1) SOLID 3D VOLUMETRIC CURVED CRESCENT ENERGY WALL (2.4m tall × 5.4m wide — impossible to miss from behind hero!)
-            var wallOuter = CreateMeshObject("WaveWallCrimson", GetVolumetricWaveMesh(),
+            var wallOuter = CreateOwnedMesh("WaveWallCrimson", GetVolumetricWaveMesh(),
                 CreateOpaqueEmissiveMaterial(new Color(0.85f, 0.08f, 0.02f), new Color(3.6f, 0.45f, 0.05f)), root.transform);
             wallOuter.transform.localScale = new Vector3(3.4f, 2.3f, 2.5f);
 
-            var wallInner = CreateMeshObject("WaveWallGoldEdge", GetVolumetricWaveMesh(),
+            var wallInner = CreateOwnedMesh("WaveWallGoldEdge", GetVolumetricWaveMesh(),
                 CreateOpaqueEmissiveMaterial(new Color(1.0f, 0.72f, 0.12f), new Color(4.8f, 2.2f, 0.25f)), root.transform);
             wallInner.transform.localPosition = new Vector3(0f, 0.12f, 0.28f);
             wallInner.transform.localScale = new Vector3(2.9f, 1.65f, 2.15f);
 
             // 2) Sweeping horizontal glowing energy wings
-            var hWing = CreateMeshObject("WaveHorizWing", GetCrescentMesh(),
+            var hWing = CreateOwnedMesh("WaveHorizWing", GetCrescentMesh(),
                 CreateOpaqueEmissiveMaterial(new Color(1.0f, 0.35f, 0.05f), new Color(4.0f, 1.1f, 0.12f)), root.transform);
             hWing.transform.localPosition = new Vector3(0f, 1.15f, 0.1f);
             hWing.transform.localScale = new Vector3(3.9f, 1.0f, 3.0f);
@@ -574,7 +701,8 @@ namespace Luna.Combat
             trail.time = 0.28f;
             trail.startWidth = 4.2f;
             trail.endWidth = 0.5f;
-            trail.material = CreateGlowMaterial(fieryOrange, false);
+            trail.sharedMaterial = CreateGlowMaterial(fieryOrange, false);
+            root.AddComponent<EffectMaterialPair>().Init(trail.sharedMaterial, null);
             trail.startColor = fieryOrange;
             trail.endColor = new Color(deepCrimson.r, deepCrimson.g, deepCrimson.b, 0f);
             trail.shadowCastingMode = ShadowCastingMode.Off;
@@ -615,10 +743,12 @@ namespace Luna.Combat
             AudioClip impactSfx)
         {
             var r = radius > 1f ? radius : 6.5f;
-            var deepCrimson = new Color(0.86f, 0.08f, 0.04f, 0.92f);
-            var moltenOrange = new Color(1.0f, 0.42f, 0.06f, 0.96f);
-            var brightGold = new Color(1.0f, 0.86f, 0.22f, 0.98f);
-            var darkSmoke = new Color(0.14f, 0.09f, 0.08f, 0.86f);
+            // 圣殿内己方陨星改用琥珀色，避免与首领危险圈混淆。
+            var vault = InMoonVault;
+            var deepCrimson = MeteorRed();
+            var moltenOrange = CometOrange;
+            var brightGold = CometGold;
+            var darkSmoke = CometSmoke;
 
             // 1) Hero cast invocation: runic aura + fiery crimson-gold rising ring at hero feet
             if (castAuraPrefab != null)
@@ -631,7 +761,7 @@ namespace Luna.Combat
             var sigilRoot = new GameObject("Vfx_MeteorTargetZone");
             sigilRoot.transform.position = targetGround + Vector3.up * 0.14f;
 
-            var outerRing = CreateMeshObject("TargetOuterRing", GetRingMesh(0.82f, 1.0f),
+            var outerRing = CreateOwnedMesh("TargetOuterRing", GetRingMesh(0.82f, 1.0f),
                 CreateGlowMaterial(deepCrimson, false), sigilRoot.transform);
             outerRing.transform.localScale = Vector3.one * r;
             var spin1 = outerRing.AddComponent<SpinBehaviour>();
@@ -639,13 +769,13 @@ namespace Luna.Combat
             spin1.SpeedDeg = 70f;
 
             // Danger fill disk so ground target zone is unmistakably visible on bright grass
-            var dangerDisk = CreateMeshObject("TargetDangerDisk", GetRingMesh(0.01f, 0.82f),
-                CreateGlowMaterial(new Color(0.75f, 0.06f, 0.03f, 0.34f), false), sigilRoot.transform);
+            var dangerDisk = CreateOwnedMesh("TargetDangerDisk", GetRingMesh(0.01f, 0.82f),
+                CreateGlowMaterial(vault ? new Color(1f,.52f,.1f,.13f) : new Color(0.75f, 0.06f, 0.03f, 0.34f), false), sigilRoot.transform);
             dangerDisk.transform.localPosition = new Vector3(0f, -0.02f, 0f);
             dangerDisk.transform.localScale = Vector3.one * r;
 
             // Shrinking bright-gold countdown ring: tightens from r -> 0.45m right as the giant boulder hits!
-            var shrinkRing = CreateMeshObject("TargetCountdownRing", GetRingMesh(0.72f, 0.92f),
+            var shrinkRing = CreateOwnedMesh("TargetCountdownRing", GetRingMesh(0.72f, 0.92f),
                 CreateGlowMaterial(brightGold, false), sigilRoot.transform);
             shrinkRing.transform.localPosition = new Vector3(0f, 0.04f, 0f);
             var shrinkBeh = shrinkRing.AddComponent<ShrinkingRingBehaviour>();
@@ -708,9 +838,24 @@ namespace Luna.Combat
             Color smokeColor,
             AudioClip impactSfx)
         {
-            var root = new GameObject(isPrimary ? "Vfx_PrimaryMeteorBoulder" : "Vfx_CompanionMeteorBoulder");
+            var root = isPrimary ? new GameObject("Vfx_PrimaryMeteorBoulder")
+                : CombatEffectPool.Current.Rent(Kind.Satellite, "Vfx_CompanionMeteorBoulder", start);
             root.transform.position = start;
+            if (!root.TryGetComponent<MeteorDescentBehaviour>(out var beh))
+                beh = BuildMeteor(root, isPrimary, corePrefab, coreColor, midColor, outerColor, smokeColor);
+            beh.Init(start, end, delaySec, fallDuration, blastRadius, isPrimary, isLocal,
+                primaryExplosionPrefab, secondaryExplosionPrefab, smokeExplosionPrefab, firewallPrefab,
+                coreColor, midColor, outerColor, smokeColor, impactSfx);
+        }
 
+        static readonly Color CometOrange = new Color(1.0f, .42f, .06f, .96f);
+        static readonly Color CometGold = new Color(1f, .86f, .22f, .98f);
+        static readonly Color CometSmoke = new Color(.14f, .09f, .08f, .86f);
+        static Color MeteorRed() => InMoonVault ? new Color(1f,.61f,.12f,.54f) : new Color(.86f,.08f,.04f,.92f);
+
+        static MeteorDescentBehaviour BuildMeteor(GameObject root, bool isPrimary, GameObject corePrefab,
+            Color coreColor, Color midColor, Color outerColor, Color smokeColor)
+        {
             var visualHolder = new GameObject("MeteorVisual");
             visualHolder.transform.SetParent(root.transform, false);
 
@@ -718,7 +863,7 @@ namespace Luna.Combat
 
             // Opaque jagged volcanic meteorite rock (dark obsidian basalt + blazing molten lava emission!)
             var rockObj = CreateMeshObject("MeteorRock", GetMeteorRockMesh(),
-                CreateMeteorRockMaterial(false), visualHolder.transform);
+                MeteorRock(false), visualHolder.transform);
             rockObj.transform.localScale = Vector3.one * boulderDiameter;
             var rockSpin = rockObj.AddComponent<SpinBehaviour>();
             rockSpin.Axis = new Vector3(0.7f, 1.0f, 0.45f).normalized;
@@ -726,7 +871,7 @@ namespace Luna.Combat
 
             // Slightly larger molten lava-crack ridges peeking around the dark volcanic crust
             var magmaObj = CreateMeshObject("MeteorMagmaCrust", GetMeteorRockMesh(),
-                CreateMeteorRockMaterial(true), visualHolder.transform);
+                MeteorRock(true), visualHolder.transform);
             magmaObj.transform.localRotation = Quaternion.Euler(42f, 68f, 25f);
             magmaObj.transform.localScale = Vector3.one * (boulderDiameter * 0.96f);
             var magmaSpin = magmaObj.AddComponent<SpinBehaviour>();
@@ -734,19 +879,16 @@ namespace Luna.Combat
             magmaSpin.SpeedDeg = -180f;
 
             // Solid 3D fiery comet tail streaming directly behind the falling boulder across the sky!
-            var tailDir = (start - end).normalized;
-            var cometTail = CreateMeshObject("MeteorCometTail", GetLanceMesh(),
+            var cometTail = CreateOwnedMesh("MeteorCometTail", GetLanceMesh(),
                 CreateOpaqueEmissiveMaterial(new Color(1.0f, 0.32f, 0.04f), new Color(4.2f, 1.2f, 0.12f)),
                 visualHolder.transform);
-            cometTail.transform.localRotation = Quaternion.LookRotation(tailDir);
-            cometTail.transform.localPosition = tailDir * (boulderDiameter * 0.65f);
             cometTail.transform.localScale = new Vector3(
                 boulderDiameter * 0.48f,
                 boulderDiameter * 0.48f,
                 isPrimary ? 10.5f : 5.2f);
 
             // Alpha-blended blazing crimson-orange fire envelope around the rock
-            var fireShell = CreateMeshObject("MeteorFireEnvelope", GetMeteorRockMesh(),
+            var fireShell = CreateOwnedMesh("MeteorFireEnvelope", GetMeteorRockMesh(),
                 CreateGlowMaterial(new Color(1.0f, 0.34f, 0.05f, 0.55f), false), visualHolder.transform);
             fireShell.transform.localScale = Vector3.one * (boulderDiameter * 1.24f);
 
@@ -776,7 +918,8 @@ namespace Luna.Combat
             coreTrail.time = isPrimary ? 0.32f : 0.22f;
             coreTrail.startWidth = isPrimary ? 1.8f : 0.75f;
             coreTrail.endWidth = 0.1f;
-            coreTrail.material = CreateGlowMaterial(coreColor, false);
+            coreTrail.sharedMaterial = CreateGlowMaterial(coreColor, false);
+            visualHolder.AddComponent<EffectMaterialPair>().Init(smokeTrail.sharedMaterial, coreTrail.sharedMaterial);
             coreTrail.startColor = coreColor;
             coreTrail.endColor = new Color(outerColor.r, outerColor.g, outerColor.b, 0f);
             coreTrail.shadowCastingMode = ShadowCastingMode.Off;
@@ -791,19 +934,145 @@ namespace Luna.Combat
                 lt.range = 18.0f;
             }
 
-            var beh = root.AddComponent<MeteorDescentBehaviour>();
-            beh.Init(visualHolder, start, end, delaySec, fallDuration, blastRadius, isPrimary, isLocal,
-                primaryExplosionPrefab, secondaryExplosionPrefab, smokeExplosionPrefab, firewallPrefab,
-                coreColor, midColor, outerColor, smokeColor, impactSfx);
+            var meteor = root.AddComponent<MeteorDescentBehaviour>();
+            meteor.Bind(visualHolder, rockObj.transform, magmaObj.transform, cometTail.transform,
+                smokeTrail, coreTrail);
+            return meteor;
+        }
+
+        // 独立材质随环形特效复用，避免重播时串色或沿用上一轮的朝向。
+        // 每个场景仅填充一次。预热对象当帧归还，不产生伤害、声音或可见的粒子。
+        internal static System.Collections.IEnumerator WarmEffects(CombatEffectPool pool, Luna.Player.ProfessionKind profession)
+        {
+            GetSoftParticleMaterial();
+            // 弓箭手仍使用自己的 ArcherVfxPool，只共享基础粒子和冲击环。其他职业的技能按需创建。
+            if (profession == Luna.Player.ProfessionKind.Warrior)
+                yield return WarmWarrior(pool);
+            foreach (var kind in new[] { Kind.Ring, Kind.Billboard, Kind.Alpha, Kind.Sigil })
+            {
+                yield return null;
+                if (pool != CombatEffectPool.Current) yield break;
+                float inner = kind == Kind.Ring ? .84f : kind == Kind.Billboard ? .91f :
+                    kind == Kind.Alpha ? .65f : .72f;
+                var ring = RentRing(kind, "Vfx_WarmRing", inner, Vector3.zero, Color.white);
+                ring.Init(0, 0, 1, Color.white, false);
+                pool.Return(kind, ring.gameObject);
+            }
+        }
+
+        static System.Collections.IEnumerator WarmWarrior(CombatEffectPool pool)
+        {
+            GetCrescentMesh();
+            yield return null;
+            GetLanceMesh();
+            yield return null;
+            GetVolumetricWaveMesh();
+            yield return null;
+            GetMeteorRockMesh();
+            yield return null;
+            if (pool != CombatEffectPool.Current) yield break;
+            var whirl = pool.Rent(Kind.Whirlwind, "Vfx_TempestWhirlwind", Vector3.zero);
+            if (!whirl.TryGetComponent<WhirlwindBody>(out _))
+                BuildWhirlwind(whirl, new Color(.06f, .38f, .96f, .78f), new Color(.22f, .90f, 1f, .82f));
+            pool.Return(Kind.Whirlwind, whirl);
+            // 预建几何体，不演出命中、不消耗战斗随机数、不播放音效。
+            yield return null;
+            if (pool != CombatEffectPool.Current) yield break;
+            var lance = pool.Rent(Kind.Lance, "Vfx_FrostNovaLance", Vector3.zero);
+            if (!lance.TryGetComponent<ProjectileFlightBehaviour>(out _)) BuildLance(lance, null);
+            pool.Return(Kind.Lance, lance);
+            yield return null;
+            if (pool != CombatEffectPool.Current) yield break;
+            var nova = pool.Rent(Kind.Nova, "Vfx_GlacialFrostFloor", Vector3.zero);
+            if (!nova.TryGetComponent<FrostFloorFadeBehaviour>(out _)) BuildNova(nova);
+            pool.Return(Kind.Nova, nova);
+            var catalog = CombatVisualCatalog.LoadOrDefault();
+            foreach (uint id in new uint[] { 101, 102, 103, 104, 105 })
+            {
+                var skill = catalog.FindSkill(id);
+                if (skill == null) continue;
+                // 只预备起手和紧随回包出现的特效，延迟爆炸与远景附加层不常驻。
+                foreach (var prefab in new[] { skill.CastVfxPrefab, skill.HitVfxPrefab,
+                    id == 102 || id == 103 ? skill.ImpactVfxPrefab : null,
+                    id == 104 ? skill.ProjectilePrefab : null })
+                {
+                    if (!prefab) continue;
+                    yield return null;
+                    if (pool != CombatEffectPool.Current) yield break;
+                    pool.Prepare(prefab, prefab == skill.HitVfxPrefab && (id == 102 || id == 103) ? 3 : 1);
+                }
+            }
+            // 三枚伴随陨石只用程序化模型。分帧建立后一起归还，避免反复取到同一个实例。
+            var satellites = new GameObject[3];
+            for (int i = 0; i < satellites.Length; i++)
+            {
+                yield return null;
+                if (pool != CombatEffectPool.Current) yield break;
+                var rock = pool.Rent(Kind.Satellite, "Vfx_CompanionMeteorBoulder", Vector3.zero);
+                if (!rock.TryGetComponent<MeteorDescentBehaviour>(out _))
+                    BuildMeteor(rock, false, null, CometGold, CometOrange, MeteorRed(), CometSmoke);
+                rock.SetActive(false);
+                satellites[i] = rock;
+            }
+            foreach (var rock in satellites) pool.Return(Kind.Satellite, rock);
+            // 群攻三次暴击最多同时需要六个朝向镜头的冲击环。
+            var rings = new GameObject[6];
+            for (int i = 0; i < rings.Length; ++i)
+            {
+                yield return null;
+                if (pool != CombatEffectPool.Current) yield break;
+                var ring = RentRing(Kind.Billboard, "Vfx_ShockwaveRing", .91f, Vector3.zero, Color.white);
+                ring.Init(0, 0, 1, Color.white, false);
+                ring.gameObject.SetActive(false);
+                rings[i] = ring.gameObject;
+            }
+            foreach (var ring in rings) pool.Return(Kind.Billboard, ring);
+
+            var bolts = new GameObject[8];
+            for (int i = 0; i < bolts.Length; ++i)
+            {
+                yield return null;
+                if (pool != CombatEffectPool.Current) yield break;
+                var bolt = pool.Rent(Kind.Bolt, "Vfx_LightningBolt", Vector3.zero);
+                BoltRenderer(bolt, Color.white);
+                bolt.SetActive(false);
+                bolts[i] = bolt;
+            }
+            foreach (var bolt in bolts) pool.Return(Kind.Bolt, bolt);
+
+            // 一次流星雨有 18 块主陨石碎片和 3 组各 5 块伴星碎片。逐帧建好组件，不推进随机数。
+            var shards = new GameObject[33];
+            for (int i = 0; i < shards.Length; ++i)
+            {
+                yield return null;
+                if (pool != CombatEffectPool.Current) yield break;
+                var shard = RentShard(pool, Vector3.zero);
+                shard.gameObject.SetActive(false);
+                shards[i] = shard.gameObject;
+            }
+            foreach (var shard in shards) pool.Return(Kind.MeteorShard, shard);
+        }
+
+        static ShockwaveRingBehaviour RentRing(Kind kind,string label,float inner,Vector3 pos,Color color)
+        {
+            var go = CombatEffectPool.Current.Rent(kind,label,pos);
+            if (!go.TryGetComponent<ShockwaveRingBehaviour>(out var ring))
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = GetRingMesh(inner,1f);
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = CreateGlowMaterial(color,kind != Kind.Alpha);
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                ring = go.AddComponent<ShockwaveRingBehaviour>();
+                ring.KindId = kind;
+            }
+            return ring;
         }
 
         static void SpawnAlphaShockwaveRing(Vector3 pos, float startRadius, float endRadius,
             float duration, Color color)
         {
-            var go = CreateMeshObject("Vfx_AlphaShockwaveRing", GetRingMesh(0.65f, 1.0f),
-                CreateGlowMaterial(color, false), null);
-            go.transform.position = pos;
-            var beh = go.AddComponent<ShockwaveRingBehaviour>();
+            var beh = RentRing(Kind.Alpha,"Vfx_AlphaShockwaveRing",.65f,pos,color);
             beh.Init(startRadius, endRadius, duration, color, false);
         }
 
@@ -813,12 +1082,12 @@ namespace Luna.Combat
             crater.transform.position = groundPos + Vector3.up * 0.08f;
 
             // Dark charred scorch rim
-            var scorch = CreateMeshObject("CraterScorch", GetRingMesh(0.01f, 1.0f),
+            var scorch = CreateOwnedMesh("CraterScorch", GetRingMesh(0.01f, 1.0f),
                 CreateGlowMaterial(new Color(0.09f, 0.05f, 0.04f, 0.82f), false), crater.transform);
             scorch.transform.localScale = Vector3.one * (radius * 0.92f);
 
             // Glowing molten lava core cracks in the center
-            var magma = CreateMeshObject("CraterMagma", GetRingMesh(0.01f, 0.55f),
+            var magma = CreateOwnedMesh("CraterMagma", GetRingMesh(0.01f, 0.55f),
                 CreateGlowMaterial(new Color(1.0f, 0.32f, 0.04f, 0.85f), false), crater.transform);
             magma.transform.localPosition = new Vector3(0f, 0.03f, 0f);
             magma.transform.localScale = Vector3.one * (radius * 0.65f);
@@ -829,7 +1098,7 @@ namespace Luna.Combat
 
         static void SpawnBlastDome(Vector3 groundPos, float maxRadius, float duration)
         {
-            var dome = CreateMeshObject("Vfx_FieryBlastDome", GetMeteorRockMesh(),
+            var dome = CreateOwnedMesh("Vfx_FieryBlastDome", GetMeteorRockMesh(),
                 CreateOpaqueEmissiveMaterial(new Color(1.0f, 0.36f, 0.04f), new Color(4.6f, 1.35f, 0.12f)), null);
             dome.transform.position = groundPos + Vector3.up * 0.6f;
             var beh = dome.AddComponent<BlastDomeBehaviour>();
@@ -838,9 +1107,8 @@ namespace Luna.Combat
 
         static void SpawnFlyingMeteorDebris(Vector3 origin, int count, float power)
         {
-            var rockMesh = GetMeteorRockMesh();
-            var rockMat = CreateMeteorRockMaterial(false);
-            var moltenMat = CreateMeteorRockMaterial(true);
+            var rockMat = MeteorRock(false);
+            var moltenMat = MeteorRock(true);
 
             for (var i = 0; i < count; i++)
             {
@@ -849,22 +1117,33 @@ namespace Luna.Combat
                 var up = Random.Range(power * 0.65f, power * 1.25f);
                 var vel = new Vector3(Mathf.Cos(angle) * horiz, up, Mathf.Sin(angle) * horiz);
 
-                var chunk = CreateMeshObject($"MeteorShard_{i}", rockMesh,
-                    (i % 3 == 0) ? moltenMat : rockMat, null);
-                chunk.transform.position = origin + new Vector3(Mathf.Cos(angle), 0.35f, Mathf.Sin(angle));
-                chunk.transform.localScale = Vector3.one * Random.Range(0.45f, 1.15f);
-
-                var tr = chunk.AddComponent<TrailRenderer>();
-                tr.time = 0.25f;
-                tr.startWidth = 0.45f;
-                tr.endWidth = 0.05f;
-                tr.material = CreateGlowMaterial(new Color(1.0f, 0.35f, 0.05f, 0.85f), false);
-                tr.shadowCastingMode = ShadowCastingMode.Off;
-                tr.receiveShadows = false;
-
-                var beh = chunk.AddComponent<MeteorDebrisBehaviour>();
-                beh.Init(vel, Random.Range(0.75f, 1.35f));
+                var pos = origin + new Vector3(Mathf.Cos(angle), 0.35f, Mathf.Sin(angle));
+                var shard = RentShard(CombatEffectPool.Current, pos);
+                shard.transform.localScale = Vector3.one * Random.Range(0.45f, 1.15f);
+                shard.Init(vel, Random.Range(0.75f, 1.35f), i % 3 == 0 ? moltenMat : rockMat);
             }
+        }
+
+        static MeteorDebrisBehaviour RentShard(CombatEffectPool pool, Vector3 position)
+        {
+            var chunk = pool.Rent(Kind.MeteorShard, "MeteorShard", position);
+            if (chunk.TryGetComponent<MeteorDebrisBehaviour>(out var shard)) return shard;
+            chunk.AddComponent<MeshFilter>().sharedMesh = GetMeteorRockMesh();
+            var mesh = chunk.AddComponent<MeshRenderer>();
+            mesh.shadowCastingMode = ShadowCastingMode.Off;
+            mesh.receiveShadows = false;
+            var tr = chunk.AddComponent<TrailRenderer>();
+            tr.emitting = false;
+            tr.time = 0.25f;
+            tr.startWidth = 0.45f;
+            tr.endWidth = 0.05f;
+            tr.sharedMaterial = CreateGlowMaterial(new Color(1.0f, 0.35f, 0.05f, 0.85f), false);
+            chunk.AddComponent<EffectMaterialPair>().Init(tr.sharedMaterial, null);
+            tr.shadowCastingMode = ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            shard = chunk.AddComponent<MeteorDebrisBehaviour>();
+            shard.Bind(pool, mesh, tr);
+            return shard;
         }
 
         static Mesh GetMeteorRockMesh()
@@ -1016,6 +1295,25 @@ namespace Luna.Combat
             return _volumetricWaveMesh;
         }
 
+        // 碎石和陨石只读同一对材质。跟随场景释放，无须猜测最后一块碎石的寿命。
+        sealed class MeteorPalette : MonoBehaviour
+        {
+            public Material Rock, Molten;
+            void OnDestroy() { Destroy(Rock); Destroy(Molten); }
+        }
+
+        static Material MeteorRock(bool molten)
+        {
+            var pool = CombatEffectPool.Current;
+            if (!pool.TryGetComponent<MeteorPalette>(out var palette))
+            {
+                palette = pool.gameObject.AddComponent<MeteorPalette>();
+                palette.Rock = CreateMeteorRockMaterial(false);
+                palette.Molten = CreateMeteorRockMaterial(true);
+            }
+            return molten ? palette.Molten : palette.Rock;
+        }
+
         static Material CreateMeteorRockMaterial(bool isMolten)
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit")
@@ -1053,6 +1351,7 @@ namespace Luna.Combat
             var r = beam.GetComponent<Renderer>();
             if (r != null)
                 r.sharedMaterial = CreateGlowMaterial(color, false);
+            if (r) beam.AddComponent<EffectMaterialPair>().Init(r.sharedMaterial, null);
             beam.transform.position = groundPos + Vector3.up * (height * 0.5f);
             beam.transform.localScale = new Vector3(startRadius, height * 0.5f, startRadius);
             var beh = beam.AddComponent<SkyBeamBehaviour>();
@@ -1079,24 +1378,27 @@ namespace Luna.Combat
             // 1) Central sky thunderbolt pillar (crisp non-overexposed cobalt-cyan beam)
             SpawnSkyBeam(centerGround, 1.8f, 0.22f, 16f, 0.34f, new Color(0.28f, 0.80f, 1.0f, 0.65f));
 
-            // 2) Tamed Cartoon FX Remaster Electric prefabs (no stacked blinding lights)
+            // 近景保留中心闪光、八道闪电和外沿，缩减重叠的全屏粒子层。
+            var cam = Camera.main;
+            var near = cam && (cam.transform.position-centerGround).sqrMagnitude < 18f*18f;
             if (electricHitPrefab != null)
-                InstantiateTamedVfx(electricHitPrefab, centerGround + Vector3.up * 1.15f, Quaternion.identity, 2.8f, 2.4f);
-            if (electrifiedPrefab != null)
+                InstantiateTamedVfx(electricHitPrefab, centerGround + Vector3.up * 1.15f, Quaternion.identity, near ? 1.55f : 2.8f, 2.4f);
+            if (!near && electrifiedPrefab != null)
                 InstantiateTamedVfx(electrifiedPrefab, centerGround + Vector3.up * 0.9f, Quaternion.identity, 2.2f, 2.2f);
-            if (sparksRainPrefab != null)
+            if (!near && sparksRainPrefab != null)
                 InstantiateTamedVfx(sparksRainPrefab, centerGround + Vector3.up * 2.2f, Quaternion.identity, 2.0f, 2.5f);
 
             // 3) 8 radiating jagged 3D lightning bolts splitting outward across the 8.5m AOE zone
+            var tiles = Terrain.activeTerrains;
             const int boltCount = 8;
             for (var i = 0; i < boltCount; i++)
             {
                 var ang = (i / (float)boltCount) * Mathf.PI * 2f + Random.Range(-0.14f, 0.14f);
                 var endPos = centerGround + new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
-                endPos.y = SampleGroundHeight(endPos, centerGround.y) + 0.35f;
+                endPos.y = SampleGroundHeight(endPos, centerGround.y, tiles) + 0.35f;
                 SpawnJaggedLightningBolt(centerGround + Vector3.up * 1.1f, endPos, electricCyan, arcWhite, 0.42f);
 
-                if (i % 2 == 0 && electricHitPrefab != null)
+                if (!near && i % 2 == 0 && electricHitPrefab != null)
                     InstantiateTamedVfx(electricHitPrefab, endPos + Vector3.up * 0.4f, Quaternion.identity, 1.55f, 1.8f);
             }
 
@@ -1139,14 +1441,14 @@ namespace Luna.Combat
 
             var riftRoot = new GameObject("Vfx_SoulRiftZone");
             riftRoot.transform.position = targetGround + Vector3.up * 0.14f;
-            var riftOuter = CreateMeshObject("RiftOuter", GetRingMesh(0.78f, 1.0f),
+            var riftOuter = CreateOwnedMesh("RiftOuter", GetRingMesh(0.78f, 1.0f),
                 CreateGlowMaterial(darkViolet, false), riftRoot.transform);
             riftOuter.transform.localScale = Vector3.one * r;
             var spin1 = riftOuter.AddComponent<SpinBehaviour>();
             spin1.Axis = Vector3.up;
             spin1.SpeedDeg = -85f;
 
-            var riftFill = CreateMeshObject("RiftFill", GetRingMesh(0.01f, 0.78f),
+            var riftFill = CreateOwnedMesh("RiftFill", GetRingMesh(0.01f, 0.78f),
                 CreateGlowMaterial(new Color(0.14f, 0.02f, 0.24f, 0.48f), false), riftRoot.transform);
             riftFill.transform.localPosition = new Vector3(0f, -0.02f, 0f);
             riftFill.transform.localScale = Vector3.one * r;
@@ -1226,6 +1528,7 @@ namespace Luna.Combat
             outer.transform.localScale = Vector3.one * r;
 
             var rayMat = CreateOpaqueEmissiveMaterial(radiantGold, new Color(1.35f, 0.96f, 0.20f, 1f));
+            starRoot.AddComponent<EffectMaterialPair>().Init(ringMat, rayMat);
             for (var i = 0; i < 8; i++)
             {
                 var ray = CreateMeshObject("StarRay_" + i, GetLanceMesh(), rayMat, starRoot.transform);
@@ -1266,14 +1569,14 @@ namespace Luna.Combat
                 var follow = shieldRoot.AddComponent<FollowPositionBehaviour>();
                 follow.Init(casterTransform, Vector3.up * 0.25f, 6.0f);
 
-                var sRing = CreateMeshObject("ShieldRing", GetRingMesh(0.84f, 1.0f),
+                var sRing = CreateOwnedMesh("ShieldRing", GetRingMesh(0.84f, 1.0f),
                     CreateGlowMaterial(new Color(1.0f, 0.82f, 0.18f, 0.82f), false), shieldRoot.transform);
                 sRing.transform.localScale = Vector3.one * (1.55f * heroScale);
                 var sSpin = sRing.AddComponent<SpinBehaviour>();
                 sSpin.Axis = Vector3.up;
                 sSpin.SpeedDeg = 95f;
 
-                var sRing2 = CreateMeshObject("ShieldRingMid", GetRingMesh(0.88f, 1.0f),
+                var sRing2 = CreateOwnedMesh("ShieldRingMid", GetRingMesh(0.88f, 1.0f),
                     CreateGlowMaterial(new Color(1.0f, 0.90f, 0.45f, 0.70f), false), shieldRoot.transform);
                 sRing2.transform.localPosition = new Vector3(0f, 0.85f * heroScale, 0f);
                 sRing2.transform.localScale = Vector3.one * (1.28f * heroScale);
@@ -1289,10 +1592,22 @@ namespace Luna.Combat
                 CombatCameraFeedback.AddImpactFeedback(Vector3.down, 0.65f, -2.0f, 0.036f);
         }
 
+        static LineRenderer BoltRenderer(GameObject go, Color outerColor)
+        {
+            if (!go.TryGetComponent<LineRenderer>(out var lr))
+            {
+                lr = go.AddComponent<LineRenderer>();
+                lr.sharedMaterial = CreateGlowMaterial(outerColor,false);
+                go.AddComponent<EffectMaterialPair>().Init(lr.sharedMaterial,null);
+            }
+            return lr;
+        }
+
         static void SpawnJaggedLightningBolt(Vector3 start, Vector3 end, Color outerColor, Color coreColor, float duration)
         {
-            var go = new GameObject("Vfx_LightningBolt");
-            var lr = go.AddComponent<LineRenderer>();
+            var pool = CombatEffectPool.Current;
+            var go = pool.Rent(Kind.Bolt,"Vfx_LightningBolt",start);
+            var lr = BoltRenderer(go, outerColor);
             const int segs = 9;
             lr.positionCount = segs;
             lr.useWorldSpace = true;
@@ -1302,7 +1617,7 @@ namespace Luna.Combat
             lr.numCornerVertices = 2;
             lr.shadowCastingMode = ShadowCastingMode.Off;
             lr.receiveShadows = false;
-            lr.material = CreateGlowMaterial(outerColor, false);
+            SetMaterialColor(lr.sharedMaterial,outerColor);
             lr.startColor = coreColor;
             lr.endColor = outerColor;
 
@@ -1324,7 +1639,7 @@ namespace Luna.Combat
                 }
                 lr.SetPosition(i, p);
             }
-            Object.Destroy(go, duration);
+            pool.Schedule(go,Kind.Bolt,duration);
         }
 
         /// <summary>
@@ -1337,7 +1652,7 @@ namespace Luna.Combat
             root.transform.position = origin + Vector3.up * 0.35f;
             root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
-            var arc = CreateMeshObject("ClawArc", GetCrescentMesh(),
+            var arc = CreateOwnedMesh("ClawArc", GetCrescentMesh(),
                 CreateGlowMaterial(crimson, true), root.transform);
             var sweep = arc.AddComponent<ArcSweepBehaviour>();
             sweep.Init(-55f, 65f, 18f, 1.8f, 2.7f, 0.24f, crimson);
@@ -1376,6 +1691,7 @@ namespace Luna.Combat
             trail.startColor = core;
             trail.endColor = new Color(0.35f, 0.05f, 0.65f, 0f);
 
+            root.AddComponent<EffectMaterialPair>().Init(orb.GetComponent<Renderer>().sharedMaterial, trail.sharedMaterial);
             AttachTrailParticles(root.transform, core, glow, 26f, 0.2f);
             var dist = Vector3.Distance(start, end);
             var dur = Mathf.Clamp(dist / Mathf.Max(6f, speed), 0.16f, 0.85f);
@@ -1409,18 +1725,57 @@ namespace Luna.Combat
         public static void SpawnHitImpact(Vector3 hitPos, Color color, bool isCrit, GameObject extraHitPrefab)
         {
             var ringColor = isCrit ? new Color(1f, 0.82f, 0.16f, 0.90f) : new Color(color.r, color.g, color.b, 0.88f);
-            SpawnShockwaveRing(hitPos, 0.22f, isCrit ? 2.3f : 1.35f, isCrit ? 0.26f : 0.19f, ringColor, true);
+            SpawnShockwaveRing(hitPos, 0.22f, isCrit ? 1.72f : .92f, isCrit ? .26f : .19f, ringColor, true);
             if (isCrit)
             {
                 SpawnShockwaveRing(hitPos, 0.15f, 1.45f, 0.18f, new Color(1f, 0.45f, 0.10f, 0.85f), true);
             }
             SpawnBurstParticles(hitPos, ringColor, isCrit ? new Color(1f, 0.96f, 0.72f, 0.9f) : Color.white,
-                isCrit ? 36 : 20, isCrit ? 10.5f : 6.8f, isCrit ? 0.34f : 0.24f, isCrit ? 0.22f : 0.15f);
-            SpawnTransientLight(hitPos, ringColor, isCrit ? 5.5f : 2.8f, isCrit ? 6.5f : 4.2f, 0.15f);
+                isCrit ? 28 : 16, isCrit ? 8.8f : 6.2f, isCrit ? 0.31f : 0.22f, isCrit ? 0.14f : 0.105f);
+            SpawnTransientLight(hitPos, ringColor, isCrit ? 3.8f : 1.8f, isCrit ? 4.2f : 3.1f, 0.15f);
 
             if (extraHitPrefab != null)
             {
                 InstantiateTamedVfx(extraHitPrefab, hitPos, Quaternion.identity, isCrit ? 1.55f : 1.15f, 1.6f);
+            }
+        }
+
+        static bool InMoonVault =>
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == Luna.Player.MoonVault.SceneName;
+
+        sealed class EffectMaterialPair : MonoBehaviour
+        {
+            Material _disc, _sweep;
+            public void Init(Material disc, Material sweep) { _disc=disc; _sweep=sweep; }
+            void OnDestroy() { Object.Destroy(_disc); Object.Destroy(_sweep); }
+        }
+
+        // 共享的水平圆环保持只读。每个预警只在生成时采样一次，不改变判定半径。
+        sealed class TerrainOutline : MonoBehaviour
+        {
+            Mesh outline;
+
+            public void Fit(float radius)
+            {
+                var tiles = Terrain.activeTerrains;
+                if (tiles.Length == 0 || radius <= 0f) return;
+                var center = transform.position;
+                float ground = SampleGroundHeight(center, center.y, tiles);
+                if (Mathf.Abs(ground - center.y) > .5f) return;
+                outline = GetComponent<MeshFilter>().mesh;
+                var points = outline.vertices;
+                for (int i = 0; i < points.Length; ++i)
+                {
+                    var pos = center + points[i] * radius;
+                    points[i].y = SampleGroundHeight(pos, ground, tiles) - center.y + .24f;
+                }
+                outline.vertices = points;
+                outline.RecalculateBounds();
+            }
+
+            void OnDestroy()
+            {
+                if (outline) Object.Destroy(outline);
             }
         }
 
@@ -1432,18 +1787,35 @@ namespace Luna.Combat
             var root = new GameObject("CombatTelegraph");
             root.transform.position = center + Vector3.up * 0.08f;
 
+            if (InMoonVault)
+            {
+                // 危险区后绘制并保留深度测试，避免被普通法术冲淡或覆盖角色。
+                // 平面场地直接使用地面标高，避免射线命中角色胶囊导致预警悬在头顶。
+                root.transform.position = new Vector3(center.x, Luna.Player.MoonVault.Floor+.055f, center.z);
+                var warning = new Material(Resources.Load<Shader>("VaultWarning"));
+                var disc = CreateMeshObject("DangerZone", GetRingMesh(0f,1f), warning, root.transform);
+                disc.transform.localScale = new Vector3(radius,1,radius);
+                var timer = CreateGlowMaterial(new Color(1,.23f,.04f,.84f), false);
+                timer.renderQueue = 3141;
+                var sweep = CreateMeshObject("FillDisk",GetRingMesh(.945f,1f),timer,root.transform);
+                sweep.transform.localPosition = Vector3.up * .02f;
+                root.AddComponent<EffectMaterialPair>().Init(warning,timer);
+                return root;
+            }
+
             // Crisp outer danger perimeter ring
-            var outerRing = CreateMeshObject("OuterRing", GetRingMesh(0.86f, 1.0f),
+            var outerRing = CreateOwnedMesh("OuterRing", GetRingMesh(0.86f, 1.0f),
                 CreateGlowMaterial(new Color(1.0f, 0.16f, 0.08f, 0.95f), true), root.transform);
-            outerRing.transform.localScale = Vector3.one * radius;
+            outerRing.transform.localScale = new Vector3(radius, 1f, radius);
+            outerRing.AddComponent<TerrainOutline>().Fit(radius);
 
             // Subtle translucent warning floor
-            var floor = CreateMeshObject("FloorTint", GetRingMesh(0.01f, 0.98f),
+            var floor = CreateOwnedMesh("FloorTint", GetRingMesh(0.01f, 0.98f),
                 CreateGlowMaterial(new Color(0.85f, 0.08f, 0.05f, 0.24f), false), root.transform);
             floor.transform.localScale = Vector3.one * radius;
 
             // Inner expanding fill ring (animated by CombatWorldPresenter from 0.15 -> 1.0)
-            var fill = CreateMeshObject("FillDisk", GetRingMesh(0.01f, 1.0f),
+            var fill = CreateOwnedMesh("FillDisk", GetRingMesh(0.01f, 1.0f),
                 CreateGlowMaterial(new Color(1.0f, 0.32f, 0.08f, 0.42f), true), root.transform);
             fill.transform.localPosition = new Vector3(0f, 0.03f, 0f);
             fill.transform.localScale = new Vector3(0.15f * radius, 1f, 0.15f * radius);
@@ -1469,7 +1841,7 @@ namespace Luna.Combat
             var ringRadius = isBoss ? 2.4f : (isElite ? 2.05f : Mathf.Clamp(0.85f * scale * 0.55f, 0.9f, 1.7f));
             var ringColor = new Color(tint.r, tint.g, tint.b, isBoss ? 0.72f : (isElite ? 0.68f : 0.42f));
 
-            var halo = CreateMeshObject("GroundHalo", GetRingMesh(0.76f, 1.0f),
+            var halo = CreateOwnedMesh("GroundHalo", GetRingMesh(0.76f, 1.0f),
                 CreateGlowMaterial(ringColor, true), aura.transform);
             halo.transform.localScale = Vector3.one * ringRadius;
             var spin = halo.AddComponent<SpinBehaviour>();
@@ -1478,7 +1850,7 @@ namespace Luna.Combat
 
             if (isElite)
             {
-                var innerHalo = CreateMeshObject("EliteInnerHalo", GetRingMesh(0.56f, 0.68f),
+                var innerHalo = CreateOwnedMesh("EliteInnerHalo", GetRingMesh(0.56f, 0.68f),
                     CreateGlowMaterial(new Color(1.0f, 0.92f, 0.35f, 0.75f), true), aura.transform);
                 innerHalo.transform.localScale = Vector3.one * ringRadius;
                 var spin2 = innerHalo.AddComponent<SpinBehaviour>();
@@ -1525,11 +1897,11 @@ namespace Luna.Combat
             root.transform.localPosition = new Vector3(0f, 0.09f, 0f);
 
             var gold = new Color(1.0f, 0.86f, 0.18f, 0.96f);
-            var outer = CreateMeshObject("ReticleOuter", GetRingMesh(0.84f, 1.0f),
+            var outer = CreateOwnedMesh("ReticleOuter", GetRingMesh(0.84f, 1.0f),
                 CreateGlowMaterial(gold, true), root.transform);
             outer.transform.localScale = Vector3.one * radius;
 
-            var inner = CreateMeshObject("ReticleInner", GetRingMesh(0.62f, 0.72f),
+            var inner = CreateOwnedMesh("ReticleInner", GetRingMesh(0.62f, 0.72f),
                 CreateGlowMaterial(new Color(1f, 0.45f, 0.12f, 0.85f), true), root.transform);
             inner.transform.localScale = Vector3.one * radius;
 
@@ -1552,7 +1924,7 @@ namespace Luna.Combat
             go.transform.localPosition = new Vector3(0f, 0.25f, 0f);
 
             var color = isFrost ? new Color(0.32f, 0.88f, 1.0f, 0.9f) : new Color(1.0f, 0.42f, 0.08f, 0.9f);
-            var ring = CreateMeshObject("BuffRing", GetRingMesh(0.75f, 0.95f),
+            var ring = CreateOwnedMesh("BuffRing", GetRingMesh(0.75f, 0.95f),
                 CreateGlowMaterial(color, true), go.transform);
             ring.transform.localScale = Vector3.one * Mathf.Max(1.0f, radius);
             var spin = ring.AddComponent<SpinBehaviour>();
@@ -1570,35 +1942,38 @@ namespace Luna.Combat
 
         static void SpawnCastSigil(Vector3 pos, Quaternion rot, Color color, float radius, float dur)
         {
-            var go = CreateMeshObject("CastSigil", GetRingMesh(0.72f, 1.0f),
-                CreateGlowMaterial(color, true), null);
-            go.transform.position = pos;
-            go.transform.rotation = rot * Quaternion.Euler(90f, 0f, 0f);
-            var beh = go.AddComponent<ShockwaveRingBehaviour>();
+            var beh = RentRing(Kind.Sigil,"CastSigil",.72f,pos,color);
+            beh.transform.rotation = rot * Quaternion.Euler(90f, 0f, 0f);
             beh.Init(radius * 0.25f, radius, dur, color, false);
         }
 
         public static void SpawnShockwaveRing(Vector3 pos, float startRadius, float endRadius,
             float duration, Color color, bool faceCamera = false)
         {
-            var go = CreateMeshObject("Vfx_ShockwaveRing", GetRingMesh(0.68f, 1.0f),
-                CreateGlowMaterial(color, true), null);
-            go.transform.position = pos;
+            var beh = RentRing(faceCamera ? Kind.Billboard : Kind.Ring,"Vfx_ShockwaveRing",faceCamera ? .91f : .84f,pos,color);
             if (faceCamera && Camera.main != null)
             {
-                go.transform.rotation = Quaternion.LookRotation(Camera.main.transform.forward) *
+                beh.transform.rotation = Quaternion.LookRotation(Camera.main.transform.forward) *
                                         Quaternion.Euler(90f, 0f, 0f);
             }
-            var beh = go.AddComponent<ShockwaveRingBehaviour>();
             beh.Init(startRadius, endRadius, duration, color, faceCamera);
         }
 
-        static void SpawnBurstParticles(Vector3 pos, Color c1, Color c2, int count, float speed,
-            float lifetime, float size)
+        static readonly Gradient SparkGradient = new Gradient
         {
-            var go = new GameObject("Vfx_Sparks");
-            go.transform.position = pos;
-            var ps = go.AddComponent<ParticleSystem>();
+            colorKeys = new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+            alphaKeys = new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.92f, .35f),
+                new GradientAlphaKey(0, 1) }
+        };
+
+        static readonly AnimationCurve SparkSize = AnimationCurve.Linear(0,1,1,0);
+
+        static void SpawnBurstParticles(Vector3 pos, Color c1, Color c2, int count, float speed,
+            float lifetime, float size, Vector3 direction = default)
+        {
+            var pool = CombatEffectPool.Current;
+            var go = pool.Rent(Kind.Sparks,"Vfx_Sparks",pos);
+            if (!go.TryGetComponent<ParticleSystem>(out var ps)) ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
             var main = ps.main;
@@ -1615,16 +1990,26 @@ namespace Luna.Combat
             var emission = ps.emission;
             emission.enabled = true;
             emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
+            emission.burstCount = 1;
+            emission.SetBurst(0,new ParticleSystem.Burst(0f,(short)count));
 
             var shape = ps.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.25f;
+            shape.radius = .18f;
+            if (direction.sqrMagnitude > .01f)
+            {
+                go.transform.rotation = Quaternion.LookRotation(direction);
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.angle = 42;
+            }
+            var fade = ps.colorOverLifetime;
+            fade.enabled = true;
+            fade.color = SparkGradient;
 
             var sol = ps.sizeOverLifetime;
             sol.enabled = true;
-            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+            sol.size = new ParticleSystem.MinMaxCurve(1f, SparkSize);
 
             var psr = go.GetComponent<ParticleSystemRenderer>();
             if (psr != null)
@@ -1636,11 +2021,11 @@ namespace Luna.Combat
             }
 
             ps.Play();
-            Object.Destroy(go, lifetime + 0.35f);
+            pool.Schedule(go,Kind.Sparks,lifetime+.35f);
         }
 
-        static void SpawnVortexParticles(Transform parent, float radius, Color c1, Color c2,
-            int rate, float duration)
+        static ParticleSystem SpawnVortexParticles(Transform parent, float radius, Color c1, Color c2,
+            int rate, float duration, bool pooled = false)
         {
             var go = new GameObject("Vfx_VortexParticles");
             go.transform.SetParent(parent, false);
@@ -1673,8 +2058,12 @@ namespace Luna.Combat
             if (psr != null)
                 psr.sharedMaterial = GetSoftParticleMaterial();
 
-            ps.Play();
-            Object.Destroy(go, duration + 0.6f);
+            if (!pooled)
+            {
+                ps.Play();
+                Object.Destroy(go, duration + 0.6f);
+            }
+            return ps;
         }
 
         static void AttachTrailParticles(Transform parent, Color c1, Color c2, float rate, float size)
@@ -1752,15 +2141,24 @@ namespace Luna.Combat
             var tamedIntensity = TamePointLightIntensity(intensity, 3.0f);
             if (tamedIntensity <= 0.05f)
                 return;
-            var go = new GameObject("Vfx_Light");
-            go.transform.position = pos;
-            var lt = go.AddComponent<Light>();
+            var pool = CombatEffectPool.Current;
+            if (!pool.TryLight()) return;
+            var go = pool.Rent(Kind.Light,"Vfx_Light",pos);
+            if (!go.TryGetComponent<Light>(out var lt)) lt = go.AddComponent<Light>();
             lt.type = LightType.Point;
             lt.color = color;
             lt.intensity = tamedIntensity;
             lt.range = Mathf.Min(range, 20f);
-            var fade = go.AddComponent<LightFadeBehaviour>();
+            if (!go.TryGetComponent<LightFadeBehaviour>(out var fade)) fade = go.AddComponent<LightFadeBehaviour>();
             fade.Init(tamedIntensity, dur);
+        }
+
+        // 只接收调用方刚创建的独占材质。共享网格、粒子材质和预制件资源不归节点所有。
+        static GameObject CreateOwnedMesh(string name, Mesh mesh, Material material, Transform parent)
+        {
+            var instance = CreateMeshObject(name, mesh, material, parent);
+            instance.AddComponent<EffectMaterialPair>().Init(material, null);
+            return instance;
         }
 
         static GameObject CreateMeshObject(string name, Mesh mesh, Material mat, Transform parent)
@@ -2024,7 +2422,9 @@ namespace Luna.Combat
 
         sealed class ShockwaveRingBehaviour : MonoBehaviour
         {
+            public Kind KindId;
             float _fromR;
+            void OnDestroy() { if (_mat) Destroy(_mat); }
             float _toR;
             float _dur;
             float _elapsed;
@@ -2034,6 +2434,7 @@ namespace Luna.Combat
 
             public void Init(float fromR, float toR, float duration, Color color, bool billboard)
             {
+                _elapsed = 0;
                 _fromR = fromR;
                 _toR = toR;
                 _dur = Mathf.Max(0.06f, duration);
@@ -2042,6 +2443,7 @@ namespace Luna.Combat
                 var mr = GetComponent<MeshRenderer>();
                 if (mr != null)
                     _mat = mr.sharedMaterial;
+                SetMaterialColor(_mat,color);
                 transform.localScale = Vector3.one * _fromR;
             }
 
@@ -2059,7 +2461,7 @@ namespace Luna.Combat
                 if (_mat != null)
                     SetMaterialColor(_mat, new Color(_baseColor.r, _baseColor.g, _baseColor.b, _baseColor.a * (1f - t)));
                 if (t >= 1f)
-                    Destroy(gameObject);
+                    GetComponentInParent<CombatEffectPool>().Return(KindId,gameObject);
             }
         }
 
@@ -2074,6 +2476,24 @@ namespace Luna.Combat
             Color _c2;
             bool _isFrost;
             GameObject _extraImpact;
+            TrailRenderer _trail;
+            ParticleSystem _mist;
+            SpinBehaviour[] _spins;
+
+            public void BindTrail(TrailRenderer trail, ParticleSystem mist, SpinBehaviour[] spins)
+            {
+                _trail = trail;
+                _mist = mist;
+                _spins = spins;
+            }
+
+            public void ResetTrail()
+            {
+                foreach (var spin in _spins) spin.transform.localRotation = Quaternion.identity;
+                _trail.Clear();
+                _mist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                _mist.Play();
+            }
 
             public void Init(Vector3 start, Vector3 end, float dur, float burstRadius, Color c1, Color c2,
                 bool isFrost, GameObject extraImpact)
@@ -2084,6 +2504,7 @@ namespace Luna.Combat
                 _burstRadius = burstRadius;
                 _c1 = c1;
                 _c2 = c2;
+                _elapsed = 0;
                 _isFrost = isFrost;
                 _extraImpact = extraImpact;
             }
@@ -2105,6 +2526,14 @@ namespace Luna.Combat
                     if (_isFrost)
                     {
                         SpawnGlacialNovaExplosion(_end, _burstRadius, _extraImpact);
+                        if (_trail)
+                        {
+                            _extraImpact = null;
+                            _mist.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                            _trail.Clear();
+                            GetComponentInParent<CombatEffectPool>().Return(Kind.Lance, gameObject);
+                            return;
+                        }
                     }
                     else
                     {
@@ -2126,8 +2555,15 @@ namespace Luna.Combat
             float _elapsed;
             bool _started;
 
-            public void Init(float delay, float life)
+            public Transform Crystal;
+            public void Rise(Vector3 pos, float width, float height, Quaternion rot, float delay, float life)
             {
+                transform.SetPositionAndRotation(pos, rot);
+                Crystal.localPosition = new Vector3(0, height * .45f, 0);
+                Crystal.localScale = new Vector3(width, width, height);
+                gameObject.SetActive(true);
+                _started = false;
+                _elapsed = 0;
                 _delay = Mathf.Max(0f, delay);
                 _life = Mathf.Max(0.4f, life);
                 transform.localScale = new Vector3(1f, 0.01f, 1f);
@@ -2163,7 +2599,7 @@ namespace Luna.Combat
                 transform.localScale = new Vector3(1f, scaleY, 1f);
 
                 if (_elapsed >= _life)
-                    Destroy(gameObject);
+                    gameObject.SetActive(false);
             }
         }
 
@@ -2174,13 +2610,32 @@ namespace Luna.Combat
             float _dur;
             float _elapsed;
 
+            public readonly IceSpikeEruptionBehaviour[] Spikes = new IceSpikeEruptionBehaviour[13];
+            Transform _disk, _rim;
+
+            public void Restart(float radius)
+            {
+                _elapsed = 0;
+                _disk.localScale = _rim.localScale = Vector3.one * radius;
+                SetMaterialColor(_diskMat, new Color(.06f, .42f, .95f, .18f));
+                SetMaterialColor(_rimMat, new Color(.24f, .88f, 1f, .95f));
+            }
+
             public void Init(GameObject disk, GameObject rim, float dur)
             {
                 _dur = Mathf.Max(0.5f, dur);
+                _disk = disk.transform;
+                _rim = rim.transform;
                 var dr = disk != null ? disk.GetComponent<Renderer>() : null;
                 var rr = rim != null ? rim.GetComponent<Renderer>() : null;
-                if (dr != null) _diskMat = dr.material;
-                if (rr != null) _rimMat = rr.material;
+                if (dr != null) _diskMat = dr.sharedMaterial;
+                if (rr != null) _rimMat = rr.sharedMaterial;
+            }
+
+            void OnDestroy()
+            {
+                if (_diskMat) Destroy(_diskMat);
+                if (_rimMat) Destroy(_rimMat);
             }
 
             void Update()
@@ -2191,12 +2646,12 @@ namespace Luna.Combat
                 {
                     var a = 1f - ((t - 0.55f) / 0.45f);
                     if (_diskMat != null)
-                        SetMaterialColor(_diskMat, new Color(0.06f, 0.42f, 0.95f, 0.48f * a));
+                        SetMaterialColor(_diskMat, new Color(0.06f, 0.42f, 0.95f, 0.18f * a));
                     if (_rimMat != null)
                         SetMaterialColor(_rimMat, new Color(0.24f, 0.88f, 1.0f, 0.95f * a));
                 }
                 if (t >= 1f)
-                    Destroy(gameObject);
+                    GetComponentInParent<CombatEffectPool>().Return(Kind.Nova, gameObject);
             }
         }
 
@@ -2212,6 +2667,7 @@ namespace Luna.Combat
 
             public void Init(float radius, float dur, Color c1, Color c2, Color c3)
             {
+                _elapsed = _nextPulse = 0f;
                 _radius = radius;
                 _dur = dur;
                 _c1 = c1;
@@ -2400,8 +2856,8 @@ namespace Luna.Combat
                 _dur = Mathf.Max(0.5f, dur);
                 var sr = scorch != null ? scorch.GetComponent<Renderer>() : null;
                 var mr = magma != null ? magma.GetComponent<Renderer>() : null;
-                if (sr != null) _scorchMat = sr.material;
-                if (mr != null) _magmaMat = mr.material;
+                if (sr != null) _scorchMat = sr.sharedMaterial;
+                if (mr != null) _magmaMat = mr.sharedMaterial;
             }
 
             void Update()
@@ -2427,8 +2883,23 @@ namespace Luna.Combat
             float _dur;
             float _elapsed;
 
-            public void Init(Vector3 vel, float dur)
+            CombatEffectPool _pool;
+            MeshRenderer _mesh;
+            TrailRenderer _trail;
+
+            public void Bind(CombatEffectPool pool, MeshRenderer mesh, TrailRenderer trail)
             {
+                _pool = pool;
+                _mesh = mesh;
+                _trail = trail;
+            }
+
+            public void Init(Vector3 vel, float dur, Material material)
+            {
+                _elapsed = 0;
+                _mesh.sharedMaterial = material;
+                _trail.Clear();
+                _trail.emitting = true;
                 _vel = vel;
                 _dur = Mathf.Max(0.3f, dur);
             }
@@ -2447,7 +2918,11 @@ namespace Luna.Combat
                     transform.localScale *= Mathf.Clamp(s, 0.92f, 1f);
                 }
                 if (t >= 1f)
-                    Destroy(gameObject);
+                {
+                    _trail.emitting = false;
+                    _trail.Clear();
+                    _pool.Return(Kind.MeteorShard, gameObject);
+                }
             }
         }
 
@@ -2474,8 +2949,21 @@ namespace Luna.Combat
             Color _cSmoke;
             AudioClip _impactSfx;
 
+            Transform _rock, _magma, _tail;
+            TrailRenderer _smoke, _core;
+
+            public void Bind(GameObject visual, Transform rock, Transform magma, Transform tail,
+                TrailRenderer smoke, TrailRenderer core)
+            {
+                _visual = visual;
+                _rock = rock;
+                _magma = magma;
+                _tail = tail;
+                _smoke = smoke;
+                _core = core;
+            }
+
             public void Init(
-                GameObject visual,
                 Vector3 start,
                 Vector3 end,
                 float delay,
@@ -2493,7 +2981,15 @@ namespace Luna.Combat
                 Color cSmoke,
                 AudioClip impactSfx)
             {
-                _visual = visual;
+                _launched = false;
+                _elapsed = _nextDropSpark = 0f;
+                _rock.localRotation = Quaternion.identity;
+                _magma.localRotation = Quaternion.Euler(42f, 68f, 25f);
+                var dir = (start - end).normalized;
+                _tail.localRotation = Quaternion.LookRotation(dir);
+                _tail.localPosition = dir * ((isPrimary ? 5.4f : 2.4f) * .65f);
+                _smoke.Clear();
+                _core.Clear();
                 _start = start;
                 _end = end;
                 _delay = Mathf.Max(0f, delay);
@@ -2546,16 +3042,38 @@ namespace Luna.Combat
                 if (t >= 1f)
                 {
                     Detonate();
-                    Destroy(gameObject);
+                    if (_isPrimary) Destroy(gameObject);
+                    else
+                    {
+                        _primaryExpl = _secondaryExpl = _smokeExpl = _firewall = null;
+                        _impactSfx = null;
+                        GetComponentInParent<CombatEffectPool>().Return(Kind.Satellite, gameObject);
+                    }
                 }
             }
 
             void Detonate()
             {
+                // 镜头贴近落点时沿用副本的短爆发，避免火墙、黑烟和半球同时覆盖整个画面。
+                var camera = Camera.main;
+                bool vault = InMoonVault;
+                bool close = camera && (camera.transform.position-_end).sqrMagnitude < 18f*18f;
                 if (_isPrimary)
                 {
                     var explClip = _impactSfx != null ? _impactSfx : ProceduralCombatSfx.GetImpactClip(104);
-                    PlayPitchedClip(explClip, _end, 0.96f, 0.94f, 1.04f);
+                    PlayPitchedClip(explClip, _end, .64f, 0.94f, 1.04f);
+
+                    // 狭小战场保留冲击轮廓与命中节奏，去掉长时间遮挡预警的黑烟、火墙和半球。
+                    if (vault || close)
+                    {
+                        SpawnAlphaShockwaveRing(_end+Vector3.up*.15f,.65f,_blastRadius,.42f,_cCore);
+                        SpawnSkyBeam(_end,.94f,.08f,6f,.25f,new Color(1,.71f,.26f,.42f));
+                        SpawnBurstParticles(_end+Vector3.up*.5f,_cCore,_cMid,25,10,.5f,.18f);
+                        SpawnTransientLight(_end+Vector3.up*2,_cMid,4,9,.32f);
+                        if (_isLocal) CombatCameraFeedback.AddImpactFeedback(Vector3.down,
+                            vault ? .44f : .78f, vault ? -1.6f : -2.8f, .045f);
+                        return;
+                    }
 
                     // Scorched volcanic crater + expanding fiery blast dome + 18 flying burning meteorite chunks!
                     SpawnVolcanicCrater(_end, _blastRadius);
@@ -2587,6 +3105,12 @@ namespace Luna.Combat
                 }
                 else
                 {
+                    if (vault || close)
+                    {
+                        SpawnBurstParticles(_end+Vector3.up*.3f,_cCore,_cMid,10,6,.32f,.14f);
+                        if (!vault && _isLocal) CombatCameraFeedback.AddTrauma(.24f);
+                        return;
+                    }
                     SpawnFlyingMeteorDebris(_end + Vector3.up * 0.2f, 5, 7.5f);
                     if (_primaryExpl != null)
                         InstantiateTamedVfx(_primaryExpl, _end + Vector3.up * 0.25f, Quaternion.identity, 1.75f, 2.5f);
@@ -2618,7 +3142,7 @@ namespace Luna.Combat
                 _color = color;
                 var mr = GetComponent<Renderer>();
                 if (mr != null)
-                    _mat = mr.material;
+                    _mat = mr.sharedMaterial;
             }
 
             void Update()
@@ -2647,6 +3171,7 @@ namespace Luna.Combat
 
             public void Init(float intensity, float dur)
             {
+                _elapsed = 0;
                 _startIntensity = intensity;
                 _dur = Mathf.Max(0.05f, dur);
                 _light = GetComponent<Light>();
@@ -2659,7 +3184,7 @@ namespace Luna.Combat
                 if (_light != null)
                     _light.intensity = Mathf.Lerp(_startIntensity, 0f, t);
                 if (t >= 1f)
-                    Destroy(gameObject);
+                    GetComponentInParent<CombatEffectPool>().Return(Kind.Light,gameObject);
             }
         }
     }

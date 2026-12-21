@@ -110,6 +110,10 @@ namespace Luna.Bootstrap
         bool _helloInFlight;
         bool _sessionLive;
         bool _snapshotInFlight;
+        // EnterMap 成功后两端都会重置序号。旧窗口的快照不能排在进图请求后面。
+        int _enterDepth;
+        int _snapshotEpoch;
+        bool _deferredSnapshot;
         int _aoiSnapshotBackoffMs = 1000;
         float _nextAoiSnapshotAt;
         bool _allowEmptySnapshotOnce;
@@ -160,6 +164,10 @@ namespace Luna.Bootstrap
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoBoot()
         {
+            // 离线图鉴不创建客户端，避免自动登录、网络连接和正式 HUD。
+            if (SceneManager.GetActiveScene().name == "MoonGallery") return;
+            // 离线图鉴不创建客户端，避免自动登录、网络连接和正式 HUD。
+            if (SceneManager.GetActiveScene().path == "Assets/LunaGallery/MoonGallery.unity") return;
             if (Instance != null)
                 return;
             var go = new GameObject("LunaClient");
@@ -263,6 +271,7 @@ namespace Luna.Bootstrap
             if (_exitFlushed)
                 return;
             _exitFlushed = true;
+            _deferredSnapshot = false;
             _logoutRequested = true;
             Session.AutoReconnect = false;
             if (Connection == null || !Session.HasIdentity)
@@ -334,6 +343,14 @@ namespace Luna.Bootstrap
 
             PumpPushAck();
             RestoreMapPresence();
+            // 等新地图和序号窗口都就绪后再合并补一次，仍遵守原来的退避时间。
+            if (_deferredSnapshot && _enterDepth == 0 && _pendingEnterTemplate == 0 &&
+                !_snapshotInFlight && IsOnMap && Connection.State == ConnectionState.InWorld &&
+                Connection.TransportOpen && Time.unscaledTime >= _nextAoiSnapshotAt)
+            {
+                _deferredSnapshot = false;
+                _ = RequestWorldSnapshotAsync(background: true);
+            }
         }
 
         public async Task RegisterThenLoginAsync()
@@ -543,6 +560,7 @@ namespace Luna.Bootstrap
         public async Task<LogoutResult> LogoutAsync()
         {
             var result = new LogoutResult();
+            _deferredSnapshot = false;
             _logoutRequested = true;
             _sessionLive = false;
             _awaitEnterMapAfterReconnect = false;
@@ -618,6 +636,8 @@ namespace Luna.Bootstrap
                 HelloOk = false;
                 HeartbeatOk = false;
                 Session.ApplyLogoutOutcome(result);
+                if (result.AuthorityOk)
+                    Combat?.State.Clear();
                 if (Session.LogoutUnconfirmed)
                 {
                     LunaLog.Error("logout rejected code=" + result.ErrorCode + " msg=" + result.Message);
@@ -1067,6 +1087,8 @@ namespace Luna.Bootstrap
 
         void DropMapPresence()
         {
+            _snapshotEpoch++;
+            _deferredSnapshot = false;
             Session.MapInstanceId = 0;
             Session.MapTemplateId = 0;
             Session.MapKind = "";
@@ -1124,7 +1146,7 @@ namespace Luna.Bootstrap
                 return;
             }
 
-            var visualScene = Maps.VisualSceneName(templateId, Config.mainSceneName);
+            var visualScene = LocalSceneFor(templateId);
             if (!string.IsNullOrEmpty(visualScene) &&
                 SceneManager.GetActiveScene().name != visualScene)
             {
@@ -1138,8 +1160,10 @@ namespace Luna.Bootstrap
                 return;
             }
 
+            _snapshotEpoch++;
             WriteLiveEnter("ENTER_REQ template=" + templateId + " hash=" + dataHash);
 
+            _enterDepth++;
             try
             {
                 BusyStage = "进图中";
@@ -1277,6 +1301,7 @@ namespace Luna.Bootstrap
             }
             finally
             {
+                _enterDepth--;
                 BusyStage = "";
             }
         }
@@ -1573,7 +1598,7 @@ namespace Luna.Bootstrap
                 : "已在地图中");
             WriteLiveEnter("SNAPSHOT_OK template=" + Session.MapTemplateId +
                            " instance=" + Session.MapInstanceId + " route=" + Session.RouteVersion);
-            var scene = Maps.VisualSceneName(Session.MapTemplateId, Config.mainSceneName);
+            var scene = LocalSceneFor(Session.MapTemplateId);
             if (!string.IsNullOrEmpty(scene) && SceneManager.GetActiveScene().name != scene)
                 SceneManager.LoadScene(scene);
             if (Session.MapTemplateId == HelloMapCatalog.LineTemplateId)
@@ -1951,10 +1976,11 @@ namespace Luna.Bootstrap
             using (var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, ct))
             {
                 var started = System.Diagnostics.Stopwatch.StartNew();
-                var rsp = await Connection.RequestAsync(
-                    request,
-                    TimeSpan.FromMilliseconds(RpcBudgetMs(timeout)),
-                    linked.Token).ConfigureAwait(true);
+                int budgetMs = RpcBudgetMs(timeout);
+                var pending = request.Move != null || request.ReleaseSkill != null
+                    ? SendCombatAsync(request, budgetMs, linked.Token)
+                    : Connection.RequestAsync(request, TimeSpan.FromMilliseconds(budgetMs), linked.Token);
+                var rsp = await pending.ConfigureAwait(true);
                 LastRttMs = (int)started.ElapsedMilliseconds;
                 var code = ProtocolMapper.ExtractErrorCode(rsp);
                 var trace = ProtocolMapper.ShortTraceId(rsp);
@@ -2917,8 +2943,6 @@ namespace Luna.Bootstrap
         {
             if (Connection == null || !Connection.TransportOpen)
                 return;
-            if (Time.unscaledTime < _nextAoiSnapshotAt)
-                return;
             _ = RequestWorldSnapshotAsync(background: true);
         }
 
@@ -2965,6 +2989,13 @@ namespace Luna.Bootstrap
 
         public async Task<bool> RequestWorldSnapshotAsync(bool background = false)
         {
+            // 可靠推送缺口可能在加载场景或等待 EnterMap 回包时出现。
+            // 只延后自主补快照，显式的重连和进图失败恢复仍走原路径。
+            if (background && (_enterDepth > 0 || _pendingEnterTemplate != 0 || !IsOnMap))
+            {
+                _deferredSnapshot = Session.HasIdentity;
+                return false;
+            }
             if (background && Time.unscaledTime < _nextAoiSnapshotAt)
                 return false;
             if (_snapshotInFlight)
@@ -2976,6 +3007,7 @@ namespace Luna.Bootstrap
                     await Task.Yield();
                 return Session.MapInstanceId != 0 && !Push.HasGap;
             }
+            var snapshotEpoch = _snapshotEpoch;
             _snapshotInFlight = true;
             var connGen = Connection != null ? Connection.Generation : 0;
             var previous = Connection != null ? Connection.State : ConnectionState.Disconnected;
@@ -2992,7 +3024,7 @@ namespace Luna.Bootstrap
                     }
                 }, TimeSpan.FromMilliseconds(background ? 12000 : Math.Max(8000, Config.requestTimeoutMs)))
                     .ConfigureAwait(true);
-                if (connGen != Connection.Generation)
+                if (connGen != Connection.Generation || snapshotEpoch != _snapshotEpoch)
                     return false;
                 var snap = rsp.FullSnapshot;
                 WriteLiveEnter("SNAPSHOT_RSP ok=" + (snap != null && snap.Ok) +
@@ -3023,6 +3055,8 @@ namespace Luna.Bootstrap
             }
             catch (Exception ex)
             {
+                if (snapshotEpoch != _snapshotEpoch)
+                    return false;
                 if (background)
                 {
                     LunaLog.Warn("background snapshot " + LunaLog.Redact(ex.Message));
@@ -3345,6 +3379,13 @@ namespace Luna.Bootstrap
             return ReconnectAsync();
         }
 
+        // 2102 仍以服务端下发的 1001 地图数据校验。只在本地选择独立的副本画面。
+        string LocalSceneFor(ulong templateId)
+        {
+            return templateId == HelloMapCatalog.DungeonTemplateId
+                ? MoonVault.SceneName : Maps.VisualSceneName(templateId, Config.mainSceneName);
+        }
+
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (Connection == null)
@@ -3570,8 +3611,8 @@ namespace Luna.Bootstrap
             catch (Exception ex) { LunaLog.Warn(ex.Message); }
         }
 
-        const string LiveEnterPlayFlag = @"C:\Users\dongx\FirstFPS\Logs\enter-live-server-play.flag";
-        const string LiveEnterStatusAbs = @"C:\Users\dongx\FirstFPS\Logs\enter-live-server-status.txt";
+        static string LiveEnterPlayFlag => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "enter-live-server-play.flag"));
+        static string LiveEnterStatusAbs => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "enter-live-server-status.txt"));
 
         void TryAutoEnterLiveServer()
         {

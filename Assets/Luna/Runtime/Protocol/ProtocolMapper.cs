@@ -31,7 +31,7 @@ namespace Luna.Protocol
                 StatsVersion = src.StatsVersion,
                 LifeState = string.IsNullOrEmpty(src.LifeState) ? "ALIVE" : src.LifeState,
                 HeroId = src.HeroId,
-                ProfessionId = src.ProfessionId != 0 ? src.ProfessionId : (src.HeroId == 2 ? 2u : 1u),
+                ProfessionId = src.ProfessionId != 0 ? src.ProfessionId : (uint)Luna.Player.HeroCatalog.Get(src.HeroId).Profession,
                 Gender = src.Gender,
                 FromServer = true
             };

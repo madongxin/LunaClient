@@ -5,13 +5,14 @@ namespace Luna.Player
 {
     /// <summary>
     /// 服务端/客户端统一职业编号（0=未指定/兼容旧数据，按 Warrior 处理）。
-    /// 后续新增法师(3)、牧师(4)仅需追加枚举与 HeroCatalog 配置项。
+    /// 模板号和性别独立，不能按编号奇偶推断。
     /// </summary>
     public enum ProfessionKind : uint
     {
         Unknown = 0,
         Warrior = 1,
-        Archer = 2
+        Archer = 2,
+        Mage = 3
     }
 
     /// <summary>
@@ -25,6 +26,7 @@ namespace Luna.Player
         public string DisplayName;
         public string Description;
         public int MpCost;
+        public float Cooldown;
         public float Range;
         public float Radius;
         public bool IsQuick;
@@ -71,271 +73,216 @@ namespace Luna.Player
     {
         public const uint HeroMaleWarrior = 0;
         public const uint HeroFemaleWarrior = 1;
-        public const uint HeroArcher = 2;
+        public const uint HeroArcher = 2,
+        Mage = 3;
 
         static readonly HeroSkillSlot[] WarriorSlots =
         {
             new HeroSkillSlot
             {
-                SkillId = 101u, HotkeyLabel = "Q", DisplayName = "普攻",
-                Description = "挥剑发出近中距离剑气斩击前方扇形目标",
-                MpCost = 0, Range = 12f, Radius = 12f, IsQuick = true,
-                ReadyColor = new Color(0.22f, 0.44f, 0.56f)
+                SkillId = 101u, HotkeyLabel = "Q/1", DisplayName = "破阵斩",
+                Description = "横扫前方，可消耗反击", Cooldown = 0.8f,
+                MpCost = 0, Range = 12.0f, Radius = 12.0f, IsQuick = true,
+                ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 101u, HotkeyLabel = "1", DisplayName = "剑气斩",
-                Description = "向前方扇形劈出强化剑气波",
-                MpCost = 0, Range = 12f, Radius = 12f,
-                ReadyColor = new Color(0.62f, 0.36f, 0.14f)
+                SkillId = 112u, HotkeyLabel = "2", DisplayName = "十字裂空",
+                Description = "直线贯穿前方目标", Cooldown = 3.0f,
+                MpCost = 8, Range = 8f, Radius = 1.4f,
+                ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 102u, HotkeyLabel = "2", DisplayName = "冰霜爆裂",
-                Description = "掷出冰枪并对命中目标施加减速效果",
-                MpCost = 15, Range = 28f, Radius = 6f,
-                ReadyColor = new Color(0.14f, 0.46f, 0.72f)
+                SkillId = 113u, HotkeyLabel = "3", DisplayName = "坠星重斩",
+                Description = "近身重击，可消耗反击", Cooldown = 5.0f,
+                MpCost = 12, Range = 4.5f, Radius = 4.5f,
+                ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 103u, HotkeyLabel = "3", DisplayName = "暴风旋风",
-                Description = "以自身为中心旋转斩击周围所有敌人",
+                SkillId = 103u, HotkeyLabel = "4/R", DisplayName = "旋风剑舞",
+                Description = "旋身斩击并减速", Cooldown = 4.5f,
                 MpCost = 20, Range = 6.5f, Radius = 6.5f,
-                ReadyColor = new Color(0.16f, 0.52f, 0.68f)
+                ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 104u, HotkeyLabel = "4/R", DisplayName = "陨星天火",
-                Description = "召唤陨星轰击目标区域并附加灼烧",
-                MpCost = 15, Range = 32f, Radius = 6.5f, IsGroundTargeted = true,
-                ReadyColor = new Color(0.84f, 0.24f, 0.10f)
+                SkillId = 115u, HotkeyLabel = "5/E", DisplayName = "圣盾壁垒",
+                Description = "盾挡前320毫秒内首次直击，2秒内接破阵或重斩增伤75%", Cooldown = 8.5f,
+                MpCost = 12, Range = 0f, Radius = 0f, IsSelfBuff = true,
+                ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 105u, HotkeyLabel = "5/E", DisplayName = "雷霆爆环",
-                Description = "释放自身范围雷霆震荡波并减速敌人",
-                MpCost = 18, Range = 8.5f, Radius = 8.5f,
-                ReadyColor = new Color(0.16f, 0.40f, 0.92f)
+                SkillId = 116u, HotkeyLabel = "6/F", DisplayName = "天穹剑阵",
+                Description = "在落点召唤剑阵", Cooldown = 12.0f,
+                MpCost = 22, Range = 12f, Radius = 4.5f, IsGroundTargeted = true,
+                ReadyColor = new Color(.68f,.36f,.15f)
             },
-            new HeroSkillSlot
-            {
-                SkillId = 106u, HotkeyLabel = "6/F", DisplayName = "幽魂收割",
-                Description = "在指定区域引爆幽魂能量造成持续灼烧",
-                MpCost = 20, Range = 28f, Radius = 6.5f, IsGroundTargeted = true,
-                ReadyColor = new Color(0.56f, 0.14f, 0.68f)
-            },
-            new HeroSkillSlot
-            {
-                SkillId = 107u, HotkeyLabel = "7/G", DisplayName = "圣光星裁",
-                Description = "降下圣光制裁并为自身施加圣光护盾",
-                MpCost = 22, Range = 30f, Radius = 7.5f, IsGroundTargeted = true,
-                ReadyColor = new Color(0.86f, 0.66f, 0.12f)
-            }
         };
 
         static readonly HeroSkillSlot[] ArcherSlots =
         {
             new HeroSkillSlot
             {
-                SkillId = 301u, HotkeyLabel = "Q", DisplayName = "普通射击",
-                Description = "快速拉弓射出高精准单发箭矢",
-                MpCost = 0, Range = 22f, Radius = 1.2f, IsQuick = true,
-                IconResourcePath = "LunaArcher/UI/ui_archer_atk",
-                ReadyColor = new Color(0.18f, 0.50f, 0.34f)
+                SkillId = 301u, HotkeyLabel = "Q/1", DisplayName = "疾风箭",
+                Description = "锁定单体快速射击", Cooldown = 0.65f,
+                MpCost = 0, Range = 22.0f, Radius = 1.2f, IsQuick = true,
+                ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
-                SkillId = 301u, HotkeyLabel = "1", DisplayName = "普通射击",
-                Description = "单体远程物理攻击，交替连射",
-                MpCost = 0, Range = 22f, Radius = 1.2f,
-                IconResourcePath = "LunaArcher/UI/ui_archer_atk",
-                ReadyColor = new Color(0.22f, 0.56f, 0.36f)
+                SkillId = 302u, HotkeyLabel = "2", DisplayName = "贯星矢",
+                Description = "直线穿透，12至20米增伤30%", Cooldown = 3.0f,
+                MpCost = 14, Range = 26.0f, Radius = 1.8f,
+                ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
-                SkillId = 302u, HotkeyLabel = "2", DisplayName = "穿透箭",
-                Description = "射出高速直线强弓箭矢，穿透路径上最多5名敌人",
-                MpCost = 14, Range = 26f, Radius = 1.8f,
-                IconResourcePath = "LunaArcher/UI/ui_archer_skill1",
-                ReadyColor = new Color(0.20f, 0.60f, 0.72f)
+                SkillId = 303u, HotkeyLabel = "3", DisplayName = "追影连射",
+                Description = "扇形齐射", Cooldown = 4.0f,
+                MpCost = 18, Range = 20.0f, Radius = 20.0f,
+                ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
-                SkillId = 303u, HotkeyLabel = "3", DisplayName = "多重箭",
-                Description = "向前方55°扇形齐射多支箭矢打击群体目标",
-                MpCost = 18, Range = 20f, Radius = 20f,
-                IconResourcePath = "LunaArcher/UI/ui_archer_skill2",
-                ReadyColor = new Color(0.32f, 0.58f, 0.24f)
+                SkillId = 304u, HotkeyLabel = "4/R", DisplayName = "流星箭雨",
+                Description = "指定区域箭雨", Cooldown = 5.0f,
+                MpCost = 22, Range = 24.0f, Radius = 6.0f, IsGroundTargeted = true,
+                ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
-                SkillId = 304u, HotkeyLabel = "4/R", DisplayName = "箭雨",
-                Description = "朝指定地面区域倾泻密集箭雨覆盖打击",
-                MpCost = 22, Range = 24f, Radius = 6.0f, IsGroundTargeted = true,
-                IconResourcePath = "LunaArcher/UI/ui_archer_skill3",
-                ReadyColor = new Color(0.76f, 0.42f, 0.14f)
+                SkillId = 307u, HotkeyLabel = "5/E", DisplayName = "鹰眼",
+                Description = "提升自身攻击", Cooldown = 12.0f,
+                MpCost = 18, Range = 0.0f, Radius = 0.0f, IsSelfBuff = true,
+                ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
-                SkillId = 305u, HotkeyLabel = "5/E", DisplayName = "冰霜箭",
-                Description = "射出寒冰附魔箭矢，命中使目标移速降低30%",
-                MpCost = 15, Range = 24f, Radius = 1.4f,
-                IconResourcePath = "LunaArcher/UI/ui_archer_skill2",
-                ReadyColor = new Color(0.16f, 0.52f, 0.84f)
+                SkillId = 306u, HotkeyLabel = "6/F", DisplayName = "七曜天弓",
+                Description = "贯穿远射，12至20米增伤30%", Cooldown = 5.5f,
+                MpCost = 20, Range = 28.0f, Radius = 1.6f,
+                ReadyColor = new Color(.15f,.5f,.37f)
+            },
+        };
+
+        static readonly HeroSkillSlot[] MageSlots =
+        {
+            new HeroSkillSlot
+            {
+                SkillId = 401u, HotkeyLabel = "Q/1", DisplayName = "星火弹",
+                Description = "锁定目标发射火球", Cooldown = 0.85f,
+                MpCost = 0, Range = 22f, Radius = 1f, IsQuick = true,
+                ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 306u, HotkeyLabel = "6/F", DisplayName = "蓄力重箭",
-                Description = "凝聚弓弦力量释放高爆发穿透重箭",
-                MpCost = 20, Range = 28f, Radius = 1.6f,
-                IconResourcePath = "LunaArcher/UI/ui_archer_skill1",
-                ReadyColor = new Color(0.84f, 0.30f, 0.16f)
+                SkillId = 402u, HotkeyLabel = "2", DisplayName = "极光长矛",
+                Description = "冰矛贯穿并减速", Cooldown = 5.0f,
+                MpCost = 10, Range = 18f, Radius = 1.2f,
+                ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 307u, HotkeyLabel = "7/G", DisplayName = "鹰眼",
-                Description = "专注狙击8秒：暴击率+20%、物理攻击+20%",
-                MpCost = 18, Range = 0f, Radius = 0f, IsSelfBuff = true,
-                IconResourcePath = "LunaArcher/UI/ui_archer_symbol_active",
-                ReadyColor = new Color(0.82f, 0.66f, 0.14f)
-            }
+                SkillId = 403u, HotkeyLabel = "3", DisplayName = "连锁星雷",
+                Description = "落点雷击，命中自身施加的寒缓增伤35%", Cooldown = 6.0f,
+                MpCost = 12, Range = 18f, Radius = 3.5f, IsGroundTargeted = true,
+                ReadyColor = new Color(.38f,.29f,.72f)
+            },
+            new HeroSkillSlot
+            {
+                SkillId = 404u, HotkeyLabel = "4/R", DisplayName = "晶簇爆裂",
+                Description = "引爆身边冰晶并减速", Cooldown = 8.0f,
+                MpCost = 15, Range = 4f, Radius = 4f,
+                ReadyColor = new Color(.38f,.29f,.72f)
+            },
+            new HeroSkillSlot
+            {
+                SkillId = 405u, HotkeyLabel = "5/E", DisplayName = "星环结界",
+                Description = "生成吸收伤害的护盾", Cooldown = 18.0f,
+                MpCost = 16, Range = 0f, Radius = 0f, IsSelfBuff = true,
+                ReadyColor = new Color(.38f,.29f,.72f)
+            },
+            new HeroSkillSlot
+            {
+                SkillId = 406u, HotkeyLabel = "6/F", DisplayName = "星界降临",
+                Description = "星陨灼烧，命中自身施加的寒缓增伤35%", Cooldown = 12.0f,
+                MpCost = 22, Range = 20f, Radius = 4.5f, IsGroundTargeted = true,
+                ReadyColor = new Color(.38f,.29f,.72f)
+            },
         };
 
         static readonly HeroDefinition[] Definitions =
         {
             new HeroDefinition
             {
-                HeroId = HeroMaleWarrior,
-                Profession = ProfessionKind.Warrior,
-                Gender = 0,
-                SkillSetId = 1,
-                DisplayName = "男勇者",
-                ProfessionName = "圣剑勇者",
-                RoleTag = "近战平衡 / 范围爆发",
-                WeaponName = "单手剑与盾",
-                AttackType = "近战物理 / 元素剑技",
-                Intro = "均衡的剑盾勇者，擅长剑气连斩、范围旋风与圣光护盾。",
-                KeyHintSummary = "Q/1 剑气斩 | 2 冰霜爆裂 | 3 暴风旋风 | 4/R 陨星天火",
-                PreviewYawOffset = 0f,
-                BodyScale = 1.0f,
-                PreviewScale = 1.0f,
-                NameplateHeight = 3.85f,
-                UsesArcherPresentation = false,
-                ShowcaseAnimState = "Attack1",
-                SkillSlots = WarriorSlots
+                HeroId = 0, Profession = ProfessionKind.Warrior, Gender = 0, SkillSetId = 1,
+                DisplayName = "曙光剑士", ProfessionName = "剑士 · 男", RoleTag = "近战 · 精准格挡",
+                WeaponName = "剑盾", AttackType = "近战 · 精准格挡", Intro = "在敌人出手前举盾，挡下直击后，用破阵斩或坠星重斩反击。",
+                KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
+                NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace0", SkillSlots = WarriorSlots
             },
             new HeroDefinition
             {
-                HeroId = HeroFemaleWarrior,
-                Profession = ProfessionKind.Warrior,
-                Gender = 1,
-                SkillSetId = 1,
-                DisplayName = "女勇者",
-                ProfessionName = "圣剑勇者",
-                RoleTag = "近战平衡 / 范围爆发",
-                WeaponName = "光辉长剑与盾",
-                AttackType = "近战物理 / 元素剑技",
-                Intro = "迅捷灵动的女剑士，精通近身爆发、冰霜控制与范围收割。",
-                KeyHintSummary = "Q/1 剑气斩 | 2 冰霜爆裂 | 3 暴风旋风 | 4/R 陨星天火",
-                PreviewYawOffset = 0f,
-                BodyScale = 1.0f,
-                PreviewScale = 1.0f,
-                NameplateHeight = 3.85f,
-                UsesArcherPresentation = false,
-                ShowcaseAnimState = "Attack1",
-                SkillSlots = WarriorSlots
+                HeroId = 1, Profession = ProfessionKind.Warrior, Gender = 1, SkillSetId = 1,
+                DisplayName = "银月剑士", ProfessionName = "剑士 · 女", RoleTag = "近战 · 精准格挡",
+                WeaponName = "剑盾", AttackType = "近战 · 精准格挡", Intro = "在敌人出手前举盾，挡下直击后，用破阵斩或坠星重斩反击。",
+                KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
+                NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace1", SkillSlots = WarriorSlots
             },
             new HeroDefinition
             {
-                HeroId = HeroArcher,
-                Profession = ProfessionKind.Archer,
-                Gender = 1,
-                SkillSetId = 2,
-                DisplayName = "森林游侠",
-                ProfessionName = "弓箭手",
-                RoleTag = "远程物理输出",
-                WeaponName = "长弓",
-                AttackType = "远程物理 / 穿透与箭雨",
-                Intro = "远距离攻击、穿透射击、区域箭雨、减速控制与鹰眼爆发。",
-                KeyHintSummary = "Q/1 普攻 | 2 穿透箭 | 3 多重箭 | 4/R 箭雨 | 5 冰霜箭 | 6 蓄力重箭 | 7 鹰眼",
-                PreviewYawOffset = 165f,
-                BodyScale = 0.75f,
-                PreviewScale = 0.92f,
-                NameplateHeight = 3.65f,
-                UsesArcherPresentation = true,
-                ModelResourcePath = "LunaArcher/Archer",
-                PortraitResourcePath = "LunaArcher/UI/ui_portrait_archerF_active",
-                ShowcaseAnimState = "volley",
-                SkillSlots = ArcherSlots
-            }
+                HeroId = 2, Profession = ProfessionKind.Archer, Gender = 1, SkillSetId = 2,
+                DisplayName = "星林游侠", ProfessionName = "弓箭手 · 女", RoleTag = "远程 · 射距控制",
+                WeaponName = "长弓", AttackType = "远程 · 射距控制", Intro = "保持 12 至 20 米射距，调整射线，用贯星矢和七曜天弓穿透敌阵。",
+                KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
+                NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace2", SkillSlots = ArcherSlots
+            },
+            new HeroDefinition
+            {
+                HeroId = 3, Profession = ProfessionKind.Archer, Gender = 0, SkillSetId = 2,
+                DisplayName = "逐风游侠", ProfessionName = "弓箭手 · 男", RoleTag = "远程 · 射距控制",
+                WeaponName = "长弓", AttackType = "远程 · 射距控制", Intro = "保持 12 至 20 米射距，调整射线，用贯星矢和七曜天弓穿透敌阵。",
+                KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
+                NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace3", SkillSlots = ArcherSlots
+            },
+            new HeroDefinition
+            {
+                HeroId = 4, Profession = ProfessionKind.Mage, Gender = 0, SkillSetId = 3,
+                DisplayName = "霜塔法师", ProfessionName = "魔法师 · 男", RoleTag = "法术 · 冰雷联动",
+                WeaponName = "法杖", AttackType = "法术 · 冰雷联动", Intro = "先用冰矛或晶簇减速，再接星雷或星陨。队友的减速无法触发加成。",
+                KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
+                NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace4", SkillSlots = MageSlots
+            },
+            new HeroDefinition
+            {
+                HeroId = 5, Profession = ProfessionKind.Mage, Gender = 1, SkillSetId = 3,
+                DisplayName = "绯星法师", ProfessionName = "魔法师 · 女", RoleTag = "法术 · 冰雷联动",
+                WeaponName = "法杖", AttackType = "法术 · 冰雷联动", Intro = "先用冰矛或晶簇减速，再接星雷或星陨。队友的减速无法触发加成。",
+                KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
+                NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace5", SkillSlots = MageSlots
+            },
         };
 
         public static HeroDefinition[] All => Definitions;
-
         public static int Count => Definitions.Length;
-
-        public static bool IsValidHeroId(uint heroId)
-        {
-            for (var i = 0; i < Definitions.Length; i++)
-            {
-                if (Definitions[i].HeroId == heroId)
-                    return true;
-            }
-            return false;
-        }
-
-        public static uint NormalizeHeroId(int raw)
-        {
-            if (raw < 0)
-                return HeroMaleWarrior;
-            var id = (uint)raw;
-            return IsValidHeroId(id) ? id : HeroMaleWarrior;
-        }
-
-        public static HeroDefinition Get(uint heroId)
-        {
-            for (var i = 0; i < Definitions.Length; i++)
-            {
-                if (Definitions[i].HeroId == heroId)
-                    return Definitions[i];
-            }
-            return Definitions[0];
-        }
-
-        public static HeroDefinition Get(int heroId) => Get(NormalizeHeroId(heroId));
-
+        public static bool IsValidHeroId(uint id) => id < Count;
+        public static uint NormalizeHeroId(int raw) => IsValidHeroId((uint)raw) ? (uint)raw : 0;
+        public static HeroDefinition Get(uint id) => Definitions[IsValidHeroId(id) ? id : 0];
+        public static HeroDefinition Get(int id) => Get(NormalizeHeroId(id));
         public static ProfessionKind ResolveProfession(uint heroId, uint serverProfessionId)
+            => serverProfessionId >= 1 && serverProfessionId <= 3 ? (ProfessionKind)serverProfessionId : Get(heroId).Profession;
+        public static HeroSkillSlot[] GetSkillSlots(ProfessionKind job)
+            => job == ProfessionKind.Mage ? MageSlots : job == ProfessionKind.Archer ? ArcherSlots : WarriorSlots;
+        public static HeroSkillSlot FindSkillSlot(uint id)
         {
-            if (serverProfessionId == (uint)ProfessionKind.Archer)
-                return ProfessionKind.Archer;
-            if (serverProfessionId == (uint)ProfessionKind.Warrior)
-                return ProfessionKind.Warrior;
-            return Get(heroId).Profession;
-        }
-
-        public static HeroSkillSlot[] GetSkillSlots(ProfessionKind profession)
-        {
-            return profession == ProfessionKind.Archer ? ArcherSlots : WarriorSlots;
-        }
-
-        public static HeroSkillSlot FindSkillSlot(uint skillId)
-        {
-            for (var i = 0; i < WarriorSlots.Length; i++)
-            {
-                if (WarriorSlots[i].SkillId == skillId && !WarriorSlots[i].IsQuick)
-                    return WarriorSlots[i];
-            }
-            for (var i = 0; i < ArcherSlots.Length; i++)
-            {
-                if (ArcherSlots[i].SkillId == skillId && !ArcherSlots[i].IsQuick)
-                    return ArcherSlots[i];
-            }
+            for (int j = 0; j < Definitions.Length; j += 2)
+                foreach (var slot in Definitions[j].SkillSlots)
+                    if (slot.SkillId == id) return slot;
             return null;
         }
-
-        public static bool IsArcherSkill(uint skillId)
-        {
-            return skillId >= 301u && skillId <= 307u;
-        }
+        public static bool IsArcherSkill(uint id) => id >= 301 && id <= 307 && id != 305;
     }
 }

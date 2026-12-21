@@ -66,6 +66,15 @@ namespace Luna.LoadTest
             }
         }
 
+        /// <summary>P1-06: 导出单机器人移动写出间隔均值与权威坐标误差均值/峰值（只读观测）。</summary>
+        public void GetMovementGapAndErrorSummary(out string gapMeanMs, out string errMeanM, out string errPeakM)
+        {
+            SnapshotMovement(out var gaps, out var errors);
+            gapMeanMs = gaps.Mean ?? "";
+            errMeanM = errors.Mean ?? "";
+            errPeakM = errors.Peak ?? "";
+        }
+
         public int Planned;
         public int Sent;
         public int QueueAccepted;

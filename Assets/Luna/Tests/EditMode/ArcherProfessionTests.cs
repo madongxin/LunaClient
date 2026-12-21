@@ -9,9 +9,24 @@ namespace Luna.Tests.EditMode
     public sealed class ArcherProfessionTests
     {
         [Test]
+        public void MapChange_PreservesSkillDeadlineUntilCharacterChange()
+        {
+            var state = new CombatStateStore {SelectedTargetId = 19};
+            state.SetCooldown(405,18);
+            var deadline = state.CooldownUntil[405];
+            state.AddFeed("map one");
+            state.ClearScene();
+            Assert.AreEqual(deadline,state.CooldownUntil[405]);
+            Assert.AreEqual(0UL,state.SelectedTargetId);
+            Assert.IsEmpty(state.RecentFeed);
+            state.Clear();
+            Assert.IsEmpty(state.CooldownUntil);
+        }
+
+        [Test]
         public void HeroCatalog_DefinitionsAndNormalization()
         {
-            Assert.AreEqual(3, HeroCatalog.Count);
+            Assert.AreEqual(6, HeroCatalog.Count);
             Assert.IsTrue(HeroCatalog.IsValidHeroId(HeroCatalog.HeroMaleWarrior));
             Assert.IsTrue(HeroCatalog.IsValidHeroId(HeroCatalog.HeroFemaleWarrior));
             Assert.IsTrue(HeroCatalog.IsValidHeroId(HeroCatalog.HeroArcher));
@@ -35,8 +50,27 @@ namespace Luna.Tests.EditMode
 
             Assert.AreEqual(ProfessionKind.Archer, archer.Profession);
             Assert.AreEqual(1u, archer.Gender);
-            Assert.IsTrue(archer.UsesArcherPresentation);
-            Assert.AreEqual("LunaArcher/Archer", archer.ModelResourcePath);
+            Assert.IsFalse(archer.UsesArcherPresentation);
+            var data = UnityEngine.Resources.Load<Luna.Gallery.SixHeroes>("SixHeroes");
+            Assert.NotNull(data);
+            Assert.AreEqual(36, data.motions.Length);
+            uint[] gender = {0,1,1,0,0,1};
+            for (uint id=0; id<6; ++id)
+            {
+                int index = Luna.Gallery.SixHeroes.VisualIndex(id);
+                Assert.NotNull(data.models[index]);
+                Assert.AreEqual(gender[id], HeroCatalog.Get(id).Gender);
+                Assert.AreEqual(gender[id],index%2);
+                Assert.AreEqual(id/2+1,(uint)HeroCatalog.Get(id).Profession);
+                Assert.AreEqual(id/2+1,(uint)HeroCatalog.ResolveProfession(id,0));
+                Assert.AreSame(HeroCatalog.Get(id^1u).SkillSlots, HeroCatalog.Get(id).SkillSlots);
+                for(int k=0;k<6;++k)
+                {
+                    var motion=data.motions[index*6+k];
+                    Assert.NotNull(motion);
+                    Assert.AreNotSame(motion,data.motions[(index^1)*6+k]);
+                }
+            }
         }
 
         [Test]
@@ -45,26 +79,31 @@ namespace Luna.Tests.EditMode
             var warriorSlots = HeroCatalog.GetSkillSlots(ProfessionKind.Warrior);
             var archerSlots = HeroCatalog.GetSkillSlots(ProfessionKind.Archer);
 
-            Assert.AreEqual(8, warriorSlots.Length);
-            Assert.AreEqual(8, archerSlots.Length);
-
-            for (var i = 0; i < warriorSlots.Length; i++)
+            var mageSlots = HeroCatalog.GetSkillSlots(ProfessionKind.Mage);
+            uint[][] ids = {
+                new uint[]{101,112,113,103,115,116},
+                new uint[]{301,302,303,304,307,306},
+                new uint[]{401,402,403,404,405,406}
+            };
+            var groups = new[] { warriorSlots, archerSlots, mageSlots };
+            var seen = new System.Collections.Generic.HashSet<uint>();
+            for (int j=0;j<3;++j)
             {
-                Assert.IsFalse(HeroCatalog.IsArcherSkill(warriorSlots[i].SkillId),
-                    $"Warrior slot {i} leaked archer skill {warriorSlots[i].SkillId}");
+                Assert.AreEqual(6,groups[j].Length);
+                for (int k=0;k<6;++k)
+                {
+                    var slot=groups[j][k];
+                    Assert.AreEqual(ids[j][k],slot.SkillId);
+                    Assert.IsTrue(seen.Add(slot.SkillId));
+                    Assert.AreSame(slot,HeroCatalog.FindSkillSlot(slot.SkillId));
+                    Assert.AreEqual(k==0,slot.IsQuick);
+                    Assert.AreEqual(j==1,HeroCatalog.IsArcherSkill(slot.SkillId));
+                    Assert.IsTrue(slot.Cooldown>0 && slot.MpCost>=0);
+                }
+                Assert.IsTrue(groups[j][4].IsSelfBuff);
             }
-
-            uint[] expectedArcherIds = { 301u, 301u, 302u, 303u, 304u, 305u, 306u, 307u };
-            for (var i = 0; i < archerSlots.Length; i++)
-            {
-                Assert.AreEqual(expectedArcherIds[i], archerSlots[i].SkillId);
-                Assert.IsTrue(HeroCatalog.IsArcherSkill(archerSlots[i].SkillId));
-                Assert.IsFalse(string.IsNullOrEmpty(archerSlots[i].IconResourcePath),
-                    $"Archer slot {i} missing BossRoom UI icon path");
-            }
-
-            Assert.IsTrue(archerSlots[4].IsGroundTargeted, "304 Volley must be ground-targeted");
-            Assert.IsTrue(archerSlots[7].IsSelfBuff, "307 EagleEye must be self-buff");
+            Assert.IsTrue(archerSlots[3].IsGroundTargeted);
+            Assert.IsNull(HeroCatalog.FindSkillSlot(305));
         }
 
         [Test]

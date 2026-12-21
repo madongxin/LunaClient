@@ -1,11 +1,25 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Luna.Aoi;
 using Luna.Network;
 using Luna.Protocol;
+using UnityEngine;
 
 namespace Luna.LoadTest
 {
+    public struct BotMonsterTarget
+    {
+        public ulong Id;
+        public uint TemplateId;
+        public float X;
+        public float Y;
+        public float Z;
+        public float Hp;
+        public float MaxHp;
+        public bool Alive;
+    }
+
     /// <summary>
     /// Minimal reliable-push book for one bot. GameResponse.Seq is never a push seq.
     /// A seq is stored only after the event is accepted as the next contiguous server_seq.
@@ -14,6 +28,11 @@ namespace Luna.LoadTest
     {
         readonly HashSet<ulong> _visible = new HashSet<ulong>();
         readonly HashSet<ulong> _recentlyLeft = new HashSet<ulong>();
+        readonly ConcurrentDictionary<ulong, BotMonsterTarget> _monsters =
+            new ConcurrentDictionary<ulong, BotMonsterTarget>();
+        // P1-06: 记录本机器人观测到过的怪物/战斗坐标锚点（上限 16 个），用于连续无目标时回返活跃怪区
+        readonly ConcurrentDictionary<ulong, Vector3> _monsterHotspots =
+            new ConcurrentDictionary<ulong, Vector3>();
         static readonly Stopwatch Clock = Stopwatch.StartNew();
         const long AoiLogIntervalMs = 30000;
         const int RecentlyLeftCap = 256;
@@ -160,13 +179,18 @@ namespace Luna.LoadTest
 
             _visible.Clear();
             _recentlyLeft.Clear();
+            _monsters.Clear();
             if (snap.AoiEntities != null)
             {
                 for (var i = 0; i < snap.AoiEntities.Count; i++)
                 {
-                    var id = snap.AoiEntities[i] != null ? snap.AoiEntities[i].PlayerId : 0;
+                    var ent = snap.AoiEntities[i];
+                    var id = ent != null ? ent.PlayerId : 0;
                     if (id != 0)
+                    {
                         _visible.Add(id);
+                        TrackMonsterSnapshot(ent);
+                    }
                 }
             }
 
@@ -213,6 +237,7 @@ namespace Luna.LoadTest
                     _aoiEnterEvents++;
                     _visible.Add(id);
                     _recentlyLeft.Remove(id);
+                    TrackMonsterSnapshot(ev.Entity);
                     NoteVisiblePeak();
                 }
                 else if (ev.Op == (int)AoiOp.Move)
@@ -220,6 +245,7 @@ namespace Luna.LoadTest
                     _aoiMoveEvents++;
                     if (ev.Entity != null && ev.Entity.MoveStartMs != 0)
                         _moveWithStartMs++;
+                    TrackMonsterSnapshot(ev.Entity);
                     if (!_visible.Contains(id))
                     {
                         _unknownMove++;
@@ -230,6 +256,7 @@ namespace Luna.LoadTest
                 else if (ev.Op == (int)AoiOp.Leave)
                 {
                     _aoiLeaveEvents++;
+                    _monsters.TryRemove(id, out _);
                     if (!_visible.Remove(id))
                         _duplicateLeave++;
                     else
@@ -295,10 +322,122 @@ namespace Luna.LoadTest
             return true;
         }
 
+        public void ObserveEnterMapSnapshot(EnterMapRsp rsp)
+        {
+            if (rsp == null || rsp.AoiSnapshot == null)
+                return;
+            for (var i = 0; i < rsp.AoiSnapshot.Count; i++)
+            {
+                var ent = rsp.AoiSnapshot[i];
+                if (ent == null || ent.PlayerId == 0)
+                    continue;
+                TrackMonsterSnapshot(ent);
+            }
+        }
+
+        public void ObserveCombatDamage(CombatDamagePush dmg)
+        {
+            if (dmg == null || dmg.TargetType != 1 || dmg.TargetId == 0)
+                return;
+            if (_monsters.TryGetValue(dmg.TargetId, out var cur))
+            {
+                cur.Hp = dmg.TargetHp;
+                if (dmg.TargetMaxHp > 0)
+                    cur.MaxHp = dmg.TargetMaxHp;
+                cur.Alive = !dmg.TargetKilled && dmg.TargetHp > 0;
+                _monsters[dmg.TargetId] = cur;
+            }
+        }
+
+        public bool TryFindNearestAliveMonster(Vector3 origin, float maxRange, out BotMonsterTarget best)
+        {
+            best = default;
+            var bestSq = maxRange * maxRange;
+            var found = false;
+            foreach (var kv in _monsters)
+            {
+                var m = kv.Value;
+                if (!m.Alive || m.Id == 0)
+                    continue;
+                var dx = m.X - origin.x;
+                var dz = m.Z - origin.z;
+                var d2 = dx * dx + dz * dz;
+                if (d2 < bestSq)
+                {
+                    bestSq = d2;
+                    best = m;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        public int KnownAliveMonsterCount
+        {
+            get
+            {
+                var n = 0;
+                foreach (var kv in _monsters)
+                {
+                    if (kv.Value.Alive && kv.Value.Id != 0)
+                        n++;
+                }
+                return n;
+            }
+        }
+
+        /// <summary>P1-06: 查找最近的历史怪物/战斗活跃坐标，供长期无目标机器人回返怪区。</summary>
+        public bool TryFindNearestMonsterHotspot(Vector3 origin, out Vector3 anchor)
+        {
+            anchor = default;
+            var bestSq = float.MaxValue;
+            var found = false;
+            foreach (var kv in _monsterHotspots)
+            {
+                var p = kv.Value;
+                var dx = p.x - origin.x;
+                var dz = p.z - origin.z;
+                var d2 = dx * dx + dz * dz;
+                if (d2 < bestSq)
+                {
+                    bestSq = d2;
+                    anchor = p;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        void TrackMonsterSnapshot(EntitySnapshot ent)
+        {
+            if (ent == null || ent.PlayerId == 0 || ent.EntityType != 1)
+                return;
+            var alive = !string.Equals(ent.LifeState, "DEAD", System.StringComparison.OrdinalIgnoreCase) &&
+                        (ent.MaxHp <= 0 || ent.Hp > 0);
+            var px = ent.Position != null ? ent.Position.X : 0f;
+            var py = ent.Position != null ? ent.Position.Y : 0f;
+            var pz = ent.Position != null ? ent.Position.Z : 0f;
+            if (ent.Position != null && (_monsterHotspots.Count < 16 || _monsterHotspots.ContainsKey(ent.PlayerId)))
+                _monsterHotspots[ent.PlayerId] = new Vector3(px, py, pz);
+            _monsters[ent.PlayerId] = new BotMonsterTarget
+            {
+                Id = ent.PlayerId,
+                TemplateId = ent.TemplateId,
+                X = px,
+                Y = py,
+                Z = pz,
+                Hp = ent.Hp,
+                MaxHp = ent.MaxHp > 0 ? ent.MaxHp : 100f,
+                Alive = alive
+            };
+        }
+
         void ResetForOtherInstance(ulong mapInstanceId, ulong ownerEpoch)
         {
             _visible.Clear();
             _recentlyLeft.Clear();
+            _monsters.Clear();
+            _monsterHotspots.Clear();
             _unknownMove = 0;
             _duplicateLeave = 0;
             _aoiEnterEvents = 0;

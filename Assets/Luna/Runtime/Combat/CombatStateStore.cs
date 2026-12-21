@@ -50,8 +50,14 @@ namespace Luna.Combat
 
         public void Clear()
         {
-            SelectedTargetId = 0;
             CooldownUntil.Clear();
+            ClearScene();
+        }
+
+        // 目标、预警、浮字属于地图。服务端签发的冷却属于角色，不能随场景释放。
+        public void ClearScene()
+        {
+            SelectedTargetId = 0;
             EntityBuffs.Clear();
             FloatingTexts.Clear();
             Telegraphs.Clear();

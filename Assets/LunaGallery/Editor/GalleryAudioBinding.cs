@@ -1,0 +1,83 @@
+using UnityEngine;
+using Luna.Gallery;
+
+public static partial class GalleryTools
+{
+    // 源 WAV 保持原样。offset 为秒，gain 按原始峰值和最响 50 ms 的均方根预留叠音余量。
+    static GalleryRecording[] BindAudio()
+    {
+        GalleryRecording Bind(GalleryCue cue,string path,float offset,float gain)
+            =>new GalleryRecording {cue=cue,clip=Read<AudioClip>(path),offset=offset,gain=gain};
+        return new GalleryRecording[]
+        {
+            Bind(GalleryCue.Draw,"Assets/Demo Ancient Weapons Pack/AWP_SheathUnsheath/AWP_Dagger_UnSheath.wav",0.036f,0.3338f),
+            Bind(GalleryCue.Blade,"Assets/Demo Ancient Weapons Pack/AWP_Swings/AWP_Swing_Katana_02.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Whip,"Assets/Demo Ancient Weapons Pack/AWP_Swings/AWP_Swing_Dagger_03.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Greatsword,"Assets/Demo Ancient Weapons Pack/AWP_Swings/AWP_Swing_Axe_01.wav",0.000f,0.2931f),
+            Bind(GalleryCue.Wind,"Assets/Deadly Kombat Free version/punch_long_whoosh_21.wav",0.216f,0.4453f),
+            Bind(GalleryCue.Sweep,"Assets/Deadly Kombat Free version/punch_long_whoosh_30.wav",0.176f,0.4684f),
+            Bind(GalleryCue.Slice,"Assets/Deadly Kombat Free version/blade_hit_07.wav",0.056f,0.3352f),
+            Bind(GalleryCue.Cut,"Assets/Deadly Kombat Free version/blade_hit_08.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Block,"Assets/Demo Ancient Weapons Pack/AWP_Impacts/AWP_Block_Metal_01.wav",0.000f,0.3221f),
+            Bind(GalleryCue.Shield,"Assets/Deadly Kombat Free version/block_large_71.wav",0.021f,0.2860f),
+            Bind(GalleryCue.Shatter,"Assets/Deadly Kombat Free version/metal_punch_finisher_07.wav",0.041f,0.3532f),
+            Bind(GalleryCue.Pull,"Assets/Bow and Hammer Sound Effects/Bow/BowStringPull1.wav",0.135f,0.4970f),
+            Bind(GalleryCue.Aim,"Assets/Bow and Hammer Sound Effects/Bow/BowStringPull5.wav",0.160f,0.5109f),
+            Bind(GalleryCue.Loose,"Assets/Bow and Hammer Sound Effects/Bow/Bow4.wav",0.011f,0.1990f),
+            Bind(GalleryCue.Snap,"Assets/Bow and Hammer Sound Effects/Bow/Bow14.wav",0.000f,0.1995f),
+            Bind(GalleryCue.Pierce,"Assets/Bow and Hammer Sound Effects/Bow/BowIce4.wav",0.000f,0.3122f),
+            Bind(GalleryCue.Blaze,"Assets/Bow and Hammer Sound Effects/Bow/BowFire4.wav",0.000f,0.3504f),
+            Bind(GalleryCue.Arrow,"Assets/Bow and Hammer Sound Effects/Bow/BowFlesh3.wav",0.000f,0.2070f),
+            Bind(GalleryCue.Shaft,"Assets/Bow and Hammer Sound Effects/Bow/BowFlesh2.wav",0.000f,0.2186f),
+            Bind(GalleryCue.Evade,"Assets/Leohpaz/RPG_Essentials_Free/10_Battle_SFX/35_Miss_Evade_02.wav",0.011f,1.0000f),
+            Bind(GalleryCue.Dash,"Assets/Deadly Kombat Free version/somersalt_01.wav",0.006f,0.5909f),
+            Bind(GalleryCue.Gather,"Assets/A.M.P. DEMO/AMP_Cast_General_01.wav",0.006f,0.3338f),
+            Bind(GalleryCue.Spark,"Assets/A.M.P. DEMO/AMP_Cast_General_04.wav",0.001f,0.3338f),
+            Bind(GalleryCue.Bless,"Assets/A.M.P. DEMO/AMP_Buff_08.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Ward,"Assets/A.M.P. DEMO/AMP_Buff_01.wav",0.001f,0.3338f),
+            Bind(GalleryCue.Fire,"Assets/A.M.P. DEMO/AMP_Fire_Cast_04.wav",0.041f,0.2873f),
+            Bind(GalleryCue.Burn,"Assets/A.M.P. DEMO/AMP_Fire_Impact_01.wav",0.006f,0.2500f),
+            Bind(GalleryCue.Frost,"Assets/A.M.P. DEMO/AMP_Ice_Cast_06.wav",0.041f,0.3338f),
+            Bind(GalleryCue.Ice,"Assets/A.M.P. DEMO/AMP_Ice_Impact_01.wav",0.000f,0.3308f),
+            Bind(GalleryCue.Crystal,"Assets/Leohpaz/RPG_Essentials_Free/8_Atk_Magic_SFX/13_Ice_explosion_01.wav",0.000f,0.8959f),
+            Bind(GalleryCue.Bolt,"Assets/A.M.P. DEMO/AMP_Lightning_Cast_05.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Shock,"Assets/A.M.P. DEMO/AMP_Lightning_Impact_06.wav",0.000f,0.3300f),
+            Bind(GalleryCue.Thunder,"Assets/SFX Packs/General RPG SFX Pack/Magic SFX/Lightning Magic.wav",0.241f,0.7111f),
+            Bind(GalleryCue.Gust,"Assets/A.M.P. DEMO/AMP_Wind_Cast_02.wav",0.021f,0.3338f),
+            Bind(GalleryCue.Gale,"Assets/A.M.P. DEMO/AMP_Wind_Impact_01.wav",0.000f,0.3158f),
+            Bind(GalleryCue.Stone,"Assets/A.M.P. DEMO/AMP_Earth_Cast_02.wav",0.031f,0.3076f),
+            Bind(GalleryCue.Quake,"Assets/A.M.P. DEMO/AMP_Earth_Impact_01.wav",0.021f,0.2612f),
+            Bind(GalleryCue.Star,"Assets/Leohpaz/RPG_Essentials_Free/8_Atk_Magic_SFX/45_Charge_05.wav",0.000f,0.5076f),
+            Bind(GalleryCue.Nova,"Assets/Leohpaz/RPG_Essentials_Free/8_Atk_Magic_SFX/04_Fire_explosion_04_medium.wav",0.000f,1.0000f),
+            Bind(GalleryCue.Thud,"Assets/Deadly Kombat Free version/body_hit_small_11.wav",0.011f,0.3055f),
+            Bind(GalleryCue.Knock,"Assets/Deadly Kombat Free version/body_hit_small_23.wav",0.036f,0.3212f),
+            Bind(GalleryCue.Crush,"Assets/Deadly Kombat Free version/body_hit_large_76.wav",0.016f,0.2724f),
+            Bind(GalleryCue.Finish,"Assets/Deadly Kombat Free version/body_hit_finisher_23.wav",0.016f,0.3225f),
+            Bind(GalleryCue.Break,"Assets/Demo Ancient Weapons Pack/AWP_Impacts/AWP_Impact_Crunch_07.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Death,"Assets/Leohpaz/RPG_Essentials_Free/10_Battle_SFX/69_Enemy_death_01.wav",0.000f,1.0000f),
+            Bind(GalleryCue.Pop,"Assets/Epic Game Hits SFX/Arcade Creature Hit Pop 1.wav",0.000f,0.3821f),
+            Bind(GalleryCue.Bubble,"Assets/Epic Game Hits SFX/Arcade Creature Hit Pop 4.wav",0.000f,0.3952f),
+            Bind(GalleryCue.Splash,"Assets/A.M.P. DEMO/AMP_Water_Impact_02.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Shell,"Assets/Bow and Hammer Sound Effects/Hammer/HammerImpact1.wav",0.000f,0.1828f),
+            Bind(GalleryCue.ShellAlt,"Assets/Bow and Hammer Sound Effects/Hammer/HammerImpact6.wav",0.000f,0.2006f),
+            Bind(GalleryCue.ShellBreak,"Assets/Demo Ancient Weapons Pack/AWP_Impacts/AWP_Block_Axe_03.wav",0.000f,0.3338f),
+            Bind(GalleryCue.Armor,"Assets/Deadly Kombat Free version/metal_punch_06.wav",0.021f,0.4120f),
+            Bind(GalleryCue.Grunt,"Assets/NPC or Player/Damage Sounds/07. Damage Grunt (Male).wav",0.116f,0.5373f),
+            Bind(GalleryCue.Hurt,"Assets/NPC or Player/Damage Sounds/13. Damage Grunt (Male).wav",0.096f,0.5107f),
+            Bind(GalleryCue.Fall,"Assets/NPC or Player/Damage Sounds/22. Damage Grunt (Male).wav",0.131f,0.6782f),
+            Bind(GalleryCue.Curse,"Assets/A.M.P. DEMO/AMP_DeBuff_06.wav",0.256f,0.3338f),
+            Bind(GalleryCue.Spirit,"Assets/A.M.P. DEMO/Dark_magic_03.wav",0.076f,0.3338f),
+            Bind(GalleryCue.Wail,"Assets/Monster Roars/05. Chilling Roar.wav",0.096f,0.4520f),
+            Bind(GalleryCue.Bite,"Assets/Free Pack/Monster Bite.wav",0.001f,0.2041f),
+            Bind(GalleryCue.Claw,"Assets/Leohpaz/RPG_Essentials_Free/10_Battle_SFX/03_Claw_03.wav",0.000f,1.0000f),
+            Bind(GalleryCue.Beast,"Assets/Monster Roars/01. Primal Roar.wav",0.076f,0.3468f),
+            Bind(GalleryCue.Howl,"Assets/Monster Roars/02. Ferocious Roar.wav",0.051f,0.3033f),
+            Bind(GalleryCue.Arrival,"Assets/Monster Roars/09. Mythic Roar.wav",0.041f,0.4466f),
+            Bind(GalleryCue.Snarl,"Assets/Monster Roars/25. Warning Growl.wav",0.106f,0.4662f),
+            Bind(GalleryCue.Growl,"Assets/Monster Roars/18. Rumbling Growl.wav",1.100f,0.4269f),
+            Bind(GalleryCue.Enrage,"Assets/Monster Roars/08. Titan Roar.wav",0.071f,0.3339f),
+            Bind(GalleryCue.DragonDeath,"Assets/Monster Roars/07. Behemoth Roar.wav",0.041f,0.3438f),
+            Bind(GalleryCue.Flame,"Assets/Free Pack/Dragon Spit Fire 1.wav",1.420f,0.1703f),
+        };
+    }
+}

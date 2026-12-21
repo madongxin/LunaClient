@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Luna.Aoi;
 using Luna.Bootstrap;
 using Luna.Combat;
@@ -312,12 +313,21 @@ namespace Luna.Player
             _hasGoodPose = true;
         }
 
+        // 仅在主线程同步采样时借用列表。每次重新获取地形，避免切图沿用旧地块。
+        static readonly List<Terrain> terrainBuffer = new List<Terrain>(16);
+
+        static List<Terrain> ActiveTiles()
+        {
+            Terrain.GetActiveTerrains(terrainBuffer);
+            return terrainBuffer;
+        }
+
         static bool UsesTerrainHold(LunaClient client)
         {
             if (client.Session.MapTemplateId == 1001)
                 return false;
             return Terrain.activeTerrain != null ||
-                   (Terrain.activeTerrains != null && Terrain.activeTerrains.Length > 0);
+                   ActiveTiles().Count > 0;
         }
 
         static bool IsPoseStable(Vector3 pos)
@@ -428,16 +438,17 @@ namespace Luna.Player
         static bool TryTerrainSurface(Vector3 pos, out float surfaceY)
         {
             surfaceY = pos.y;
-            var terrains = Terrain.activeTerrains;
-            if (terrains == null || terrains.Length == 0)
+            var terrains = ActiveTiles();
+            if (terrains == null || terrains.Count == 0)
             {
                 var only = Terrain.activeTerrain;
-                terrains = only != null ? new[] { only } : null;
+                if (only != null) terrains.Add(only);
+                else return false;
             }
 
             if (terrains == null)
                 return false;
-            for (var i = 0; i < terrains.Length; i++)
+            for (var i = 0; i < terrains.Count; i++)
             {
                 var terrain = terrains[i];
                 if (terrain == null || terrain.terrainData == null)
@@ -981,69 +992,15 @@ namespace Luna.Player
             if (HasModel)
                 DetachCurrentModel();
 
-            var def = HeroCatalog.Get(_desiredHeroId);
-            if (def.UsesArcherPresentation)
-            {
-                try
-                {
-                    var ap = ArcherPresentation.AttachRemote(gameObject, 1.5f);
-                    if (ap == null || ap.BodyTransform == null)
-                        return false;
-                    _archer = ap;
-                    _model = ap.BodyTransform;
-                    _anim = null; // 由 ArcherPresentation 自身驱动 Archer.controller，避免剑士参数告警
-                    _modelRenderers = ap.BodyTransform.GetComponentsInChildren<Renderer>(true);
-                    RemovePrimitiveVisuals();
-                    HasModel = _modelRenderers != null && _modelRenderers.Length > 0;
-                    _attachedHeroId = _desiredHeroId;
-                    if (_label != null)
-                        _label.transform.localPosition = new Vector3(0f, def.NameplateHeight, 0f);
-                    return HasModel;
-                }
-                catch (System.Exception ex)
-                {
-                    LunaLog.Warn("remote archer model failed " + ex.Message);
-                    return false;
-                }
-            }
-
-            var prefab = VisualPrefab(def.Gender == 1);
-            if (prefab == null)
-                return false;
-            try
-            {
-                var visual = Object.Instantiate(prefab, transform, false);
-                visual.name = "Model";
-                visual.transform.localPosition = Vector3.zero;
-                visual.transform.localRotation = Quaternion.identity;
-                visual.transform.localScale = prefab.transform.localScale * 2.0f;
-                StripGameplay(visual);
-                visual.AddComponent<RemoteAnimEventSink>();
-                BindAnimator(visual.GetComponentInChildren<Animator>(true));
-                var skins = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                for (var i = 0; i < skins.Length; i++)
-                {
-                    if (skins[i] == null)
-                        continue;
-                    skins[i].updateWhenOffscreen = true;
-                    skins[i].enabled = true;
-                }
-
-                TintRenderers(visual, _color);
-                RemovePrimitiveVisuals();
-                _model = visual.transform;
-                _modelRenderers = visual.GetComponentsInChildren<Renderer>(true);
-                HasModel = _modelRenderers.Length != 0;
-                _attachedHeroId = _desiredHeroId;
-                if (_label != null)
-                    _label.transform.localPosition = new Vector3(0f, def.NameplateHeight, 0f);
-                return HasModel;
-            }
-            catch (System.Exception ex)
-            {
-                LunaLog.Warn("remote model failed " + ex.Message);
-                return false;
-            }
+            var visual = Luna.Gallery.LiveHero.Attach(transform,_desiredHeroId,2.35f);
+            RemovePrimitiveVisuals();
+            _model = visual.transform;
+            _modelRenderers = visual.GetComponentsInChildren<Renderer>(true);
+            HasModel = _modelRenderers.Length > 0;
+            _attachedHeroId = _desiredHeroId;
+            if (_label != null)
+                _label.transform.localPosition = new Vector3(0,HeroCatalog.Get(_desiredHeroId).NameplateHeight,0);
+            return HasModel;
         }
 
         void AddCapsuleFallback()
@@ -1290,8 +1247,7 @@ namespace Luna.Player
             }
             var isDead = string.Equals(state.LifeState, "DEAD", System.StringComparison.OrdinalIgnoreCase) ||
                          (state.MaxHp > 0 && state.Hp <= 0);
-            if (_archer != null)
-                _archer.SetDead(isDead);
+            if (_model) _model.GetComponent<Luna.Gallery.LiveHero>()?.Dead(isDead);
             else
             {
                 var hca = GetComponent<HeroCombatAnimator>();
@@ -1817,12 +1773,15 @@ namespace Luna.Player
 
         const float FootClearance = 0.0f;
 
+        static readonly List<Terrain> remoteTiles = new List<Terrain>(16);
+
         static float GroundY(float x, float z, float fallback)
         {
-            var terrains = Terrain.activeTerrains;
+            Terrain.GetActiveTerrains(remoteTiles);
+            var terrains = remoteTiles;
             var best = float.NegativeInfinity;
             var found = false;
-            for (var i = 0; i < terrains.Length; i++)
+            for (var i = 0; i < terrains.Count; i++)
             {
                 var terrain = terrains[i];
                 if (terrain == null || terrain.terrainData == null)
@@ -1859,7 +1818,10 @@ namespace Luna.Player
             child.transform.localScale = localScale;
             var collider = child.GetComponent<Collider>();
             if (collider != null)
-                Object.Destroy(collider);
+            {
+                if (Application.isPlaying) Object.Destroy(collider);
+                else Object.DestroyImmediate(collider);
+            }
             var renderer = child.GetComponent<MeshRenderer>();
             if (renderer != null && mat != null)
                 renderer.sharedMaterial = mat;

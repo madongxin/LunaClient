@@ -13,7 +13,7 @@ namespace Luna.LoginCamp
         string _createKey, _createName;
         uint _createHero;
 
-        async Task RunRoster(Func<LunaClient,Task<CharacterRoster>> action, ulong preferred = 0)
+        async Task RunRoster(Func<LunaClient,Task<CharacterRoster>> action, ulong preferred = 0, bool newAccount = false)
         {
             if (_submitting) return;
             int epoch = _lifecycleEpoch;
@@ -25,7 +25,7 @@ namespace Luna.LoginCamp
                 var result = await action(LunaClient.Instance);
                 if (this == null || epoch != _lifecycleEpoch) return;
                 _roster = result;
-                _ui.RememberAccount(result.AccountId);
+                _ui.RememberAccount();
                 if (preferred == 0) preferred = result.AffectedPlayerId;
                 if (preferred == 0)
                     ulong.TryParse(PlayerPrefs.GetString("Luna.LastCharacter." + result.AccountId), out preferred);
@@ -34,10 +34,15 @@ namespace Luna.LoginCamp
                     if (_selected == null || ch.PlayerId == preferred) _selected = ch;
                 _createKey = null;
                 PresentRoster();
+                if (newAccount) _ui.ShowRegistration(result.AccountId);
             }
             catch (Exception ex)
             {
-                if (this != null && epoch == _lifecycleEpoch) _errorText = ex.Message;
+                if (this != null && epoch == _lifecycleEpoch)
+                {
+                    if (newAccount) _ui.RememberAccount();
+                    _errorText = ex.Message;
+                }
             }
             finally
             {
@@ -58,7 +63,7 @@ namespace Luna.LoginCamp
                 return;
             }
             var password = _ui.TakePassword();
-            _ = RunRoster(client => client.AccountLoginAsync(account,password,_selectedPort,register,guest));
+            _ = RunRoster(client => client.AccountLoginAsync(account,password,_selectedPort,register,guest), newAccount: register && !guest);
         }
 
         void PresentRoster()

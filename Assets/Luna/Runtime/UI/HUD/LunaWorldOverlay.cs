@@ -118,12 +118,30 @@ namespace Luna.UI
             return _barPool[index];
         }
 
+        System.Collections.IEnumerator Start()
+        {
+            // 首次群攻前分摊文字节点和描边组件的创建成本。
+            for (int i = 0; i < 12 && i < MaxFloatingPopups; ++i)
+            {
+                yield return null;
+                GetOrCreatePopup(i);
+            }
+            // 首次减速和暴击会同时弹出多条飘字，提前填充对应字号的动态图集。
+            var font = LunaTheme.UiFont;
+            if (!font || !font.dynamic) yield break;
+            font.RequestCharactersInTexture("减速 -35%灼烧!0123456789+Gold Coin Diamond Health Mana Potion Iron Sword Item#", 19, FontStyle.Bold);
+            font.RequestCharactersInTexture("暴击击杀 -!0123456789", 30, FontStyle.Bold);
+        }
+
         FloatingPopupItem GetOrCreatePopup(int index)
         {
             while (_popupPool.Count <= index)
             {
                 var txt = LunaUiFactory.CreateText(transform, "FloatText_" + _popupPool.Count, "", 18,
                     FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+                var outline = txt.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(.035f, .012f, .085f, .86f);
+                outline.effectDistance = new Vector2(1.3f, -1.3f);
                 var rect = txt.rectTransform;
                 rect.anchorMin = new Vector2(0.5f, 0.5f);
                 rect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -285,11 +303,12 @@ namespace Luna.UI
                     item.Root.anchoredPosition = lp;
 
                 item.Label.text = ft.Text;
-                item.Label.fontSize = ft.Large ? 24 : 17;
+                item.Label.fontSize = ft.Large ? 30 : 19;
                 var col = ft.Color;
-                col.a = 1f - t * t;
+                col.a *= 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.48f, 1, t));
                 item.Label.color = col;
-                var popScale = ft.Large && t < 0.18f ? Mathf.Lerp(1.38f, 1.0f, t / 0.18f) : 1.0f;
+                float pulse = Mathf.Clamp01(1 - t / .24f);
+                var popScale = 1 + (ft.Large ? .42f : .16f) * pulse * pulse;
                 item.Root.localScale = Vector3.one * popScale;
             }
 

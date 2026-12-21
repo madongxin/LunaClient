@@ -118,7 +118,7 @@ namespace Luna.UI
             LunaWorldOverlay.Ensure();
             FriendScreen.Ensure(client);
             MailScreen.Ensure(client);
-            var showLegacyLauncher = !PlayableScenePlayer.IsExploreScene || client == null || !client.IsOnMap;
+            var showLegacyLauncher = client == null || !client.IsOnMap || (!PlayableScenePlayer.IsExploreScene && !client.IsDungeon);
             var overLauncher = !_panelOpen && showLegacyLauncher && GuiToScreen(LauncherRect()).Contains(Input.mousePosition);
             var altUi = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
             var social = LunaUiRoot.WantsCursorUnlocked();
@@ -188,7 +188,7 @@ namespace Luna.UI
             if (!_panelOpen)
             {
                 // 正式大世界游玩界面不显示左上角开发者联调按钮（避免遮挡主角血条），按 F2 / F1 随时呼出
-                if (!PlayableScenePlayer.IsExploreScene || !client.IsOnMap)
+                if (!client.IsOnMap || (!PlayableScenePlayer.IsExploreScene && !client.IsDungeon))
                 {
                     DrawLauncher(client);
                     DrawDungeonBanner(client);
@@ -356,7 +356,7 @@ namespace Luna.UI
             GUILayout.Label(CrowdText(client), _label);
             GUILayout.Label(LocalCoordText(client), _label);
             if (client.IsDungeon)
-                GUILayout.Label("当前在副本 2102（画面是 1001）。点「返回 1002」离开副本回苏州。", _statusWarn);
+                GUILayout.Label("当前在月轮圣殿 2102。点「返回 1002」离开副本回苏州。", _statusWarn);
             GUILayout.Label(
                 "请求seq  " + (client.Connection != null ? client.Connection.LastClientSeq.ToString() : "0") +
                 "    推送server_seq  " + client.Session.LastServerSeq +
@@ -517,6 +517,11 @@ namespace Luna.UI
             GUILayout.Label("稀疏巡逻", _label, GUILayout.Width(150));
             runner.Movement.SparsePatrol = GUILayout.Toggle(runner.Movement.SparsePatrol, "SparsePatrol（默认开）", GUILayout.Height(40));
             GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("机器人战斗", _label, GUILayout.Width(150));
+            runner.Movement.HuntMonsters = GUILayout.Toggle(runner.Movement.HuntMonsters, "自动寻怪打怪（默认开）", GUILayout.Height(40));
+            runner.Movement.AutoRespawn = GUILayout.Toggle(runner.Movement.AutoRespawn, "死亡自动复活（默认开）", GUILayout.Height(40));
+            GUILayout.EndHorizontal();
             _loadSparseDuty = Field("sparse_duty_pct 1-100", _loadSparseDuty);
             if (int.TryParse(_loadSparseDuty, out var sparseDuty) && sparseDuty >= 1 && sparseDuty <= 100)
                 runner.Movement.SparseDutyPct = sparseDuty;
@@ -676,13 +681,13 @@ namespace Luna.UI
             GUILayout.EndHorizontal();
             GUILayout.Label(
                 client.IsDungeon
-                    ? "当前在副本 2102（画面同 1001）。点「返回 1002」离开副本回苏州。"
+                    ? "当前在月轮圣殿 2102。点「返回 1002」离开副本回苏州。"
                     : !client.IsOnMap
                         ? "现在未进线。点「进入副本」会先回苏州再开本，或先点「返回 1002」。"
                         : client.IsOnSuzhou
-                            ? "已在 1002。点「进入副本」立刻创建 1001 地图的副本 2102。"
+                            ? "已在 1002。点「进入副本」进入月轮圣殿 2102。"
                             : client.IsOnHub
-                                ? "已在 1001。点「进入副本」立刻开 2102，或点「返回 1002」回苏州。"
+                                ? "已在 1001。点「进入副本」进入月轮圣殿 2102，或点「返回 1002」回苏州。"
                                 : "先进苏州 1002，再点「进入副本」。",
                 _hint);
 

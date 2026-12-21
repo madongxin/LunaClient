@@ -70,6 +70,8 @@ namespace Luna.Bootstrap
                     if (!result.Ok || result.Register == null || !result.Register.Ok || result.Register.PlayerId == 0)
                         throw new InvalidOperationException("注册失败，请检查连接或稍后重试");
                     account = result.Register.PlayerId;
+                    // 注册已成功，即使随后拉取角色列表失败，下次也能找回分配的账号。
+                    if (!guest) LocalIdentityStore.RememberAccount(account);
                 }
                 var response = await RequestAsync(new GameRequest { AccountLogin = new AccountLoginReq {
                     AccountId = account, Credential = password, DeviceId = LaunchArgs.DeviceId } });
@@ -77,6 +79,7 @@ namespace Luna.Bootstrap
                 if (string.IsNullOrEmpty(roster.AccountTicket))
                     throw new InvalidOperationException("账号未返回选角票据");
                 if (register && !guest) _registrationDevice = null;
+                if (!guest && !register) LocalIdentityStore.RememberAccount(account);
                 RosterAccount = account;
                 _accountTicket = roster.AccountTicket;
                 roster.AccountTicket = "";
@@ -123,7 +126,7 @@ namespace Luna.Bootstrap
             foreach (var ch in roster.Characters)
             {
                 if (ch.PlayerId == 0 || !ids.Add(ch.PlayerId) || ch.SlotNo < 1 || ch.SlotNo > 5 ||
-                    ch.HeroId > 2 || ch.ProfessionId != (ch.HeroId == 2 ? 2u : 1u) ||
+                    !Luna.Player.HeroCatalog.IsValidHeroId(ch.HeroId) || ch.ProfessionId != (uint)Luna.Player.HeroCatalog.Get(ch.HeroId).Profession ||
                     string.IsNullOrWhiteSpace(ch.Name)) return false;
                 int mask = 1 << (int)ch.SlotNo;
                 if ((slots & mask) != 0) return false;

@@ -53,7 +53,7 @@ namespace Luna.LoginCamp
             _campFireLight = CreateLight("CampFireLight", LightType.Point,
                 fireLocalPos + new Vector3(0f, 0.95f, 0f), Quaternion.identity,
                 cfg != null ? cfg.campFireColor : new Color32(255, 145, 56, 255),
-                intensity: 6.8f, range: 14.5f, shadows: LightShadows.None);
+                intensity: 5.2f, range: 14.5f, shadows: LightShadows.None);
 
             // 3. HeroFillLight：柔和角色面部补光（跟随选中主角移动）
             _heroFillLight = CreateLight("HeroFillLight", LightType.Point,
@@ -63,7 +63,7 @@ namespace Luna.LoginCamp
             // 4. HeroRimLight：冰蓝月光轮廓背光，突出角色剪影与盔甲/弓箭高光
             _heroRimLight = CreateLight("HeroRimLight", LightType.Point,
                 new Vector3(-1.2f, 2.4f, -1.8f), Quaternion.identity,
-                new Color(0.58f, 0.84f, 1.0f), intensity: 2.8f, range: 9.5f, shadows: LightShadows.None);
+                new Color(0.41f, 0.68f, 1.0f), intensity: 2.8f, range: 9.5f, shadows: LightShadows.None);
 
             // 5. LanternLight：营地木柱吊灯局部暖光
             _lanternLight = CreateLight("LanternLight", LightType.Point,
@@ -104,7 +104,7 @@ namespace Luna.LoginCamp
                 var n1 = Mathf.PerlinNoise(t * 2.1f, 0.4f);
                 var n2 = Mathf.PerlinNoise(t * 5.2f, 3.8f);
                 var wave = n1 * 0.72f + n2 * 0.28f;
-                _campFireLight.intensity = Mathf.Lerp(5.8f, 7.9f, wave);
+                _campFireLight.intensity = Mathf.Lerp(4.3f, 6.0f, wave);
                 _campFireLight.range = Mathf.Lerp(13.8f, 15.6f, wave);
             }
 
@@ -117,15 +117,18 @@ namespace Luna.LoginCamp
             var k = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
             if (_heroFillLight != null)
             {
-                var desiredFill = _targetHeroLocalPos + new Vector3(0.45f, 1.85f, 2.05f);
+                // 后排角色处于篝火背面，近景采用更低、更靠近面部的补光。
+                bool backRow = _targetHeroLocalPos.z < -1f;
+                var desiredFill = _targetHeroLocalPos + (backRow
+                    ? new Vector3(.16f, 1.56f, 1.28f) : new Vector3(.45f, 1.85f, 2.05f));
                 _heroFillLight.transform.localPosition = Vector3.Lerp(_heroFillLight.transform.localPosition, desiredFill, k);
-                _heroFillLight.intensity = Mathf.Lerp(_heroFillLight.intensity, Mathf.Lerp(1.8f, 3.1f, _focusBoost), k);
+                _heroFillLight.intensity = Mathf.Lerp(_heroFillLight.intensity, Mathf.Lerp(1.8f, backRow ? 6.2f : 2.75f, _focusBoost), k);
             }
             if (_heroRimLight != null)
             {
                 var desiredRim = _targetHeroLocalPos + new Vector3(-1.1f, 2.35f, -1.75f);
                 _heroRimLight.transform.localPosition = Vector3.Lerp(_heroRimLight.transform.localPosition, desiredRim, k);
-                _heroRimLight.intensity = Mathf.Lerp(_heroRimLight.intensity, Mathf.Lerp(2.4f, 3.6f, _focusBoost), k);
+                _heroRimLight.intensity = Mathf.Lerp(_heroRimLight.intensity, Mathf.Lerp(2.4f, 4.4f, _focusBoost), k);
             }
         }
 
@@ -258,7 +261,7 @@ namespace Luna.LoginCamp
                     if (vigType != null)
                     {
                         var vig = addMethod.Invoke(profile, new object[] { vigType, true });
-                        SetVolumeParam(vig, "intensity", 0.24f);
+                        SetVolumeParam(vig, "intensity", 0.32f);
                         SetVolumeParam(vig, "smoothness", 0.42f);
                     }
                     // 3. ColorAdjustments（微妙对比度与冷暖和谐）

@@ -19,7 +19,7 @@ namespace Luna.Player
     {
         const string FpsPlayerPath = "Assets/FPS/Prefabs/Player.prefab";
         const float HintSeconds = 8f;
-        static readonly string[] ExploreScenes = { "TerrainDemoScene", "demoScene_free" };
+        static readonly string[] ExploreScenes = { "TerrainDemoScene", "demoScene_free", MoonVault.SceneName };
         static readonly string[] ArmaturePaths =
         {
             "Assets/Luna/Prefabs/PlayerTinyHero.prefab",
@@ -159,6 +159,7 @@ namespace Luna.Player
         // 角色切换不能沿用前一个角色的位置或输入控制器。
         public void ReleaseForCamp()
         {
+            GetComponent<WorldDaybreak>()?.Leave();
             _spawned = false;
             _currentHeroId = -1;
             if (_activePlayer != null)
@@ -216,6 +217,12 @@ namespace Luna.Player
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            if (_activePlayer && gameObject.scene.name == "TerrainDemoScene")
+            {
+                if (!TryGetComponent<WorldDaybreak>(out var look))
+                    look = gameObject.AddComponent<WorldDaybreak>();
+                look.Enter(_activePlayer.transform);
+            }
             _spawned = true;
             _hintUntil = Time.unscaledTime + HintSeconds;
         }
@@ -333,7 +340,10 @@ namespace Luna.Player
             _starterInput = player.GetComponent("StarterAssetsInputs");
             SetInputField("cursorInputForLook", false);
             SetInputField("cursorLocked", false);
-            var archer = heroDef.UsesArcherPresentation && Luna.Combat.ArcherPresentation.Attach(player) != null;
+            // 保留原有控制器、相机跟随骨骼和碰撞体，仅替换可见模型。
+            foreach (var old in player.GetComponentsInChildren<Renderer>(true))
+                old.forceRenderingOff = true;
+            Luna.Gallery.LiveHero.Attach(player.transform,heroDef.HeroId,2.35f,true);
             _modeHint = "自由视角 · " + heroDef.DisplayName + " (" + heroDef.ProfessionName + ")";
             _skillHint = heroDef.KeyHintSummary;
 
@@ -369,10 +379,20 @@ namespace Luna.Player
             if (_mainCamGo != null)
             {
                 _freeOrbitCam = _mainCamGo.GetComponent<FreeOrbitCamera>() ?? _mainCamGo.AddComponent<FreeOrbitCamera>();
+                var vault = gameObject.scene.name == MoonVault.SceneName;
+                if (vault)
+                {
+                    _freeOrbitCam.MinPitch = 7f;
+                    _freeOrbitCam.MaxPitch = 67f;
+                    _freeOrbitCam.MinDistance = 6f;
+                    _freeOrbitCam.MaxDistance = 20f;
+                    _freeOrbitCam.TargetOffset = new Vector3(0, 1.95f, 0);
+                    if (activeCam) activeCam.clearFlags = CameraClearFlags.Skybox;
+                }
                 _freeOrbitCam.Initialize(player.transform,
-                    keepCamAngles ? camYaw : spawn.rotation.eulerAngles.y,
-                    keepCamAngles ? camPitch : 18f,
-                    keepCamAngles ? camDist : 10.0f);
+                    keepCamAngles ? camYaw : vault ? 90f : spawn.rotation.eulerAngles.y,
+                    keepCamAngles ? camPitch : vault ? 20f : 18f,
+                    keepCamAngles ? camDist : vault ? 13.4f : 10.0f);
             }
 
             if (follow != null)

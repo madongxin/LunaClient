@@ -42,7 +42,9 @@ namespace Luna.Combat
             { 1001u, "冰霜减速" },
             { 1002u, "灼烧" },
             { 1003u, "圣光护盾" },
-            { 1004u, "鹰眼(+20%暴击/攻强)" }
+            { 1004u, "鹰眼(+20%暴击/攻强)" },
+            { 1005u, "圣盾壁垒" },
+            { 1006u, "反击就绪 · 破阵斩或坠星重斩" }
         };
 
         public CombatClient(GameSession session, AoiWorld aoi,
@@ -65,7 +67,7 @@ namespace Luna.Combat
 
         public void ResetForMapChange()
         {
-            State.Clear();
+            State.ClearScene();
         }
 
         public bool ApplyPush(GameResponse inner)

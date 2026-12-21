@@ -48,7 +48,7 @@ namespace Luna.UI
 
         static void TryAttach(Scene scene)
         {
-            if (!PlayableScenePlayer.IsExploreSceneName(scene.name))
+            if (scene.name == MoonVault.SceneName || !PlayableScenePlayer.IsExploreSceneName(scene.name))
                 return;
             var launchArgs = (LunaClient.Instance != null ? LunaClient.Instance.LaunchArgs : null)
                 ?? LunaLaunchArgs.Parse(Environment.GetCommandLineArgs());
@@ -70,6 +70,13 @@ namespace Luna.UI
 
         void Start()
         {
+            // 副本返回野外时会重新加载场景。沿用已登录的角色，不再打开登录营地。
+            var session = LunaClient.Instance?.Session;
+            if (session != null && session.HasIdentity && !session.SessionReplaced && !session.LogoutUnconfirmed)
+            {
+                _director.ResumeWorld();
+                return;
+            }
             OpenSelectionScreen();
         }
 

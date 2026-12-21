@@ -122,8 +122,8 @@ namespace Luna.LoginCamp
 
         public void FocusHeroShot(int heroId, bool instant = false)
         {
-            var shot = heroId == 0 ? CampCameraShot.MaleWarriorFocus
-                : (heroId == 1 ? CampCameraShot.FemaleWarriorFocus : CampCameraShot.ArcherFocus);
+            var shot = heroId < 2 ? CampCameraShot.MaleWarriorFocus
+                : (heroId >= 4 ? CampCameraShot.FemaleWarriorFocus : CampCameraShot.ArcherFocus);
             if (instant)
                 SnapToShot(shot);
             else
@@ -180,7 +180,7 @@ namespace Luna.LoginCamp
                     {
                         LocalPos = new Vector3(1.85f, 1.55f, 4.95f),
                         LookAtLocal = new Vector3(1.78f, 0.96f, 0.35f),
-                        Fov = 38f
+                        Fov = 33f
                     };
                 case CampCameraShot.FemaleWarriorFocus:
                     // 女勇者 (-2.35, 0, 0.25)：LookAt 向 -X 偏移 0.65m 将主角置于画面左中，距离 4.6m 完整无遮挡
@@ -188,7 +188,7 @@ namespace Luna.LoginCamp
                     {
                         LocalPos = new Vector3(-2.95f, 1.55f, 4.85f),
                         LookAtLocal = new Vector3(-3.02f, 0.96f, 0.25f),
-                        Fov = 38f
+                        Fov = 33f
                     };
                 case CampCameraShot.ArcherFocus:
                     // 弓箭手 (0.05, 0, -1.45)：身高已调至 0.80f，相机置于左前偏角避开篝火与两翼勇者，全身持弓清晰落于左中！
@@ -196,7 +196,7 @@ namespace Luna.LoginCamp
                     {
                         LocalPos = new Vector3(-0.78f, 1.52f, 3.10f),
                         LookAtLocal = new Vector3(-0.58f, 0.92f, -1.45f),
-                        Fov = 38f
+                        Fov = 33f
                     };
                 default:
                     return new ShotPose
@@ -260,6 +260,13 @@ namespace Luna.LoginCamp
                 _blendElapsed += dt;
                 var u = Mathf.Clamp01(_blendElapsed / Mathf.Max(0.05f, _blendDuration));
                 _currentPose = LerpPose(_fromPose, _targetPose, SmoothStep(u));
+                // 职业展示沿小弧线推近，首尾速度归零，切换途中可从当前机位继续。
+                if (_activeShot == CampCameraShot.MaleWarriorFocus ||
+                    _activeShot == CampCameraShot.FemaleWarriorFocus || _activeShot == CampCameraShot.ArcherFocus)
+                {
+                    float arc = Mathf.Sin(Mathf.PI * u);
+                    _currentPose.LocalPos += new Vector3(.22f, .10f, .24f) * (arc * arc);
+                }
                 if (u >= 1f)
                     _blending = false;
             }

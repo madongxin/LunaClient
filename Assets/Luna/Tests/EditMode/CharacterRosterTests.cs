@@ -25,6 +25,12 @@ namespace Luna.Tests.EditMode
             Assert.IsFalse(LunaClient.ValidRoster(list,99));
             last.PlayerId = 5;
             last.HeroId = 3;
+            Assert.IsTrue(LunaClient.ValidRoster(list,99));
+            last.HeroId = 5;
+            Assert.IsFalse(LunaClient.ValidRoster(list,99));
+            last.ProfessionId = 3;
+            Assert.IsTrue(LunaClient.ValidRoster(list,99));
+            last.HeroId = 6;
             Assert.IsFalse(LunaClient.ValidRoster(list,99));
         }
 

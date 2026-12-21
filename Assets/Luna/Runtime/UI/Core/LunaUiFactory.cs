@@ -19,7 +19,11 @@ namespace Luna.UI
         void Awake()
         {
             _baseScale = transform.localScale;
+            if (TryGetComponent<Button>(out var button))
+                button.onClick.AddListener(PlayTap);
         }
+
+        void PlayTap() => LunaUiChimes.Play(LunaUiChimes.Cue.Tap);
 
         void OnDisable()
         {
@@ -29,6 +33,8 @@ namespace Luna.UI
 
         public void OnPointerEnter(PointerEventData eventData)
         {
+            if (TryGetComponent<Button>(out var button) && button.IsInteractable())
+                LunaUiChimes.Play(LunaUiChimes.Cue.Hover);
             _hovered = true;
             transform.localScale = _baseScale * HoverScale;
         }
@@ -51,9 +57,9 @@ namespace Luna.UI
     }
 
     /// <summary>
-    /// 基于 FANTASTIC UI 真实素材的统一 uGUI 控件构建工厂：
+    /// 基于当前皮肤的统一 uGUI 控件构建工厂：
     /// - 所有非交互装饰图片默认关闭 raycastTarget，降低 GraphicRaycaster 负担
-    /// - 统一九宫格窗口、金边主按钮、木质副按钮、宝石功能槽、血条/蓝条、输入框与滚动容器
+    /// - 统一九宫格窗口、金边主按钮、次级按钮、宝石功能槽、血条/蓝条、输入框与滚动容器
     /// </summary>
     public static class LunaUiFactory
     {
@@ -79,15 +85,15 @@ namespace Luna.UI
             win.pivot = new Vector2(0.5f, 0.5f);
             win.anchoredPosition = Vector2.zero;
 
-            // 顶部标题木牌
-            var header = CreatePanel(win, "Header", LunaTheme.Part.LabelWood, new Vector2(size.x - 96f, 44f), false);
+            // 悬挂式标题缎带
+            var header = CreatePanel(win, "Header", LunaTheme.Part.OrnamentHorizontal, new Vector2(Mathf.Min(370, size.x - 94), 70f), false);
             header.anchorMin = new Vector2(0.5f, 1f);
             header.anchorMax = new Vector2(0.5f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
-            header.anchoredPosition = new Vector2(0f, -14f);
+            header.anchoredPosition = new Vector2(0f, 12f);
 
             titleLabel = CreateText(header, "Title", titleText, 20, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Gold);
-            Stretch(titleLabel.rectTransform, 14f, 4f, 14f, 4f);
+            Stretch(titleLabel.rectTransform, 30f, 14f, 30f, 4f);
 
             // 金色分隔线
             var div = CreateSpriteImage(win, "Divider", LunaTheme.Skin?.dividerGold, false);
@@ -102,6 +108,7 @@ namespace Luna.UI
             if (onClose != null)
                 CreateCloseButton(win, onClose);
 
+            win.gameObject.AddComponent<LunaWindowReveal>();
             return win;
         }
 
@@ -149,8 +156,9 @@ namespace Luna.UI
             LunaTheme.ApplyButton(btn, part);
             go.AddComponent<LunaUiButtonFeedback>();
 
-            var col = textColor ?? (part == LunaTheme.Part.ButtonParchment ? LunaTheme.InkDark : LunaTheme.Ink);
-            var txt = CreateText(go.transform, "Label", label, fontSize, FontStyle.Bold, TextAnchor.MiddleCenter, col);
+            bool light = part == LunaTheme.Part.Primary || part == LunaTheme.Part.ButtonParchment;
+            var col = textColor ?? (light ? LunaTheme.InkDark : LunaTheme.Ink);
+            var txt = CreateText(go.transform, "Label", label, fontSize, FontStyle.Bold, TextAnchor.MiddleCenter, col, addShadow: !light);
             Stretch(txt.rectTransform, 8f, 2f, 8f, 2f);
 
             if (onClick != null)
@@ -208,8 +216,8 @@ namespace Luna.UI
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             Stretch(text.rectTransform, 12f, 4f, 12f, 4f);
 
-            var ph = CreateText(go.transform, "Placeholder", placeholderText, fontSize, FontStyle.Italic,
-                TextAnchor.MiddleLeft, new Color(0.75f, 0.70f, 0.60f, 0.62f), addShadow: false);
+            var ph = CreateText(go.transform, "Placeholder", placeholderText, fontSize, FontStyle.Normal,
+                TextAnchor.MiddleLeft, new Color(0.72f, 0.75f, 0.88f, 0.95f), addShadow: false);
             Stretch(ph.rectTransform, 12f, 4f, 12f, 4f);
 
             var field = go.GetComponent<InputField>();

@@ -20,6 +20,7 @@ namespace Luna.UI
         Button _confirmBtn;
         Text _confirmBtnText;
         Button _cancelBtn;
+        bool _mapTransfer;
         Action _onConfirm;
         Action _onCancel;
         bool _dialogOpen;
@@ -171,6 +172,19 @@ namespace Luna.UI
             Instance.OpenDialog(title, message, confirmLabel, showCancel: true, danger, onConfirm, onCancel);
         }
 
+        // 切图确认只对当前存活状态有效。死亡不会取消邮件、背包等其他确认。
+        internal static void ShowMapTransferConfirm(string title, string message, Action onConfirm, string label)
+        {
+            ShowConfirm(title, message, onConfirm, label);
+            if (Instance != null) Instance._mapTransfer = true;
+        }
+
+        internal static void CancelMapTransfer()
+        {
+            if (Instance != null && Instance._dialogOpen && Instance._mapTransfer)
+                Instance.OnCancelClicked();
+        }
+
         public static void ShowError(string title, string message, Action onOk = null)
         {
             if (Instance == null)
@@ -190,6 +204,7 @@ namespace Luna.UI
             _cancelBtn.gameObject.SetActive(showCancel);
             var cRect = _confirmBtn.GetComponent<RectTransform>();
             LunaUiFactory.SetAnchorBottomCenter(cRect, showCancel ? -84f : 0f, 20f, 146f, 42f);
+            _mapTransfer = false;
             _onConfirm = onConfirm;
             _onCancel = onCancel;
             _dialogOpen = true;
@@ -202,6 +217,7 @@ namespace Luna.UI
             var cb = _onConfirm;
             _onConfirm = null;
             _onCancel = null;
+            _mapTransfer = false;
             _dialogOpen = false;
             _dialogRoot.SetActive(false);
             cb?.Invoke();
@@ -212,6 +228,7 @@ namespace Luna.UI
             var cb = _onCancel;
             _onConfirm = null;
             _onCancel = null;
+            _mapTransfer = false;
             _dialogOpen = false;
             _dialogRoot.SetActive(false);
             cb?.Invoke();

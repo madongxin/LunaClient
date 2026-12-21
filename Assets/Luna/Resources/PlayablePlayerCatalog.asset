@@ -12,13 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8832f728079e7a94891ab809399d633d, type: 3}
   m_Name: PlayablePlayerCatalog
   m_EditorClassIdentifier: 
-  playerPrefab: {fileID: 7253983127304857660, guid: 761cdc9e4e883334cbdcea062d0befa7,
-    type: 3}
-  thirdPersonArmature: {fileID: 8256662615942453847, guid: 787ec2ccbf0697243a4a6af5349556ea,
-    type: 3}
-  thirdPersonFemaleArmature: {fileID: 5411643933459561771, guid: 2f879dad56cfc4b4b90b018812e0c7e6,
-    type: 3}
-  thirdPersonFollowCamera: {fileID: 2070925441746177671, guid: a1a802ecaf6775746bb2a929fb554ad8,
-    type: 3}
-  thirdPersonMainCamera: {fileID: 8944336655422409498, guid: f6d148d888ffbf54b9afe9936dfaec1f,
-    type: 3}
+  playerPrefab: {fileID: 7253983127304857660, guid: 761cdc9e4e883334cbdcea062d0befa7, type: 3}
+  thirdPersonArmature: {fileID: 8256662615942453847, guid: 787ec2ccbf0697243a4a6af5349556ea, type: 3}
+  thirdPersonFemaleArmature: {fileID: 5411643933459561771, guid: 2f879dad56cfc4b4b90b018812e0c7e6, type: 3}
+  thirdPersonFollowCamera: {fileID: 2070925441746177671, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
+  thirdPersonMainCamera: {fileID: 8944336655422409498, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}

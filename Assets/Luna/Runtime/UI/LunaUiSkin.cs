@@ -4,9 +4,9 @@ using UnityEngine.UI;
 namespace Luna.UI
 {
     /// <summary>
-    /// 统一 FANTASTIC UI 美术资源皮肤配置（ScriptableObject）。
-    /// 仅保存只读 Sprite 引用，由 Assets/Luna/Resources/LunaUiSkin.asset 承载，
-    /// 绝不修改 Assets/MyIndie.Games/FantasticUI 第三方原始包文件。
+    /// 统一 GUI Pro 美术资源皮肤配置（ScriptableObject）。
+    /// 仅保存只读 Sprite 引用，优先加载 LunaGuiProSkin，保留 LunaUiSkin 供回退。
+    /// 不修改第三方原始包文件。
     /// </summary>
     [CreateAssetMenu(menuName = "Luna/UI Skin", fileName = "LunaUiSkin")]
     public sealed class LunaUiSkin : ScriptableObject
@@ -97,11 +97,12 @@ namespace Luna.UI
         public Sprite iconWarhammer;
         public Sprite iconSilhouetteWarrior;
         public Sprite iconSilhouetteHuman;
+        public Sprite passwordIcon;
     }
 
     /// <summary>
     /// 全局皮肤访问与 uGUI / IMGUI 双栈适配中心。
-    /// - uGUI 直接使用 FANTASTIC UI 真实九宫格 Sprite（完整兼容 SpriteAtlas / packed Sprite）。
+    /// - uGUI 直接使用 主题九宫格 Sprite（完整兼容 SpriteAtlas / packed Sprite）。
     /// - IMGUI（仅保留给开发者 F2 调试面板）保留安全纹理回退。
     /// </summary>
     public static class LunaTheme
@@ -161,16 +162,16 @@ namespace Luna.UI
             new Color32(31, 24, 22, 255)
         };
 
-        // 中世纪奇幻配色规范（暖羊皮纸 / 复古金 / 深木褐 / 宝石功能色）
-        public static readonly Color Ink = new Color32(248, 238, 214, 255);
-        public static readonly Color InkDark = new Color32(46, 30, 18, 255);
-        public static readonly Color InkMuted = new Color32(198, 184, 156, 255);
+        // 月光营地：靛蓝底、象牙白正文、金色主操作
+        public static readonly Color Ink = new Color32(248, 249, 255, 255);
+        public static readonly Color InkDark = new Color32(56, 31, 22, 255);
+        public static readonly Color InkMuted = new Color32(191, 199, 230, 255);
         public static readonly Color Gold = new Color32(255, 214, 122, 255);
-        public static readonly Color GoldSoft = new Color32(228, 184, 96, 255);
+        public static readonly Color GoldSoft = new Color32(255, 223, 158, 255);
         public static readonly Color Emerald = new Color32(118, 226, 156, 255);
-        public static readonly Color Crimson = new Color32(242, 102, 92, 255);
+        public static readonly Color Crimson = new Color32(255, 125, 145, 255);
         public static readonly Color Azure = new Color32(118, 198, 255, 255);
-        public static readonly Color ShadowColor = new Color(0.04f, 0.02f, 0.01f, 0.72f);
+        public static readonly Color ShadowColor = new Color(0.03f, 0.02f, 0.12f, 0.72f);
 
         static LunaUiSkin _skin;
         static bool _loaded;
@@ -182,7 +183,10 @@ namespace Luna.UI
             {
                 if (!_loaded)
                 {
-                    _skin = Resources.Load<LunaUiSkin>("LunaUiSkin");
+                    // 商店资源独立安装。缺少核心精灵时整套回退，避免空白窗口。
+                    _skin = Resources.Load<LunaUiSkin>("LunaGuiProSkin");
+                    if (_skin == null || !_skin.window || !_skin.button || !_skin.primary || !_skin.input)
+                        _skin = Resources.Load<LunaUiSkin>("LunaUiSkin");
                     _loaded = true;
                 }
                 return _skin;
@@ -212,7 +216,13 @@ namespace Luna.UI
             {
                 if (_uiFont != null)
                     return _uiFont;
-                _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                // 优先选用本机中文 UI 字体，避免打包系统字体文件。
+                _uiFont = Font.CreateDynamicFontFromOSFont(new[]
+                {
+                    "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial"
+                }, 18);
+                if (_uiFont == null)
+                    _uiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 if (_uiFont == null)
                     _uiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
                 return _uiFont;
@@ -220,7 +230,7 @@ namespace Luna.UI
         }
 
         /// <summary>
-        /// 获取用于 uGUI 的真实 FANTASTIC UI Sprite（不做 packed 过滤，完整支持图集与九宫格）。
+        /// 获取用于 uGUI 的主题 Sprite（不做 packed 过滤，完整支持图集与九宫格）。
         /// </summary>
         public static Sprite GetSprite(Part part)
         {
@@ -288,7 +298,22 @@ namespace Luna.UI
             var sprite = GetSprite(part);
             image.sprite = sprite;
             image.type = sprite != null && sprite.border != Vector4.zero ? imageType : Image.Type.Simple;
-            image.color = Color.white;
+            // GUI Pro 的进度填充和底板共用中性九宫格，按用途着色。
+            image.color = part switch
+            {
+                Part.BarTrack => new Color32(45, 40, 66, 255),
+                Part.BarHp => new Color32(255, 74, 100, 255),
+                Part.BarMp => new Color32(49, 187, 255, 255),
+                Part.BarXp => Gold,
+                Part.BarBoss => new Color32(231, 79, 203, 255),
+                Part.LabelLeather or Part.ButtonLeather => new Color32(131, 142, 190, 255),
+                Part.TileWood => new Color32(59, 59, 93, 255),
+                Part.TileLeather => new Color32(42, 43, 71, 255),
+                Part.TileParchment or Part.PanelParchment or Part.LabelParchment => new Color32(243, 235, 216, 255),
+                Part.DividerGold => Gold,
+                _ => Color.white
+            };
+            image.pixelsPerUnitMultiplier = part == Part.Window ? 1.35f : 2.25f;
         }
 
         public static void ApplyButton(Button button, Part part)
@@ -298,6 +323,17 @@ namespace Luna.UI
             var img = button.GetComponent<Image>();
             if (img != null)
                 Apply(img, part);
+            // 动态切换页签或危险操作时同步前景色，避免金底白字。
+            if (part == Part.Primary || part == Part.ButtonDark || part == Part.Danger)
+            {
+                var label = button.GetComponentInChildren<Text>(true);
+                if (label != null)
+                {
+                    label.color = part == Part.Primary ? InkDark : Ink;
+                    if (label.TryGetComponent<Shadow>(out var shadow))
+                        shadow.enabled = part != Part.Primary;
+                }
+            }
             button.transition = Selectable.Transition.ColorTint;
             button.colors = new ColorBlock
             {
@@ -311,7 +347,7 @@ namespace Luna.UI
             };
         }
 
-        /// <summary>按物品 ID 映射到最贴合语义的 FANTASTIC UI 真实图标。</summary>
+        /// <summary>按物品 ID 映射到最贴合语义的 主题图标。</summary>
         public static Sprite GetItemIcon(ulong itemId)
         {
             var s = Skin;
@@ -403,10 +439,10 @@ namespace Luna.UI
             foreach (var state in new[] { style.normal, style.hover, style.active, style.focused })
             {
                 state.background = sprite.texture;
-                state.textColor = Ink;
+                state.textColor = part == Part.Primary ? InkDark : Ink;
             }
-            style.hover.textColor = Gold;
-            style.active.textColor = Color.white;
+            style.hover.textColor = part == Part.Primary ? InkDark : Gold;
+            style.active.textColor = part == Part.Primary ? InkDark : Color.white;
             return style;
         }
 

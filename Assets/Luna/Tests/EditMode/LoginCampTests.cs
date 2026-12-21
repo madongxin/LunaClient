@@ -47,7 +47,7 @@ namespace Luna.Tests.EditMode
         {
             Assert.AreEqual(8, System.Enum.GetValues(typeof(CampVisualState)).Length);
             Assert.AreEqual(8, System.Enum.GetValues(typeof(CampCameraShot)).Length);
-            Assert.AreEqual(3, HeroCatalog.Count);
+            Assert.AreEqual(6, HeroCatalog.Count);
         }
     }
 }

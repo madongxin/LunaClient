@@ -48,7 +48,6 @@ namespace Luna.LoginCamp
 
         // 登录态面板
         CanvasGroup _loginGroup;
-        Image _logoShimmer;
         InputField _loginNickInput;
         Button _srvBtn1;
         Button _srvBtn2;
@@ -66,7 +65,7 @@ namespace Luna.LoginCamp
         Text _heroTitleText;
         Text _heroRoleText;
         Text _heroLoreText;
-        readonly List<SkillPreviewIcon> _skillIcons = new List<SkillPreviewIcon>(4);
+        readonly List<SkillPreviewIcon> _skillIcons = new List<SkillPreviewIcon>(6);
         readonly List<BottomHeroCard> _bottomCards = new List<BottomHeroCard>(3);
         Button _startAdventureBtn;
         Text _startAdventureLabel;
@@ -135,102 +134,81 @@ namespace Luna.LoginCamp
             LunaUiFactory.Stretch(go.GetComponent<RectTransform>());
             _loginGroup = go.GetComponent<CanvasGroup>();
 
-            // 顶部 LUNA WORLD · 月光营地 奇幻标题徽章（偏左上方，留出中上天空完整展示明月与城堡）
-            var logoPanel = LunaUiFactory.CreatePanel(go.transform, "GameLogoBanner",
-                LunaTheme.Part.LabelWood, new Vector2(520f, 88f), raycast: false);
-            LunaUiFactory.SetAnchorTopLeft(logoPanel, 46f, -24f, 520f, 88f);
+            // 标题独立于表单，保留营火、角色和月亮之间的视线。
+            var title = LunaUiFactory.CreateText(go.transform, "LogoTitle", "L U N A   W O R L D",
+                44, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Ink);
+            LunaUiFactory.SetAnchorTopLeft(title.rectTransform, 40, -46, 510, 64);
+            var sub = LunaUiFactory.CreateText(go.transform, "LogoSubtitle", "✦     月   光   营   地     ✦",
+                22, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Gold);
+            LunaUiFactory.SetAnchorTopLeft(sub.rectTransform, 40, -111, 510, 38);
 
-            _logoShimmer = LunaUiFactory.CreateSpriteImage(logoPanel, "LogoShimmer",
-                LunaTheme.Skin?.glowGold, false);
-            _logoShimmer.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
-            _logoShimmer.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            _logoShimmer.rectTransform.sizeDelta = new Vector2(220f, 88f);
-            _logoShimmer.color = new Color(1f, 0.88f, 0.48f, 0.22f);
+            var panel = LunaUiFactory.CreatePanel(go.transform, "LoginPanel",
+                LunaTheme.Part.Window, new Vector2(484, 584), true);
+            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(1, .5f);
+            panel.anchoredPosition = new Vector2(-62, -12);
+            panel.gameObject.AddComponent<LunaWindowReveal>();
+            var hdr = LunaUiFactory.CreatePanel(panel, "Header", LunaTheme.Part.OrnamentHorizontal,
+                new Vector2(406, 92), false);
+            LunaUiFactory.SetAnchorTopCenter(hdr, 0, 34, 406, 92);
+            var heading = LunaUiFactory.CreateText(hdr, "Text", "冒 险 者 登 录", 26, FontStyle.Bold,
+                TextAnchor.MiddleCenter, LunaTheme.Ink);
+            LunaUiFactory.Stretch(heading.rectTransform, 0, 18, 0, 4);
 
-            var title = LunaUiFactory.CreateText(logoPanel, "LogoTitle", "L U N A   W O R L D",
-                32, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Gold);
-            LunaUiFactory.Stretch(title.rectTransform, 14f, 28f, 14f, 6f);
-
-            var sub = LunaUiFactory.CreateText(logoPanel, "LogoSubtitle", "月  光  营  地   ·   Moonlit Camp",
-                15, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Ink);
-            LunaUiFactory.SetAnchorBottomCenter(sub.rectTransform, 0f, 10f, 460f, 24f);
-
-            if (LunaTheme.Skin != null && LunaTheme.Skin.ornamentHorizontal != null)
+            void Section(string key, string label, int y)
             {
-                var orn = LunaUiFactory.CreateSpriteImage(go.transform, "LogoOrnament",
-                    LunaTheme.Skin.ornamentHorizontal, false);
-                LunaUiFactory.SetAnchorTopLeft(orn.rectTransform, 116f, -114f, 380f, 18f);
-                orn.preserveAspect = true;
+                var caption = LunaUiFactory.CreateText(panel, key, label, 18, FontStyle.Bold,
+                    TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
+                LunaUiFactory.SetAnchorTopLeft(caption.rectTransform, 42, -y, 400, 30);
             }
 
-            // 右侧奇幻木框登录面板（不遮挡左侧篝火与三名英雄）
-            var panel = LunaUiFactory.CreatePanel(go.transform, "LoginPanel",
-                LunaTheme.Part.Window, new Vector2(436f, 506f), raycast: true);
-            panel.anchorMin = new Vector2(1f, 0.5f);
-            panel.anchorMax = new Vector2(1f, 0.5f);
-            panel.pivot = new Vector2(1f, 0.5f);
-            panel.anchoredPosition = new Vector2(-56f, -10f);
-
-            var hdr = LunaUiFactory.CreatePanel(panel, "Header", LunaTheme.Part.LabelWood,
-                new Vector2(310f, 44f), false);
-            LunaUiFactory.SetAnchorTopCenter(hdr, 0f, -18f, 310f, 44f);
-            var hdrTxt = LunaUiFactory.CreateText(hdr, "Text", "冒 险 者 登 录",
-                20, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Gold);
-            LunaUiFactory.Stretch(hdrTxt.rectTransform, 8f, 2f, 8f, 2f);
-
-            var div = LunaUiFactory.CreateSpriteImage(panel, "Div", LunaTheme.Skin?.dividerGold, false);
-            LunaUiFactory.SetAnchorTopCenter(div.rectTransform, 0f, -72f, 376f, 4f);
-
-            var accLabel = LunaUiFactory.CreateText(panel, "AccLabel", "数字账号  ·  新用户填密码后点击注册", 14, FontStyle.Bold,
-                TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
-            LunaUiFactory.SetAnchorTopLeft(accLabel.rectTransform, 30f, -88f, 376f, 24f);
-
-            _loginNickInput = LunaUiFactory.CreateInputField(panel, "NickInput", "数字账号（注册时无需填写）",
-                new Vector2(376f, 44f), false, 16);
-            LunaUiFactory.SetAnchorTopCenter(_loginNickInput.GetComponent<RectTransform>(), 0f, -116f, 376f, 44f);
+            Section("AccLabel", "账号登录", 74);
+            _loginNickInput = LunaUiFactory.CreateInputField(panel, "NickInput", "数字账号（新用户直接输入密码注册）",
+                new Vector2(404, 56), false, 19);
+            LunaUiFactory.SetAnchorTopCenter(_loginNickInput.GetComponent<RectTransform>(), 0, -111, 404, 56);
             _loginNickInput.characterLimit = 20;
+            _loginNickInput.text = Luna.Auth.LocalIdentityStore.LastAccount();
             _loginNickInput.contentType = InputField.ContentType.IntegerNumber;
-            _password = LunaUiFactory.CreateInputField(panel,"Password","密码（至少 6 位）",
-                new Vector2(376,42),true,16);
+            _password = LunaUiFactory.CreateInputField(panel, "Password", "密码（至少 6 位）",
+                new Vector2(404, 56), true, 19);
             _password.characterLimit = 64;
-            LunaUiFactory.SetAnchorTopCenter(_password.GetComponent<RectTransform>(),0,-168,376,42);
-            ActionButton(panel,"注册并获取账号",30,345,182,() => OnAuthenticate?.Invoke(true,false));
+            LunaUiFactory.SetAnchorTopCenter(_password.GetComponent<RectTransform>(), 0, -178, 404, 56);
 
-            var srvLabel = LunaUiFactory.CreateText(panel, "SrvLabel", "冒险区服", 14, FontStyle.Bold,
-                TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
-            LunaUiFactory.SetAnchorTopLeft(srvLabel.rectTransform, 30f, -211f, 240f, 24f);
-
-            _srvBtn1 = LunaUiFactory.CreateButton(panel, "Srv1", "晨曦一区 · 流畅",
-                LunaTheme.Part.ButtonDark, new Vector2(182f, 44f), () => OnSelectServerPort?.Invoke(8081), 14);
-            LunaUiFactory.SetAnchorTopLeft(_srvBtn1.GetComponent<RectTransform>(), 30f, -235f, 182f, 44f);
-            _srvSel1 = LunaUiFactory.CreateSpriteImage(_srvBtn1.transform, "Sel", LunaTheme.Skin?.selectionFrame, false);
-            LunaUiFactory.Stretch(_srvSel1.rectTransform, -2f, -2f, -2f, -2f);
-
-            _srvBtn2 = LunaUiFactory.CreateButton(panel, "Srv2", "星辉二区 · 流畅",
-                LunaTheme.Part.ButtonDark, new Vector2(182f, 44f), () => OnSelectServerPort?.Invoke(8083), 14);
-            LunaUiFactory.SetAnchorTopRight(_srvBtn2.GetComponent<RectTransform>(), -30f, -235f, 182f, 44f);
-            _srvSel2 = LunaUiFactory.CreateSpriteImage(_srvBtn2.transform, "Sel", LunaTheme.Skin?.selectionFrame, false);
-            LunaUiFactory.Stretch(_srvSel2.rectTransform, -2f, -2f, -2f, -2f);
-
-            // 先验证账号，收到列表后才展示可用存档。
+            void FieldIcon(InputField field, Sprite sprite)
+            {
+                if (sprite == null) return;
+                var icon = LunaUiFactory.CreateSpriteImage(field.transform, "Icon", sprite, false);
+                LunaUiFactory.SetAnchorTopLeft(icon.rectTransform, 16, -14, 28, 28);
+                icon.preserveAspect = true;
+                LunaUiFactory.Stretch(field.textComponent.rectTransform, 56, 4, 16, 4);
+                LunaUiFactory.Stretch(field.placeholder.rectTransform, 56, 4, 16, 4);
+            }
+            FieldIcon(_loginNickInput, LunaTheme.Skin?.iconSilhouetteHuman);
+            FieldIcon(_password, LunaTheme.Skin?.passwordIcon);
+            Section("SrvLabel", "选择区服", 251);
+            Button Server(string key, string label, int port, int x, out Image marker)
+            {
+                var button = LunaUiFactory.CreateButton(panel, key, label, LunaTheme.Part.ButtonDark,
+                    new Vector2(196, 54), () => OnSelectServerPort?.Invoke(port), 19);
+                LunaUiFactory.SetAnchorTopCenter(button.GetComponent<RectTransform>(), x, -288, 196, 54);
+                marker = LunaUiFactory.CreateSpriteImage(button.transform, "Sel", LunaTheme.Skin?.checkmarkIcon, false);
+                LunaUiFactory.SetAnchorTopRight(marker.rectTransform, -14, -13, 26, 26);
+                marker.preserveAspect = true;
+                return button;
+            }
+            _srvBtn1 = Server("Srv1", "晨曦一区", 8081, -104, out _srvSel1);
+            _srvBtn2 = Server("Srv2", "星辉二区", 8083, 104, out _srvSel2);
             _toCharSelectBtn = LunaUiFactory.CreateButton(panel, "SelectHeroBtn", "登 录 账 号",
-                LunaTheme.Part.Primary, new Vector2(376f, 56f), SubmitLogin, 19);
-            LunaUiFactory.SetAnchorTopCenter(_toCharSelectBtn.GetComponent<RectTransform>(), 0f, -284f, 376f, 56f);
-
-            // 旧游客沿用设备身份；新游客使用本机凭证。
+                LunaTheme.Part.Primary, new Vector2(404, 72), SubmitLogin, 25);
+            LunaUiFactory.SetAnchorTopCenter(_toCharSelectBtn.GetComponent<RectTransform>(), 0, -368, 404, 72);
+            var register = LunaUiFactory.CreateButton(panel, "Register", "注册并获取账号",
+                LunaTheme.Part.ButtonLeather, new Vector2(196, 52), () => OnAuthenticate?.Invoke(true, false), 18);
+            LunaUiFactory.SetAnchorTopCenter(register.GetComponent<RectTransform>(), -104, -454, 196, 52);
             _quickEnterBtn = LunaUiFactory.CreateButton(panel, "QuickEnterBtn", "游客登录",
-                LunaTheme.Part.Button, new Vector2(182f, 44f), () => OnAuthenticate?.Invoke(true,true), 16);
-            LunaUiFactory.SetAnchorTopCenter(_quickEnterBtn.GetComponent<RectTransform>(), 96f, -345f, 182f, 44f);
-
-            _loginStatusText = LunaUiFactory.CreateText(panel, "StatusText", "点击营地中的英雄，也可直接聚焦查看",
-                13, FontStyle.Normal, TextAnchor.MiddleCenter, LunaTheme.InkMuted);
-            LunaUiFactory.SetAnchorTopCenter(_loginStatusText.rectTransform, 0f, -408f, 376f, 64f);
-
-            // 左下角版本信息 & 营地提示
-            var ver = LunaUiFactory.CreateText(go.transform, "VersionText",
-                "LUNA WORLD · Moonlit Camp  |  点击 3D 英雄可直接聚焦  |  F2 开发者联调",
-                12, FontStyle.Normal, TextAnchor.LowerLeft, new Color(0.82f, 0.86f, 0.94f, 0.72f));
-            LunaUiFactory.SetAnchorBottomLeft(ver.rectTransform, 26f, 18f, 620f, 24f);
+                LunaTheme.Part.ButtonLeather, new Vector2(196, 52), () => OnAuthenticate?.Invoke(true, true), 18);
+            LunaUiFactory.SetAnchorTopCenter(_quickEnterBtn.GetComponent<RectTransform>(), 104, -454, 196, 52);
+            _loginStatusText = LunaUiFactory.CreateText(panel, "StatusText", "", 16, FontStyle.Normal,
+                TextAnchor.MiddleCenter, LunaTheme.InkMuted);
+            LunaUiFactory.SetAnchorTopCenter(_loginStatusText.rectTransform, 0, -512, 408, 54);
         }
 
         void BuildCharacterSelectStageUi(Transform parent)
@@ -247,15 +225,16 @@ namespace Luna.LoginCamp
 
             // 顶部居中标题牌（微偏左避开城堡主塔）
             var topTag = LunaUiFactory.CreatePanel(go.transform, "SelectHeaderTag",
-                LunaTheme.Part.LabelWood, new Vector2(268f, 44f), false);
-            LunaUiFactory.SetAnchorTopCenter(topTag, -140f, -20f, 268f, 44f);
+                LunaTheme.Part.OrnamentHorizontal, new Vector2(346f, 72f), false);
+            LunaUiFactory.SetAnchorTopCenter(topTag, -140f, -20f, 346f, 72f);
             var topTxt = LunaUiFactory.CreateText(topTag, "Txt", "选 择 你 的 英 雄", 19, FontStyle.Bold,
                 TextAnchor.MiddleCenter, LunaTheme.Gold);
-            LunaUiFactory.Stretch(topTxt.rectTransform);
+            LunaUiFactory.Stretch(topTxt.rectTransform, 0, 12, 0, 0);
 
             // 右侧角色详情与技能展示木框（Panel_WoodFrame + Panel_Parchment）
             var rightPanel = LunaUiFactory.CreatePanel(go.transform, "HeroInfoPanel",
-                LunaTheme.Part.Window, new Vector2(448f, 608f), raycast: true);
+                LunaTheme.Part.Window, new Vector2(448f, 690f), raycast: true);
+            rightPanel.gameObject.AddComponent<LunaWindowReveal>();
             rightPanel.anchorMin = new Vector2(1f, 0.5f);
             rightPanel.anchorMax = new Vector2(1f, 0.5f);
             rightPanel.pivot = new Vector2(1f, 0.5f);
@@ -263,8 +242,8 @@ namespace Luna.LoginCamp
 
             // 角色头像槽 + 标题
             var pSlot = LunaUiFactory.CreatePanel(rightPanel, "PortraitSlot", LunaTheme.Part.SlotBone,
-                new Vector2(82f, 82f), false);
-            LunaUiFactory.SetAnchorTopLeft(pSlot, 26f, -24f, 82f, 82f);
+                new Vector2(158f, 158f), false);
+            LunaUiFactory.SetAnchorTopLeft(pSlot, 26f, -24f, 158f, 158f);
 
             var rawGo = new GameObject("PortraitRaw", typeof(RectTransform), typeof(RawImage));
             rawGo.transform.SetParent(pSlot, false);
@@ -278,29 +257,29 @@ namespace Luna.LoginCamp
 
             _heroTitleText = LunaUiFactory.CreateText(rightPanel, "HeroTitle", "", 22, FontStyle.Bold,
                 TextAnchor.MiddleLeft, LunaTheme.Gold);
-            LunaUiFactory.SetAnchorTopLeft(_heroTitleText.rectTransform, 122f, -26f, 300f, 32f);
+            LunaUiFactory.SetAnchorTopLeft(_heroTitleText.rectTransform, 198f, -49f, 228f, 38f);
 
-            _heroRoleText = LunaUiFactory.CreateText(rightPanel, "HeroRole", "", 13, FontStyle.Bold,
+            _heroRoleText = LunaUiFactory.CreateText(rightPanel, "HeroRole", "", 15, FontStyle.Bold,
                 TextAnchor.MiddleLeft, LunaTheme.Ink);
-            LunaUiFactory.SetAnchorTopLeft(_heroRoleText.rectTransform, 122f, -60f, 300f, 42f);
+            LunaUiFactory.SetAnchorTopLeft(_heroRoleText.rectTransform, 198f, -94f, 228f, 74f);
 
             // 羊皮纸世界观与角色简介卡
             var parchment = LunaUiFactory.CreatePanel(rightPanel, "LoreParchment",
                 LunaTheme.Part.PanelParchment, new Vector2(396f, 134f), false);
-            LunaUiFactory.SetAnchorTopCenter(parchment, 0f, -120f, 396f, 134f);
+            LunaUiFactory.SetAnchorTopCenter(parchment, 0f, -200f, 396f, 134f);
 
-            _heroLoreText = LunaUiFactory.CreateText(parchment, "LoreText", "", 14, FontStyle.Normal,
+            _heroLoreText = LunaUiFactory.CreateText(parchment, "LoreText", "", 16, FontStyle.Normal,
                 TextAnchor.UpperLeft, LunaTheme.InkDark, addShadow: false);
             LunaUiFactory.Stretch(_heroLoreText.rectTransform, 20f, 14f, 20f, 14f);
 
             // 真实技能展示区（展示 HeroCatalog 前 4 个代表性实装技能，带悬停 Tooltip）
-            var skillHdr = LunaUiFactory.CreateText(rightPanel, "SkillHdr", "核心实装技能（悬停查看详情）",
+            var skillHdr = LunaUiFactory.CreateText(rightPanel, "SkillHdr", "职业技能  ·  悬停查看详情",
                 14, FontStyle.Bold, TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
-            LunaUiFactory.SetAnchorTopLeft(skillHdr.rectTransform, 28f, -268f, 340f, 22f);
+            LunaUiFactory.SetAnchorTopLeft(skillHdr.rectTransform, 28f, -348f, 340f, 22f);
 
             var skillRow = new GameObject("SkillPreviewRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             skillRow.transform.SetParent(rightPanel, false);
-            LunaUiFactory.SetAnchorTopCenter(skillRow.GetComponent<RectTransform>(), 0f, -298f, 396f, 78f);
+            LunaUiFactory.SetAnchorTopCenter(skillRow.GetComponent<RectTransform>(), 0f, -378f, 396f, 78f);
             var shlg = skillRow.GetComponent<HorizontalLayoutGroup>();
             shlg.spacing = 12f;
             shlg.childControlWidth = true;
@@ -309,15 +288,15 @@ namespace Luna.LoginCamp
             shlg.childForceExpandHeight = true;
 
             _skillIcons.Clear();
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < 6; i++)
             {
                 var idx = i;
                 var sRect = LunaUiFactory.CreatePanel(skillRow.transform, "SkillIcon_" + i,
-                    LunaTheme.Part.Slot, new Vector2(78f, 78f), true);
+                    LunaTheme.Part.Slot, new Vector2(54f, 64f), true);
 
                 var sRawGo = new GameObject("Raw", typeof(RectTransform), typeof(RawImage));
                 sRawGo.transform.SetParent(sRect, false);
-                LunaUiFactory.Stretch(sRawGo.GetComponent<RectTransform>(), 8f, 16f, 8f, 8f);
+                LunaUiFactory.Stretch(sRawGo.GetComponent<RectTransform>(), 14f, 20f, 14f, 5f);
                 var sRaw = sRawGo.GetComponent<RawImage>();
                 sRaw.raycastTarget = false;
 
@@ -325,7 +304,7 @@ namespace Luna.LoginCamp
                 LunaUiFactory.Stretch(sImg.rectTransform, 10f, 18f, 10f, 8f);
                 sImg.preserveAspect = true;
 
-                var hk = LunaUiFactory.CreateText(sRect, "Name", "", 11, FontStyle.Bold,
+                var hk = LunaUiFactory.CreateText(sRect, "Name", "", 13, FontStyle.Bold,
                     TextAnchor.LowerCenter, LunaTheme.Ink);
                 LunaUiFactory.SetAnchorBottomCenter(hk.rectTransform, 0f, 4f, 82f, 16f);
 
@@ -338,19 +317,19 @@ namespace Luna.LoginCamp
                     var sl = _skillIcons[idx].Slot;
                     if (sl == null) return ("", "", "");
                     var cost = sl.MpCost > 0 ? $"消耗 {sl.MpCost} MP" : "无蓝耗";
-                    var rng = sl.IsSelfBuff ? "自身增益" : $"射程 {sl.Range:0}m";
-                    return ($"[{sl.HotkeyLabel}] {sl.DisplayName}", $"{cost}  |  {rng}", sl.Description);
+                    var rng = sl.IsSelfBuff ? "自身增益" : $"射程 {sl.Range:0.#}m";
+                    return ($"[{sl.HotkeyLabel}] {sl.DisplayName}", $"{cost}  |  {rng}  |  冷却 {sl.Cooldown:0.##}s", sl.Description);
                 };
             }
 
             // 角色昵称输入
             var nickHdr = LunaUiFactory.CreateText(rightPanel, "CharNickHdr", "角色名称", 14, FontStyle.Bold,
                 TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
-            LunaUiFactory.SetAnchorTopLeft(nickHdr.rectTransform, 28f, -390f, 200f, 22f);
+            LunaUiFactory.SetAnchorTopLeft(nickHdr.rectTransform, 28f, -470f, 200f, 22f);
 
             _charNickInput = LunaUiFactory.CreateInputField(rightPanel, "CharNickInput", "输入你的冒险者名称...",
                 new Vector2(396f, 42f), false, 16);
-            LunaUiFactory.SetAnchorTopCenter(_charNickInput.GetComponent<RectTransform>(), 0f, -418f, 396f, 42f);
+            LunaUiFactory.SetAnchorTopCenter(_charNickInput.GetComponent<RectTransform>(), 0f, -498f, 396f, 42f);
             _charNickInput.characterLimit = 12;
             _charNickInput.onValueChanged.AddListener(v =>
             {
@@ -360,23 +339,23 @@ namespace Luna.LoginCamp
             // 主按钮：[开 始 冒 险]
             _startAdventureBtn = LunaUiFactory.CreateButton(rightPanel, "StartAdventureBtn", "开  始  冒  险",
                 LunaTheme.Part.Primary, new Vector2(396f, 58f), () => OnStartAdventure?.Invoke(), 21);
-            LunaUiFactory.SetAnchorTopCenter(_startAdventureBtn.GetComponent<RectTransform>(), 0f, -478f, 396f, 58f);
+            LunaUiFactory.SetAnchorTopCenter(_startAdventureBtn.GetComponent<RectTransform>(), 0f, -558f, 396f, 58f);
             _startAdventureLabel = _startAdventureBtn.GetComponentInChildren<Text>();
 
             _charStatusText = LunaUiFactory.CreateText(rightPanel, "CharStatus", "", 13, FontStyle.Bold,
                 TextAnchor.MiddleCenter, LunaTheme.Emerald);
-            LunaUiFactory.SetAnchorTopCenter(_charStatusText.rectTransform, 0f, -546f, 396f, 46f);
+            LunaUiFactory.SetAnchorTopCenter(_charStatusText.rectTransform, 0f, -626f, 396f, 46f);
 
             // 底部居中三张角色选择卡片（男勇者 / 女勇者 / 森林游侠，紧凑高度不遮挡角色脚环）
             var bottomBar = LunaUiFactory.CreatePanel(go.transform, "BottomHeroCardsBar",
-                LunaTheme.Part.LabelWood, new Vector2(548f, 102f), true);
-            LunaUiFactory.SetAnchorBottomCenter(bottomBar, -120f, 16f, 548f, 102f);
+                LunaTheme.Part.LabelWood, new Vector2(730f, 102f), true);
+            LunaUiFactory.SetAnchorBottomCenter(bottomBar, -200f, 16f, 730f, 102f);
 
             var bRow = new GameObject("CardsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             bRow.transform.SetParent(bottomBar, false);
             LunaUiFactory.Stretch(bRow.GetComponent<RectTransform>(), 14f, 10f, 14f, 10f);
             var bhlg = bRow.GetComponent<HorizontalLayoutGroup>();
-            bhlg.spacing = 12f;
+            bhlg.spacing = 6f;
             bhlg.childControlWidth = true;
             bhlg.childControlHeight = true;
             bhlg.childForceExpandWidth = true;
@@ -404,8 +383,8 @@ namespace Luna.LoginCamp
 
                 var iconSlot = LunaUiFactory.CreatePanel(cGo.transform, "IcSlot", LunaTheme.Part.Slot,
                     new Vector2(54f, 54f), false);
-                LunaUiFactory.SetAnchorTopLeft(iconSlot, 10f, -14f, 54f, 54f);
-                var tex = CharacterSelectLoginFlow.LoadHeroPortrait(def);
+                LunaUiFactory.SetAnchorTopLeft(iconSlot, 3f, -21f, 41f, 41f);
+                var tex = LunaIllustrations.Portrait(def, out var faceUv);
                 if (tex != null)
                 {
                     var rGo = new GameObject("Raw", typeof(RectTransform), typeof(RawImage));
@@ -413,6 +392,7 @@ namespace Luna.LoginCamp
                     LunaUiFactory.Stretch(rGo.GetComponent<RectTransform>(), 5f, 5f, 5f, 5f);
                     var rImg = rGo.GetComponent<RawImage>();
                     rImg.texture = tex;
+                    rImg.uvRect = faceUv;
                     rImg.raycastTarget = false;
                 }
                 else
@@ -423,13 +403,13 @@ namespace Luna.LoginCamp
                     ic.preserveAspect = true;
                 }
 
-                var nTxt = LunaUiFactory.CreateText(cGo.transform, "Name", def.DisplayName, 16, FontStyle.Bold,
+                var nTxt = LunaUiFactory.CreateText(cGo.transform, "Name", def.DisplayName, 13, FontStyle.Bold,
                     TextAnchor.MiddleLeft, LunaTheme.Gold);
-                LunaUiFactory.SetAnchorTopLeft(nTxt.rectTransform, 72f, -16f, 92f, 24f);
+                LunaUiFactory.SetAnchorTopLeft(nTxt.rectTransform, 46f, -16f, 64f, 24f);
 
                 var pTxt = LunaUiFactory.CreateText(cGo.transform, "Prof", def.ProfessionName, 12, FontStyle.Normal,
                     TextAnchor.MiddleLeft, LunaTheme.Ink);
-                LunaUiFactory.SetAnchorTopLeft(pTxt.rectTransform, 72f, -42f, 92f, 22f);
+                LunaUiFactory.SetAnchorTopLeft(pTxt.rectTransform, 43f, -42f, 68f, 22f);
 
                 btn.onClick.AddListener(() => OnSelectHero?.Invoke(hid));
                 _bottomCards.Add(new BottomHeroCard
@@ -610,8 +590,8 @@ namespace Luna.LoginCamp
             }
 
             var def = HeroCatalog.Get(selectedHeroId);
-            var tex = CharacterSelectLoginFlow.LoadHeroPortrait(def);
-            if (_heroPortraitRaw != null) { _heroPortraitRaw.texture = tex; _heroPortraitRaw.enabled = tex != null; }
+            var tex = LunaIllustrations.Portrait(def, out var faceUv);
+            if (_heroPortraitRaw != null) { _heroPortraitRaw.texture = tex; _heroPortraitRaw.uvRect = faceUv; _heroPortraitRaw.enabled = tex != null; }
             if (_heroPortraitIcon != null)
             {
                 var sp = tex == null ? ResolveHeroFallbackIcon(def) : null;
@@ -622,21 +602,17 @@ namespace Luna.LoginCamp
                     ? new Color(0.32f, 0.21f, 0.12f, 1f)
                     : Color.white;
             }
-            if (_heroTitleText != null) _heroTitleText.text = $"{def.DisplayName}  ·  {def.ProfessionName}";
-            if (_heroRoleText != null) _heroRoleText.text = $"定位：{def.RoleTag}\n武器：{def.WeaponName}";
+            if (_heroTitleText != null) _heroTitleText.text = def.DisplayName;
+            if (_heroRoleText != null) _heroRoleText.text = $"{def.ProfessionName}  ·  {def.WeaponName}\n{def.RoleTag}";
             if (_heroLoreText != null)
             {
-                var lore = selectedHeroId == 0
-                    ? "剑与盾的守护者，迎着篝火与烈焰踏上未知征途。"
-                    : (selectedHeroId == 1
-                        ? "以坚定的意志守护同伴，在深邃夜色中举起希望之光。"
-                        : "来自月光森林的游侠，敏捷而沉着，长弓所指无虚发。");
-                _heroLoreText.text = $"{lore}\n\n【实装特点】{def.Intro}";
+                var lore = def.Intro;
+                _heroLoreText.text = lore;
             }
 
-            // 填充真实实装技能图标（跳过槽位0重复普攻，取槽位 1, 2, 3, 4 展示）
+            // 填充真实实装技能图标（与战斗栏顺序一致）
             var slots = def.SkillSlots;
-            int[] pickIdx = { 1, 2, 3, 4 };
+            int[] pickIdx = { 0, 1, 2, 3, 4, 5 };
             for (var i = 0; i < _skillIcons.Count; i++)
             {
                 var item = _skillIcons[i];
@@ -644,7 +620,8 @@ namespace Luna.LoginCamp
                 item.Slot = sl;
                 if (sl == null) continue;
                 item.Hotkey.text = sl.DisplayName.Length > 4 ? sl.DisplayName.Substring(0, 4) : sl.DisplayName;
-                var customTex = LoadSkillIcon(sl.IconResourcePath);
+                var customTex = LunaIllustrations.Skill(sl, pickIdx[i], out var uv) ?? LoadSkillIcon(sl.IconResourcePath);
+                item.CustomRaw.uvRect = uv;
                 if (customTex != null)
                 {
                     item.CustomRaw.texture = customTex;
@@ -663,14 +640,6 @@ namespace Luna.LoginCamp
         void Update()
         {
             var dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-
-            // Logo 缓慢金色扫光
-            if (_logoShimmer != null && _state == CampVisualState.LoginIdle)
-            {
-                var phase = Mathf.PingPong(Time.unscaledTime * 0.28f, 1f);
-                var x = Mathf.Lerp(-210f, 210f, phase);
-                _logoShimmer.rectTransform.anchoredPosition = new Vector2(x, 0f);
-            }
 
             // 平滑幕布淡入/淡出
             if (_curtainGroup != null)

@@ -58,19 +58,17 @@ namespace Luna.Combat
             if (Input.GetKeyDown(KeyCode.Q))
                 TryCastSlot(slots, 0);
             else if (Input.GetKeyDown(KeyCode.Alpha1))
-                TryCastSlot(slots, 1);
+                TryCastSlot(slots, 0);
             else if (Input.GetKeyDown(KeyCode.Alpha2))
-                TryCastSlot(slots, 2);
+                TryCastSlot(slots, 1);
             else if (Input.GetKeyDown(KeyCode.Alpha3))
-                TryCastSlot(slots, 3);
+                TryCastSlot(slots, 2);
             else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.R))
-                TryCastSlot(slots, 4);
+                TryCastSlot(slots, 3);
             else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.E))
-                TryCastSlot(slots, 5);
+                TryCastSlot(slots, 4);
             else if (Input.GetKeyDown(KeyCode.Alpha6) || Input.GetKeyDown(KeyCode.F))
-                TryCastSlot(slots, 6);
-            else if (Input.GetKeyDown(KeyCode.Alpha7) || Input.GetKeyDown(KeyCode.G))
-                TryCastSlot(slots, 7);
+                TryCastSlot(slots, 5);
             else if (!pointerOverUi && Input.GetMouseButtonDown(0) && Cursor.lockState == CursorLockMode.Locked)
                 TryCastSlot(slots, 0);
         }
@@ -131,8 +129,8 @@ namespace Luna.Combat
             var isSelfBuff = slotDef != null && slotDef.IsSelfBuff;
             var isRanged = !isSelfBuff &&
                            (HeroCatalog.IsArcherSkill(skillId) ||
-                            skillId == 102 || skillId == 104 || skillId == 106 || skillId == 107);
-            var isForwardCone = (skillId == 101 && !isQuickCombo) || skillId == 303;
+                            skillId == 112 || skillId == 116 || skillId == 401 || skillId == 402 || skillId == 403 || skillId == 406);
+            var isForwardCone = skillId == 101 || skillId == 113 || skillId == 303;
             var skillRange = slotDef != null && slotDef.Range > 0.5f
                 ? slotDef.Range
                 : (skEntry != null && skEntry.Range > 0.5f

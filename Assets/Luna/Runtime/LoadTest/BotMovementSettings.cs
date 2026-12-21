@@ -64,6 +64,10 @@ namespace Luna.LoadTest
         public int AoiBotBackoffMaxSameTargetResends = BotResendPolicy.DefaultMaxSameTargetResends;
         public int AoiBotBackoffCapSec = BotResendPolicy.DefaultBackoffCapSec;
         public float AoiBotBackoffTimeoutRatio = BotCongestionGate.DefaultTimeoutRatio;
+        /// <summary>Hunt visible monsters with ReleaseSkillReq (101/102/103) and chase them.</summary>
+        public bool HuntMonsters = true;
+        /// <summary>Automatically send RespawnReq if killed during combat load testing.</summary>
+        public bool AutoRespawn = true;
 
         public BotMovementSettings Clone()
         {
@@ -106,7 +110,9 @@ namespace Luna.LoadTest
                 AoiBotBackoff = AoiBotBackoff,
                 AoiBotBackoffMaxSameTargetResends = AoiBotBackoffMaxSameTargetResends,
                 AoiBotBackoffCapSec = AoiBotBackoffCapSec,
-                AoiBotBackoffTimeoutRatio = AoiBotBackoffTimeoutRatio
+                AoiBotBackoffTimeoutRatio = AoiBotBackoffTimeoutRatio,
+                HuntMonsters = HuntMonsters,
+                AutoRespawn = AutoRespawn
             };
         }
 

@@ -9,7 +9,8 @@ namespace Luna.Protocol
         public const uint MinSupportedProtocolVersion = 1;
         public static readonly string[] ClientCapabilities =
         {
-            "move", "aoi", "mail", "snapshot", "respawn"
+            "move", "aoi", "mail", "snapshot", "respawn",
+            "heroes.six.v1", "skills.six.v1", "heroes.create.v1"
         };
 
         public static bool TryValidate(ServerHelloRsp hello, string expectedSchemaSha256,

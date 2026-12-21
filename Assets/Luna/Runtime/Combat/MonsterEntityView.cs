@@ -49,6 +49,7 @@ namespace Luna.Combat
         float _smoothedAnimSpeed;
         readonly List<PoseSample> _poseBuffer = new List<PoseSample>(16);
 
+        Color _strikeTint = Color.white;
         float _hitFlashUntil;
         float _hitFlashDuration = 0.16f;
         float _hitPunchTime = -10f;
@@ -57,6 +58,7 @@ namespace Luna.Combat
         Vector3 _hitRecoilDir;
         float _attackLungeTime = -10f;
         float _deathTime;
+        bool _floatingModel;
         float _bobPhase;
         float _baseModelScale = 1f;
         float _modelBaseY;
@@ -66,6 +68,7 @@ namespace Luna.Combat
 
         Transform _modelRoot;
         Animator _animator;
+        VaultRegalia _regalia;
         Transform _hpBarAnchor;
         Transform _hitAnchor;
         MonsterVisualEntry _visual;
@@ -94,7 +97,30 @@ namespace Luna.Combat
             go.transform.rotation = Quaternion.Euler(0f, state.Yaw, 0f);
             var view = go.AddComponent<MonsterEntityView>();
             view.Initialize(state, entry, seatedPos);
+            if (go.scene.name == Luna.Player.MoonVault.SceneName)
+            {
+                view.DressVaultMonster();
+                go.AddComponent<VaultSightline>().Bind(view._renderers);
+            }
             return view;
+        }
+
+        internal void VaultBurst(Vector3 center, float radius)
+        {
+            if (_regalia && IsBoss) _regalia.Erupt(center,radius);
+        }
+
+        void DressVaultMonster()
+        {
+            if (!Application.isPlaying || !_hasPrefabModel || _instanceMats.Count != 1 || !_instanceMats[0]) return;
+            var prefab = _visual.Prefab.name;
+            if (prefab != (IsBoss ? "LunaBossFootman" : "LunaSlime")) return;
+            var shader = Resources.Load<Shader>("VaultSightline");
+            if (!shader || !shader.isSupported) return;
+            _baseColors[0] = Color.white;
+            _baseEmissions[0] = Color.black;
+            _regalia = gameObject.AddComponent<VaultRegalia>();
+            _regalia.Bind(this,_modelRoot,_instanceMats[0],shader,_renderers);
         }
 
         void Initialize(RemoteEntityState state, MonsterVisualEntry entry, Vector3 seatedPos)
@@ -111,6 +137,8 @@ namespace Luna.Combat
             _hasTargetPose = true;
             _bobPhase = (MonsterId % 17UL) * 0.45f;
 
+            // 模型在创建后固定。缓存浮空类型，避免逐帧跨引擎读取预制件名称。
+            _floatingModel = !_visual.Prefab || _visual.Prefab.name.Contains("HoverBot");
             BuildVisualModel();
             EnsureClickCollider();
             BuildAuraAndReticle();
@@ -364,9 +392,30 @@ namespace Luna.Combat
             cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
         }
 
+        Light _auraLight;
+        float _auraIntensity;
+
+        internal void UpdateAuraLight(Vector3 eye)
+        {
+            if (!_auraLight) return;
+            // 仅淡出远处的装饰点光。脚环、选中标记、受击与技能预警均保留。
+            float dist2 = (transform.position - eye).sqrMagnitude;
+            float gain = 1f - Mathf.InverseLerp(22f * 22f, 34f * 34f, dist2);
+            bool lit = gain > 0;
+            if (_auraLight.enabled != lit) _auraLight.enabled = lit;
+            if (lit && !Mathf.Approximately(_auraLight.intensity, gain * _auraIntensity))
+                _auraLight.intensity = gain * _auraIntensity;
+        }
+
         void BuildAuraAndReticle()
         {
             _auraObj = CombatVfxFactory.CreateMonsterAura(transform, TemplateId, _baseModelScale, _visual.TintColor);
+            if (_auraObj && gameObject.scene.name == "TerrainDemoScene" &&
+                SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize <= 4096)
+            {
+                _auraLight = _auraObj.GetComponentInChildren<Light>();
+                if (_auraLight) _auraIntensity = _auraLight.intensity;
+            }
             var reticleRadius = IsBoss ? 2.85f : (IsElite ? 2.35f : Mathf.Clamp(0.75f * _baseModelScale, 1.15f, 1.85f));
             _selectionRing = CombatVfxFactory.CreateTargetReticle(transform, reticleRadius);
         }
@@ -392,6 +441,14 @@ namespace Luna.Combat
                     r.sharedMaterial = mat;
             }
             return part;
+        }
+
+        // 运行时材质由怪物视图持有。装备和半透明遮挡组件只借用它，不随换装单独释放。
+        void OnDestroy()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var instance in _instanceMats)
+                if (instance) Destroy(instance);
         }
 
         void CacheAndTintRenderers(GameObject root)
@@ -592,9 +649,12 @@ namespace Luna.Combat
 
         public void TriggerHitFlash(Vector3 attackerPos, bool isCrit, bool isHeavy)
         {
+            _strikeTint = isCrit ? new Color(1f,.62f,.17f) :
+                (isHeavy ? new Color(1f,.82f,.49f) : new Color(.68f,.89f,1f));
             _hitFlashDuration = isCrit ? 0.20f : (isHeavy ? 0.16f : 0.13f);
             _hitFlashUntil = Time.unscaledTime + _hitFlashDuration;
             _hitPunchTime = Time.unscaledTime;
+            if (_regalia) _regalia.Impact(attackerPos,isCrit || isHeavy);
             _hitPunchStrength = isCrit ? 1.55f : (isHeavy ? 1.22f : 1.0f);
             _hitRollSign = -_hitRollSign;
             if (attackerPos.sqrMagnitude > 0.01f)
@@ -622,6 +682,7 @@ namespace Luna.Combat
 
         public void TriggerAttack()
         {
+            if (_regalia) _regalia.Strike();
             _attackLungeTime = Time.unscaledTime;
             if (!TrySetAnimatorTrigger(_visual.AttackTrigger))
                 TrySetAnimatorTrigger("Attack");
@@ -629,9 +690,10 @@ namespace Luna.Combat
                 AudioSource.PlayClipAtPoint(_visual.AttackSfx, HitWorldPosition, 0.75f);
         }
 
-        public void TriggerCast()
+        public void TriggerCast(ActiveTelegraphState warning = null)
         {
-            _attackLungeTime = Time.unscaledTime;
+            if (_regalia && warning != null) _regalia.Windup(warning);
+            else _attackLungeTime = Time.unscaledTime;
             if (!TrySetAnimatorTrigger(_visual.CastTrigger))
                 TrySetAnimatorTrigger(_visual.AttackTrigger);
             if (_visual.AttackSfx != null && Application.isPlaying)
@@ -640,6 +702,8 @@ namespace Luna.Combat
 
         public void TriggerDeath()
         {
+            // 同一次死亡可能先到 AOI 状态，再到伤害回调。复活会清除此标记。
+            if (IsDead) return;
             IsDead = true;
             _deathTime = Time.unscaledTime;
             SetSelected(false);
@@ -681,65 +745,47 @@ namespace Luna.Combat
             WakeUpAnimatorDefaults();
         }
 
+        // 每帧查询 GetParameter 会在托管堆创建参数对象。控制器被替换时才重建索引。
+        RuntimeAnimatorController _indexedController;
+        readonly Dictionary<string, AnimatorControllerParameterType> _parameters =
+            new Dictionary<string, AnimatorControllerParameterType>(StringComparer.Ordinal);
+
+        bool HasParameter(string param, AnimatorControllerParameterType expected)
+        {
+            if (!_animator || string.IsNullOrEmpty(param)) return false;
+            var controller = _animator.runtimeAnimatorController;
+            if (!controller) return false;
+            if (_indexedController != controller)
+            {
+                _parameters.Clear();
+                foreach (var entry in _animator.parameters)
+                    _parameters[entry.name] = entry.type;
+                _indexedController = controller;
+            }
+            return _parameters.TryGetValue(param, out var type) && type == expected;
+        }
+
         bool TrySetAnimatorTrigger(string param)
         {
-            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
-                return false;
-            for (var i = 0; i < _animator.parameterCount; i++)
-            {
-                var p = _animator.GetParameter(i);
-                if (p.type == AnimatorControllerParameterType.Trigger && p.name == param)
-                {
-                    _animator.SetTrigger(param);
-                    return true;
-                }
-            }
-            return false;
+            if (!HasParameter(param, AnimatorControllerParameterType.Trigger)) return false;
+            _animator.SetTrigger(param);
+            return true;
         }
 
         bool TrySetAnimatorBool(string param, bool val)
         {
-            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
-                return false;
-            for (var i = 0; i < _animator.parameterCount; i++)
-            {
-                var p = _animator.GetParameter(i);
-                if (p.type == AnimatorControllerParameterType.Bool && p.name == param)
-                {
-                    _animator.SetBool(param, val);
-                    return true;
-                }
-            }
-            return false;
+            if (!HasAnimatorBool(param)) return false;
+            _animator.SetBool(param, val);
+            return true;
         }
 
         void TrySetAnimatorFloat(string param, float val)
         {
-            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
-                return;
-            for (var i = 0; i < _animator.parameterCount; i++)
-            {
-                var p = _animator.GetParameter(i);
-                if (p.type == AnimatorControllerParameterType.Float && p.name == param)
-                {
-                    _animator.SetFloat(param, val);
-                    return;
-                }
-            }
+            if (HasParameter(param, AnimatorControllerParameterType.Float))
+                _animator.SetFloat(param, val);
         }
 
-        bool HasAnimatorBool(string param)
-        {
-            if (_animator == null || _animator.runtimeAnimatorController == null || string.IsNullOrEmpty(param))
-                return false;
-            for (var i = 0; i < _animator.parameterCount; i++)
-            {
-                var p = _animator.GetParameter(i);
-                if (p.type == AnimatorControllerParameterType.Bool && p.name == param)
-                    return true;
-            }
-            return false;
-        }
+        bool HasAnimatorBool(string param) => HasParameter(param, AnimatorControllerParameterType.Bool);
 
         void Update()
         {
@@ -834,14 +880,22 @@ namespace Luna.Combat
             speed = extra < MaxCoastSec ? last.Vel.magnitude * decel : 0f;
         }
 
+        // 怪物的 Update 在主线程逐个执行，同一帧共享地形列表，下一帧重新取活动地形。
+        static readonly List<Terrain> terrains = new List<Terrain>(8);
+        static int terrainFrame = -1;
+
         static float SampleTerrainY(float x, float z, float fallbackY)
         {
-            var terrains = Terrain.activeTerrains;
-            if (terrains != null && terrains.Length > 0)
+            if (terrainFrame != Time.frameCount)
+            {
+                Terrain.GetActiveTerrains(terrains);
+                terrainFrame = Time.frameCount;
+            }
+            if (terrains.Count > 0)
             {
                 var best = float.NegativeInfinity;
                 var found = false;
-                for (var i = 0; i < terrains.Length; i++)
+                for (var i = 0; i < terrains.Count; i++)
                 {
                     var terrain = terrains[i];
                     if (terrain == null || terrain.terrainData == null)
@@ -889,13 +943,20 @@ namespace Luna.Combat
             }
 
             var now = Time.unscaledTime;
-            var isFloatingModel = _visual.Prefab == null || _visual.Prefab.name.Contains("HoverBot");
+            var isFloatingModel = _floatingModel;
             var bob = isFloatingModel
                 ? Mathf.Sin(now * (IsBoss ? 2.1f : 2.9f) + _bobPhase) * (IsBoss ? 0.16f : 0.11f)
                 : 0f;
             var localOffset = new Vector3(0f, _modelBaseY + bob, 0f);
             var scaleMul = Vector3.one;
             var pitchLean = isFloatingModel ? Mathf.Clamp(moveSpeed * 2.2f, 0f, 12f) : 0f;
+
+            // 蓄力只抬起上身。攻击推送到达后再出手，不预判伤害或移动实体根节点。
+            if (_regalia && _regalia.Power > 0)
+            {
+                pitchLean -= 11f * _regalia.Power;
+                localOffset.y += .14f * _regalia.Power;
+            }
 
             // Attack forward lunge & brief power flare
             var atkElapsed = now - _attackLungeTime;
@@ -905,7 +966,12 @@ namespace Luna.Combat
                     ? Mathf.Lerp(0f, 1f, atkElapsed / 0.10f)
                     : Mathf.Lerp(1f, 0f, (atkElapsed - 0.10f) / 0.22f);
                 localOffset += Vector3.forward * (lunge * (IsBoss ? 1.3f : 0.85f));
-                scaleMul *= (1f + lunge * 0.12f);
+                if (_regalia && !IsBoss)
+                {
+                    localOffset.y += .44f * Mathf.Sin(atkElapsed * Mathf.PI / .32f);
+                    scaleMul = new Vector3(1-.13f*lunge,1+.20f*lunge,1+.12f*lunge);
+                }
+                else scaleMul *= (1f + lunge * (_regalia ? .035f : .12f));
                 pitchLean += lunge * 16f;
             }
 
@@ -930,7 +996,7 @@ namespace Luna.Combat
                 }
 
                 // Elastic squash on impact -> brief vertical rebound
-                var squash = Mathf.Min(0.32f, punch * 0.24f);
+                var squash = Mathf.Min(0.32f, punch * 0.24f) * (_regalia && IsBoss ? .23f : 1f);
                 scaleMul = new Vector3(
                     scaleMul.x * (1f + squash),
                     scaleMul.y * (1f - squash * 0.85f),
@@ -971,9 +1037,10 @@ namespace Luna.Combat
 
                 if (flashRem > 0f)
                 {
-                    // Crisp white-gold hit flash without triggering bloom overexposure
-                    targetCol = Color.Lerp(targetCol, new Color(1f, 0.98f, 0.90f), flashRem * 0.92f);
-                    targetEmiss = Color.Lerp(targetEmiss, new Color(1.0f, 0.92f, 0.72f) * 1.35f, flashRem);
+                    // 起手短白闪，随后按实际命中类型回落，保留怪物原有的状态色。
+                    var glint = Color.Lerp(_strikeTint, Color.white, .28f * Mathf.InverseLerp(.68f, 1, flashRem));
+                    targetCol = Color.Lerp(targetCol, glint, flashRem * .32f);
+                    targetEmiss = Color.Lerp(targetEmiss, glint * .14f, flashRem * flashRem);
                 }
 
                 CombatVfxFactory.SetMaterialColor(mat, targetCol);

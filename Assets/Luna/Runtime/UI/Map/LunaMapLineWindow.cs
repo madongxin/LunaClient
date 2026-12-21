@@ -120,7 +120,7 @@ namespace Luna.UI
             LunaUiFactory.SetAnchorTopLeft(_queueText.rectTransform, 300f, -364f, 356f, 28f);
 
             // 底部副本 / 主世界操作按钮
-            _dungeonBtn = LunaUiFactory.CreateButton(win, "DungeonToggleBtn", "进 入 秘 境 副 本",
+            _dungeonBtn = LunaUiFactory.CreateButton(win, "DungeonToggleBtn", "月轮圣殿 · 2102",
                 LunaTheme.Part.Primary, new Vector2(220f, 40f), OnDungeonButtonClicked, 15);
             LunaUiFactory.SetAnchorBottomLeft(_dungeonBtn.GetComponent<RectTransform>(), 300f, 18f, 220f, 40f);
             _dungeonBtnLabel = _dungeonBtn.GetComponentInChildren<Text>();
@@ -158,24 +158,37 @@ namespace Luna.UI
             _nextPollAt = Time.unscaledTime + 4f;
         }
 
-        void OnDungeonButtonClicked()
+        internal static void OnDungeonButtonClicked()
         {
             var client = LunaClient.Instance;
-            if (client == null || !client.IsOnMap)
+            if (client == null || !client.IsOnMap || client.IsBusy) return;
+            if (client.Session.IsDead)
+            {
+                LunaUiPopup.ShowToast("请复活后再切换地图");
                 return;
-            if (client.IsDungeon)
-            {
-                LunaUiPopup.ShowToast("正在返回主世界...");
-                _ = client.EnterMapAsync(0, 0);
             }
-            else
-            {
-                LunaUiPopup.ShowConfirm("进入秘境副本", "确定离开当前野外分线并进入独立副本空间？", () =>
+            bool leaving = client.IsDungeon;
+            var source = client.Session.MapInstanceId;
+            LunaUiPopup.ShowMapTransferConfirm(leaving ? "返回大世界" : "月轮圣殿 · 2102",
+                leaving ? "离开当前副本，返回野外地图 1002？" : "可单人进入，无需寻找传送门。\n确认离开当前地图，挑战遗迹守卫？",
+                async () =>
                 {
-                    LunaUiPopup.ShowToast("正在开启秘境副本...");
-                    _ = client.EnterDungeonAsync();
-                });
-            }
+                    if (client == null || client.IsBusy || !client.IsOnMap || client.Session.IsDead ||
+                        client.Session.MapInstanceId != source || client.IsDungeon != leaving) return;
+                    if (IsOpen) Instance.SetOpen(false);
+                    try
+                    {
+                        LunaUiPopup.ShowToast(leaving ? "正在返回大世界…" : "正在进入月轮圣殿…");
+                        if (leaving) await client.SwitchPublicMapAsync(Luna.Map.HelloMapCatalog.LineTemplateId);
+                        else await client.EnterDungeonAsync();
+                        if (client != null && client.IsDungeon == leaving && !string.IsNullOrEmpty(client.LastErrorUi))
+                            LunaUiPopup.ShowError("切换地图失败", client.LastErrorUi);
+                    }
+                    catch (System.Exception ex)
+                    {
+                        LunaUiPopup.ShowError("切换地图失败", ex.Message);
+                    }
+                }, leaving ? "返回大世界" : "进入副本");
         }
 
         void Update()
@@ -200,7 +213,7 @@ namespace Luna.UI
                 return;
 
             var lines = client.Lines;
-            _dungeonBtnLabel.text = client.IsDungeon ? "返 回 主 世 界" : "进 入 秘 境 副 本";
+            _dungeonBtnLabel.text = client.IsDungeon ? "返 回 主 世 界" : "月轮圣殿 · 2102";
             LunaTheme.ApplyButton(_dungeonBtn, client.IsDungeon ? LunaTheme.Part.Danger : LunaTheme.Part.Primary);
 
             _queueText.text = lines.QueuePosition > 0

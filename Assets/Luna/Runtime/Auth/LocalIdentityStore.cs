@@ -13,6 +13,22 @@ namespace Luna.Auth
 
     public static class LocalIdentityStore
     {
+        // 数字登录账号与角色 PlayerId 独立。这里不保存密码、登录票据或游客标识。
+        const string LastAccountKey = "Luna.LastPasswordAccount";
+
+        public static string LastAccount()
+        {
+            var value = PlayerPrefs.GetString(LastAccountKey, "");
+            return ulong.TryParse(value, out var id) && id != 0 ? id.ToString() : "";
+        }
+
+        public static void RememberAccount(ulong account)
+        {
+            if (account == 0 || LastAccount() == account.ToString()) return;
+            PlayerPrefs.SetString(LastAccountKey, account.ToString());
+            PlayerPrefs.Save();
+        }
+
         const string DeviceKey = "Luna.DeviceId";
         const string PlayerKey = "Luna.PlayerId";
         const string NameKey = "Luna.DisplayName";

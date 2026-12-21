@@ -53,10 +53,15 @@ namespace Luna.UI
         Image _targetOrnament;
         Text _targetNameText;
         Image _targetHpFill;
+        Image _targetTrail;
         Text _targetHpText;
         Text _targetBuffText;
         GameObject _telegraphBanner;
         Text _telegraphText;
+        Image _castProgress;
+        Text _bossNotice;
+        float _noticeUntil;
+        int _bossQuarter;
         ulong _lastTargetId;
         int _lastTargetHp = -1;
         int _lastTargetMaxHp = -1;
@@ -66,7 +71,8 @@ namespace Luna.UI
         // 右上地图/分线与功能栏
         Text _mapTitleText;
         Text _mapLineText;
-        string _lastMapSummary = "";
+        Button _vaultButton;
+        Text _vaultLabel;
         Text _friendBadgeText;
         GameObject _friendBadgeObj;
         Text _mailBadgeText;
@@ -97,7 +103,7 @@ namespace Luna.UI
             public bool LastLackMp;
             public bool LastDead;
         }
-        readonly SkillSlotWidgets[] _skillSlots = new SkillSlotWidgets[8];
+        readonly SkillSlotWidgets[] _skillSlots = new SkillSlotWidgets[6];
         ProfessionKind _boundProfession = ProfessionKind.Unknown;
         HeroSkillSlot _hoveredSkillSlot;
         Text _castErrorText;
@@ -218,8 +224,8 @@ namespace Luna.UI
             _targetFrameBg = _targetFrame.GetComponent<Image>();
 
             _targetOrnament = LunaUiFactory.CreateSpriteImage(_targetFrame, "BossOrnament",
-                LunaTheme.Skin?.ornamentHorizontal, false);
-            LunaUiFactory.SetAnchorTopCenter(_targetOrnament.rectTransform, 0f, 12f, 260f, 16f);
+                LunaTheme.Skin?.iconMedallion, false);
+            LunaUiFactory.SetAnchorTopLeft(_targetOrnament.rectTransform, 16, -4, 36, 36);
             _targetOrnament.preserveAspect = true;
             _targetOrnament.enabled = false;
 
@@ -235,6 +241,13 @@ namespace Luna.UI
             bar.anchoredPosition = new Vector2(0f, -38f);
             bar.sizeDelta = new Vector2(-36f, 22f);
 
+            // 金色残影位于实时血量下方，切换目标或回血时立即对齐。
+            _targetTrail = LunaUiFactory.CreateSpriteImage(bar, "DamageTrail", _targetHpFill.sprite, false);
+            _targetTrail.rectTransform.SetAsFirstSibling();
+            LunaUiFactory.Stretch(_targetTrail.rectTransform, 3, 3, 3, 3);
+            _targetTrail.type = Image.Type.Filled;
+            _targetTrail.fillMethod = Image.FillMethod.Horizontal;
+            _targetTrail.color = LunaTheme.Gold;
             _targetBuffText = LunaUiFactory.CreateText(_targetFrame, "TargetBuffs", "", 12, FontStyle.Bold,
                 TextAnchor.MiddleCenter, LunaTheme.Azure);
             LunaUiFactory.SetAnchorBottomCenter(_targetBuffText.rectTransform, 0f, -20f, 380f, 20f);
@@ -245,6 +258,20 @@ namespace Luna.UI
             var teleRect = LunaUiFactory.CreatePanel(parent, "TelegraphBanner", LunaTheme.Part.LabelCrimson,
                 new Vector2(360f, 34f), raycast: false);
             LunaUiFactory.SetAnchorTopCenter(teleRect, 0f, -118f, 360f, 34f);
+            _castProgress = new GameObject("CastProgress", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            _castProgress.transform.SetParent(teleRect, false);
+            _castProgress.sprite = _targetHpFill.sprite;
+            _castProgress.type = Image.Type.Filled;
+            _castProgress.fillMethod = Image.FillMethod.Horizontal;
+            _castProgress.color = new Color(1f,.82f,.26f);
+            _castProgress.raycastTarget = false;
+            LunaUiFactory.SetAnchorTopCenter(_castProgress.rectTransform, 0, -28, 322, 3);
+            _bossNotice = LunaUiFactory.CreateText(parent, "BossFocus", "", 18, FontStyle.Bold,
+                TextAnchor.MiddleCenter, LunaTheme.Gold);
+            _bossNotice.raycastTarget = false;
+            _bossNotice.gameObject.AddComponent<Outline>().effectColor = new Color(.12f,.06f,.11f,.95f);
+            LunaUiFactory.SetAnchorTopCenter(_bossNotice.rectTransform, 0,-120,370,32);
+            _bossNotice.gameObject.SetActive(false);
             _telegraphBanner = teleRect.gameObject;
             _telegraphText = LunaUiFactory.CreateText(teleRect, "TeleText", "", 14, FontStyle.Bold,
                 TextAnchor.MiddleCenter, LunaTheme.Gold);
@@ -255,30 +282,44 @@ namespace Luna.UI
         void BuildTopRightMapAndMenu(Transform parent)
         {
             // 右上地图与分线面板（点击打开分线/副本/小地图窗口）
-            var mapPanel = LunaUiFactory.CreatePanel(parent, "MapSummaryPanel", LunaTheme.Part.PanelEmeraldSmall,
-                new Vector2(266f, 74f), raycast: true);
-            LunaUiFactory.SetAnchorTopRight(mapPanel, -18f, -16f, 266f, 74f);
+            var mapPanel = LunaUiFactory.CreatePanel(parent, "MapSummaryPanel", LunaTheme.Part.Window,
+                new Vector2(320, 206), true);
+            LunaUiFactory.SetAnchorTopRight(mapPanel, -18, -16, 320, 206);
             var mapBtn = mapPanel.gameObject.AddComponent<Button>();
-            mapBtn.transition = Selectable.Transition.ColorTint;
             mapBtn.onClick.AddListener(() => LunaMapLineWindow.Toggle());
-            mapPanel.gameObject.AddComponent<LunaUiButtonFeedback>();
+            var feedback = mapPanel.gameObject.AddComponent<LunaUiButtonFeedback>();
+            feedback.HoverScale = 1.01f;
 
-            var compass = LunaUiFactory.CreateSpriteImage(mapPanel, "Compass", LunaTheme.Skin?.iconCompass, false);
-            LunaUiFactory.SetAnchorTopLeft(compass.rectTransform, 14f, -17f, 38f, 38f);
-            compass.preserveAspect = true;
+            var radar = new GameObject("AoiRadar", typeof(RectTransform), typeof(CanvasRenderer));
+            radar.transform.SetParent(mapPanel, false);
+            _radar = radar.AddComponent<LunaRadar>();
+            _radar.raycastTarget = false;
+            LunaUiFactory.SetAnchorTopLeft(_radar.rectTransform, 12, -43, 144, 144);
+            _mapTitleText = LunaUiFactory.CreateText(mapPanel, "MapTitle", "地图同步中", 17,
+                FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Gold);
+            LunaUiFactory.SetAnchorTopCenter(_mapTitleText.rectTransform, 0, -13, 292, 26);
+            Text Info(string name, int y, Color color)
+            {
+                var txt = LunaUiFactory.CreateText(mapPanel,name,"",14,FontStyle.Bold,TextAnchor.MiddleLeft,color);
+                LunaUiFactory.SetAnchorTopLeft(txt.rectTransform,164,-y,146,24);
+                return txt;
+            }
+            _mapLineText = Info("LineInfo", 44, LunaTheme.Ink);
+            _nearPlayers = Info("Players", 72, LunaTheme.Azure);
+            _nearMonsters = Info("Monsters", 97, LunaTheme.Crimson);
+            _tracking = Info("Tracking", 125, LunaTheme.Gold);
+            Info("MapAction", 158, LunaTheme.InkMuted).text = "地图与分线  ›";
 
-            _mapTitleText = LunaUiFactory.CreateText(mapPanel, "MapTitle", "翠绿原野", 15, FontStyle.Bold,
-                TextAnchor.MiddleLeft, LunaTheme.Gold);
-            LunaUiFactory.SetAnchorTopLeft(_mapTitleText.rectTransform, 60f, -12f, 194f, 24f);
-
-            _mapLineText = LunaUiFactory.CreateText(mapPanel, "LineInfo", "分线 1 · 点击切换", 12, FontStyle.Normal,
-                TextAnchor.MiddleLeft, LunaTheme.Ink);
-            LunaUiFactory.SetAnchorTopLeft(_mapLineText.rectTransform, 60f, -38f, 194f, 22f);
+            // 独立于地图面板，防止点击快捷入口时同时打开分线窗口。
+            _vaultButton = LunaUiFactory.CreateButton(parent, "MoonVaultGate", "月轮圣殿 · 2102",
+                LunaTheme.Part.Primary, new Vector2(250,54), LunaMapLineWindow.OnDungeonButtonClicked, 20);
+            LunaUiFactory.SetAnchorTopRight(_vaultButton.GetComponent<RectTransform>(),-53,-228,250,54);
+            _vaultLabel = _vaultButton.GetComponentInChildren<Text>();
 
             // 右侧系统快捷菜单栏（全部接入真实业务窗口，无假按钮）
             var menuBar = LunaUiFactory.CreatePanel(parent, "SystemMenuBar", LunaTheme.Part.LabelWood,
-                new Vector2(450f, 54f), raycast: true);
-            LunaUiFactory.SetAnchorBottomRight(menuBar, -18f, 18f, 450f, 54f);
+                new Vector2(490f, 64f), raycast: true);
+            LunaUiFactory.SetAnchorBottomRight(menuBar, -18f, 18f, 490f, 64f);
 
             var hlg = menuBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(8, 8, 6, 6);
@@ -296,9 +337,38 @@ namespace Luna.UI
                 out _, out _);
             CreateMenuButton(menuBar, "分线", LunaTheme.Skin?.iconMap, () => LunaMapLineWindow.Toggle(),
                 out _, out _);
-            CreateMenuButton(menuBar, "换角色", null, () =>
+            CreateMenuButton(menuBar, "换角色", LunaTheme.Skin?.iconSilhouetteHuman, () =>
                 LunaUiPopup.ShowConfirm("切换角色", "退出当前角色并返回营地？需要重新验证账号。",
-                    () => CharacterSelectLoginFlow.Instance?.RequestReturnToCamp(), "返回营地"), out _, out _);
+                    ReturnToCamp, "返回营地"), out _, out _);
+        }
+
+        bool _leavingDungeon;
+
+        async void ReturnToCamp()
+        {
+            if (CharacterSelectLoginFlow.Instance != null)
+            {
+                CharacterSelectLoginFlow.Instance.RequestReturnToCamp();
+                return;
+            }
+
+            // FPS 副本没有营地控制器。只在正式登出获确认后加载营地所在场景。
+            var client = LunaClient.Instance;
+            if (_leavingDungeon || client == null || !client.IsDungeon || client.IsBusy) return;
+            _leavingDungeon = true;
+            try
+            {
+                var result = await client.LogoutAsync();
+                if (result.AuthorityOk)
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(Luna.Map.HelloMapCatalog.LineScene);
+                else
+                    LunaUiPopup.ShowError("退出未确认", "服务器尚未确认登出，请检查连接后重新登录。");
+            }
+            catch (System.Exception ex)
+            {
+                LunaUiPopup.ShowError("退出失败", ex.Message);
+            }
+            finally { _leavingDungeon = false; }
         }
 
         Button CreateMenuButton(Transform parent, string label, Sprite iconSprite, System.Action onClick,
@@ -310,16 +380,16 @@ namespace Luna.UI
             if (iconSprite != null)
             {
                 var ic = LunaUiFactory.CreateSpriteImage(btn.transform, "Icon", iconSprite, false);
-                LunaUiFactory.SetAnchorTopLeft(ic.rectTransform, 6f, -9f, 22f, 22f);
+                LunaUiFactory.SetAnchorTopLeft(ic.rectTransform, 7f, -12f, 28f, 28f);
                 ic.preserveAspect = true;
             }
             var txt = btn.GetComponentInChildren<Text>();
             if (txt != null)
             {
                 txt.text = label;
-                txt.fontSize = 13;
+                txt.fontSize = 15;
                 txt.alignment = iconSprite != null ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
-                LunaUiFactory.Stretch(txt.rectTransform, 6f, 2f, 7f, 2f);
+                LunaUiFactory.Stretch(txt.rectTransform, 6f, 2f, 10f, 2f);
             }
 
             // 未读/待处理小红点角标
@@ -354,8 +424,8 @@ namespace Luna.UI
         void BuildBottomSkillBar(Transform parent)
         {
             var barPanel = LunaUiFactory.CreatePanel(parent, "SkillBarPanel", LunaTheme.Part.Window,
-                new Vector2(732f, 104f), raycast: true);
-            LunaUiFactory.SetAnchorBottomCenter(barPanel, 0f, 14f, 732f, 104f);
+                new Vector2(578f, 104f), raycast: true);
+            LunaUiFactory.SetAnchorBottomCenter(barPanel, 0f, 14f, 578f, 104f);
 
             // 施法失败/状态提示条（技能栏正上方）
             _castErrorText = LunaUiFactory.CreateText(parent, "CastErrorText", "", 15, FontStyle.Bold,
@@ -388,10 +458,13 @@ namespace Luna.UI
                 var rawImg = rawGo.GetComponent<RawImage>();
                 rawImg.raycastTarget = false;
 
-                // 剑士 FANTASTIC UI 奇幻武器/符文图标（Image）
+                rawImg.enabled = false;
+
+                // 等角色技能绑定后再显示对应纹理，避免首帧白块。
                 var fallbackImg = LunaUiFactory.CreateSpriteImage(slotGo.transform, "FantasyIcon", null, false);
                 LunaUiFactory.Stretch(fallbackImg.rectTransform, 10f, 18f, 10f, 8f);
                 fallbackImg.preserveAspect = true;
+                fallbackImg.enabled = false;
 
                 // 蓝量不足蓝暗遮罩
                 var mpOverlay = new GameObject("LackMp", typeof(RectTransform), typeof(Image));
@@ -487,12 +560,12 @@ namespace Luna.UI
             _deathOverlay.GetComponent<Image>().color = new Color(0.10f, 0.01f, 0.01f, 0.62f);
 
             var win = LunaUiFactory.CreateWindowFrame(_deathOverlay.transform, "DeathWindow", "你 已 阵 亡",
-                new Vector2(430f, 230f), onClose: null, out var title);
+                new Vector2(430f, 350f), onClose: null, out var title);
             title.color = LunaTheme.Crimson;
 
             var body = LunaUiFactory.CreatePanel(win, "DeathBody", LunaTheme.Part.PanelParchment,
-                new Vector2(376f, 82f), raycast: false);
-            LunaUiFactory.SetAnchorTopCenter(body, 0f, -74f, 376f, 82f);
+                new Vector2(376f, 134f), raycast: false);
+            LunaUiFactory.SetAnchorTopCenter(body, 0f, -94f, 376f, 134f);
 
             _deathCountdownText = LunaUiFactory.CreateText(body, "Countdown", "3.0 秒后自动复活...",
                 16, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.InkDark, addShadow: false);
@@ -520,9 +593,9 @@ namespace Luna.UI
         {
             if (slot == null)
                 return ("", "", "");
-            var rangeTxt = slot.IsSelfBuff ? "自身增益" : $"射程 {slot.Range:0}m";
+            var rangeTxt = slot.IsSelfBuff ? "自身增益" : $"射程 {slot.Range:0.#}m";
             var costTxt = slot.MpCost > 0 ? $"消耗 {slot.MpCost} MP" : "无蓝耗";
-            var cdTxt = "";
+            var cdTxt = $"  |  冷却 {slot.Cooldown:0.##}s";
             var client = LunaClient.Instance;
             if (client?.Combat != null)
             {
@@ -598,6 +671,8 @@ namespace Luna.UI
                 _hurtFlashImage.color = new Color(0.85f, 0.08f, 0.08f, alpha);
         }
 
+        readonly System.Text.StringBuilder _buffLabel = new System.Text.StringBuilder(64);
+
         void UpdatePlayerUnit(LunaClient client)
         {
             var attrs = client.Session.Attributes;
@@ -646,7 +721,8 @@ namespace Luna.UI
                 _lastPlayerName = pname;
                 var def = HeroCatalog.Get(heroId);
                 _playerNameText.text = $"{pname}  ·  {def.ProfessionName}";
-                var portraitTex = CharacterSelectLoginFlow.LoadHeroPortrait(def);
+                var portraitTex = LunaIllustrations.Portrait(def, out var faceUv);
+                _playerPortraitRaw.uvRect = faceUv;
                 _playerPortraitRaw.texture = portraitTex;
                 _playerPortraitRaw.enabled = portraitTex != null;
                 _playerPortraitIcon.enabled = portraitTex == null;
@@ -658,7 +734,7 @@ namespace Luna.UI
             var buffStr = "";
             if (client.Combat.State.EntityBuffs.TryGetValue(client.Session.PlayerId, out var buffs) && buffs.Count > 0)
             {
-                var sb = new System.Text.StringBuilder(64);
+                var sb = _buffLabel.Clear();
                 for (var i = 0; i < buffs.Count; i++)
                 {
                     var rem = Mathf.Max(0f, buffs[i].ExpireUnscaledTime - Time.unscaledTime);
@@ -673,6 +749,63 @@ namespace Luna.UI
                 _lastSelfBuffText = buffStr;
                 _selfBuffText.text = buffStr;
             }
+        }
+
+        void StyleTarget(bool boss, bool elite, string displayName)
+        {
+            _bossQuarter = -1;
+            _noticeUntil = boss ? Time.unscaledTime + 2f : 0f;
+            if (boss) _bossNotice.text = $"◆   锁定首领   ·   {displayName}   ◆";
+            // 普通 / 精英 / 首领三级视觉分化
+            if (boss)
+            {
+                _targetFrame.sizeDelta = new Vector2(574f, 82f);
+                LunaTheme.Apply(_targetFrameBg, LunaTheme.Part.Window);
+                LunaTheme.Apply(_targetHpFill, LunaTheme.Part.BarBoss, Image.Type.Filled);
+                _targetOrnament.enabled = true;
+                _targetNameText.color = new Color(1f, 0.72f, 0.24f);
+                _targetNameText.text = $"[首领] {displayName}";
+            }
+            else if (elite)
+            {
+                _targetFrame.sizeDelta = new Vector2(410f, 82f);
+                LunaTheme.Apply(_targetFrameBg, LunaTheme.Part.Window);
+                LunaTheme.Apply(_targetHpFill, LunaTheme.Part.BarBoss, Image.Type.Filled);
+                _targetOrnament.enabled = false;
+                _targetNameText.color = LunaTheme.Gold;
+                _targetNameText.text = $"[精英] {displayName}";
+            }
+            else
+            {
+                _targetFrame.sizeDelta = new Vector2(360f, 76f);
+                LunaTheme.Apply(_targetFrameBg, LunaTheme.Part.PanelRunestone);
+                LunaTheme.Apply(_targetHpFill, LunaTheme.Part.BarHp, Image.Type.Filled);
+                _targetOrnament.enabled = false;
+                _targetNameText.color = LunaTheme.Ink;
+                _targetNameText.text = displayName;
+            }
+            _targetNameText.fontSize = boss ? 20 : 16;
+            if (boss) _targetHpFill.color = new Color32(234, 53, 80, 255);
+            _targetHpFill.type = Image.Type.Filled;
+            _targetHpFill.fillMethod = Image.FillMethod.Horizontal;
+        }
+
+        void ShowTargetHealth(float fraction)
+        {
+            // 仅描述已观测血量，不推断转阶段、狂暴或任务进度。
+            if (_lastTargetIsBoss)
+            {
+                var quarter = Mathf.CeilToInt(fraction * 4f);
+                if (_bossQuarter > quarter && quarter > 0)
+                {
+                    _bossNotice.text = $"◆   首领生命值降至 {quarter * 25}% 以下   ◆";
+                    _noticeUntil = Time.unscaledTime + 1.6f;
+                }
+                if (quarter <= 0) _noticeUntil = 0;
+                if (_bossQuarter < 0 || quarter < _bossQuarter) _bossQuarter = quarter;
+            }
+            _targetHpFill.fillAmount = fraction;
+            _targetTrail.fillAmount = Mathf.Max(fraction, _targetTrail.fillAmount - Mathf.Min(.05f, Time.unscaledDeltaTime) * .65f);
         }
 
         void UpdateTargetUnit(LunaClient client)
@@ -696,41 +829,13 @@ namespace Luna.UI
                     _lastTargetIsBoss = mv.IsBoss;
                     _lastTargetIsElite = mv.IsElite;
 
-                    // 普通 / 精英 / 首领三级视觉分化
-                    if (mv.IsBoss)
-                    {
-                        _targetFrame.sizeDelta = new Vector2(520f, 90f);
-                        LunaTheme.Apply(_targetFrameBg, LunaTheme.Part.Window);
-                        LunaTheme.Apply(_targetHpFill, LunaTheme.Part.BarBoss, Image.Type.Filled);
-                        _targetOrnament.enabled = true;
-                        _targetNameText.color = new Color(1f, 0.72f, 0.24f);
-                        _targetNameText.text = $"[首领] {mv.DisplayName}";
-                    }
-                    else if (mv.IsElite)
-                    {
-                        _targetFrame.sizeDelta = new Vector2(410f, 82f);
-                        LunaTheme.Apply(_targetFrameBg, LunaTheme.Part.Window);
-                        LunaTheme.Apply(_targetHpFill, LunaTheme.Part.BarBoss, Image.Type.Filled);
-                        _targetOrnament.enabled = false;
-                        _targetNameText.color = LunaTheme.Gold;
-                        _targetNameText.text = $"[精英] {mv.DisplayName}";
-                    }
-                    else
-                    {
-                        _targetFrame.sizeDelta = new Vector2(360f, 76f);
-                        LunaTheme.Apply(_targetFrameBg, LunaTheme.Part.PanelRunestone);
-                        LunaTheme.Apply(_targetHpFill, LunaTheme.Part.BarHp, Image.Type.Filled);
-                        _targetOrnament.enabled = false;
-                        _targetNameText.color = LunaTheme.Ink;
-                        _targetNameText.text = mv.DisplayName;
-                    }
-                    _targetHpFill.type = Image.Type.Filled;
-                    _targetHpFill.fillMethod = Image.FillMethod.Horizontal;
+                    StyleTarget(mv.IsBoss, mv.IsElite, mv.DisplayName);
+                    _targetTrail.fillAmount = 0;
                 }
 
                 var curHp = Mathf.CeilToInt(Mathf.Max(0f, mv.Hp));
                 var maxHp = Mathf.CeilToInt(Mathf.Max(1f, mv.MaxHp));
-                _targetHpFill.fillAmount = Mathf.Clamp01(mv.Hp / Mathf.Max(1f, mv.MaxHp));
+                ShowTargetHealth(Mathf.Clamp01(mv.Hp / Mathf.Max(1f, mv.MaxHp)));
                 if (curHp != _lastTargetHp || maxHp != _lastTargetMaxHp)
                 {
                     _lastTargetHp = curHp;
@@ -740,7 +845,7 @@ namespace Luna.UI
 
                 if (client.Combat.State.EntityBuffs.TryGetValue(tid, out var tbuffs) && tbuffs.Count > 0)
                 {
-                    var sb = new System.Text.StringBuilder(48);
+                    var sb = _buffLabel.Clear();
                     for (var i = 0; i < tbuffs.Count; i++)
                     {
                         if (i > 0) sb.Append(" · ");
@@ -756,19 +861,35 @@ namespace Luna.UI
 
             // Boss Telegraph 预警横幅
             var list = client.Combat.State.Telegraphs;
+            var duration = 0f;
             var soonest = float.MaxValue;
             var now = Time.unscaledTime;
             for (var i = 0; i < list.Count; i++)
             {
                 var rem = list[i].TriggerAt - now;
                 if (rem > 0f && rem < soonest)
+                {
                     soonest = rem;
+                    duration = list[i].TriggerAt - list[i].StartAt;
+                }
             }
-            if (soonest < float.MaxValue)
+            ShowCastWarning(soonest, duration);
+        }
+
+        void ShowCastWarning(float soonest, float duration)
+        {
+            var casting = soonest < float.MaxValue;
+            var left = _noticeUntil - Time.unscaledTime;
+            var show = !casting && left > 0 && _targetFrame.gameObject.activeSelf;
+            if (_bossNotice.gameObject.activeSelf != show) _bossNotice.gameObject.SetActive(show);
+            if (show) _bossNotice.canvasRenderer.SetAlpha(Mathf.Clamp01(left * 4f));
+            if (casting)
             {
+                _castProgress.fillAmount = 1f - Mathf.Clamp01(soonest / Mathf.Max(duration,.01f));
+                _telegraphText.color = soonest < .8f ? Color.white : LunaTheme.Gold;
                 if (!_telegraphBanner.activeSelf)
                     _telegraphBanner.SetActive(true);
-                _telegraphText.text = $"首领强力范围攻击即将爆发 ({soonest:0.0}s) — 速离红圈！";
+                _telegraphText.text = $"范围攻击   ·   {soonest:0.0} 秒后爆发   ·   离开红圈";
             }
             else if (_telegraphBanner.activeSelf)
             {
@@ -776,18 +897,35 @@ namespace Luna.UI
             }
         }
 
+        LunaRadar _radar;
+        Text _nearPlayers, _nearMonsters, _tracking;
+        float _nextRadar;
+
+        void UpdateTracking(bool located, uint queuePosition, bool ready)
+        {
+            _nearPlayers.text = located ? $"◆  玩家   {_radar.Players}" : "等待坐标同步";
+            _nearMonsters.text = located ? $"◆  怪物   {_radar.Monsters}" : "";
+            _tracking.text = queuePosition > 0 ?
+                (ready ? "分线已就绪" : $"分线排队  #{queuePosition}") :
+                _radar.TargetMeters >= 0 ? $"锁定目标  {_radar.TargetMeters} m" : "未锁定目标";
+        }
+
         void UpdateMapAndBadges(LunaClient client)
         {
-            var mapName = client.IsDungeon ? "秘境副本" : $"翠绿原野 (地图 {client.Session.MapTemplateId})";
-            var lineInfo = client.IsDungeon
-                ? "副本独立空间 · 点击管理"
-                : $"分线 {Mathf.Max(1, (int)client.Lines.LineNo)}  ·  人数 {client.Lines.Occupancy}/{client.Lines.EffectiveSplitAt}";
-            var summary = mapName + "|" + lineInfo;
-            if (summary != _lastMapSummary)
+            // 和战斗渲染解耦，10 Hz 更新雷达，不发送额外查询。
+            if (Time.unscaledTime >= _nextRadar)
             {
-                _lastMapSummary = summary;
-                _mapTitleText.text = mapName;
-                _mapLineText.text = lineInfo;
+                _nextRadar = Time.unscaledTime + .1f;
+                var binder = client.GetComponent<LunaWorldBinder>();
+                var self = Vector3.zero;
+                bool located = binder && binder.TryLocalPosition(out self);
+                _radar.Refresh(client.Aoi, located, self, _lastTargetId);
+                _vaultLabel.text = client.IsDungeon ? "返回大世界" : "月轮圣殿 · 2102";
+                _mapTitleText.text = (client.IsDungeon ? "月轮圣殿" : "野外地图") +
+                    $"  {client.Session.MapTemplateId}   ·   60 m";
+                _mapLineText.text = client.IsDungeon ? "副本独立空间" :
+                    $"分线 {Mathf.Max(1, (int)client.Lines.LineNo)}  ·  {client.Lines.Occupancy} 人";
+                UpdateTracking(located, client.Lines.QueuePosition, client.Lines.QueueReady);
             }
 
             var friendPending = client.Friends != null ? client.Friends.RequestBadge : 0;
@@ -811,10 +949,23 @@ namespace Luna.UI
 
         }
 
+        // 只保留上次显示的行引用。固定长度队列滚动时也要识别内容变化。
+        readonly List<string> _shownLines = new List<string>(6);
+        bool _feedInitialized;
+
         void UpdateFeed(LunaClient client)
         {
             var feed = client.Combat.State.RecentFeed;
-            var snap = feed.Count > 0 ? string.Join("\n", feed) : "已进入冒险世界，按 [Tab] 锁定怪物，[Q/1-7] 施放技能";
+            if (_feedInitialized && feed.Count == _shownLines.Count)
+            {
+                int i = 0;
+                while (i < feed.Count && _shownLines[i] == feed[i]) ++i;
+                if (i == feed.Count) return;
+            }
+            _feedInitialized = true;
+            _shownLines.Clear();
+            _shownLines.AddRange(feed);
+            var snap = feed.Count > 0 ? string.Join("\n", feed) : "已进入冒险世界，按 [Tab] 锁定怪物，[Q/1-6] 施放技能";
             if (snap != _lastFeedSnapshot)
             {
                 _lastFeedSnapshot = snap;
@@ -840,7 +991,8 @@ namespace Luna.UI
                     w.MpText.text = s.MpCost > 0 ? s.MpCost + "MP" : "";
                     w.LastCdTenths = -1;
 
-                    var customTex = LoadSkillIcon(s.IconResourcePath);
+                    var customTex = LunaIllustrations.Skill(s, i, out var uv) ?? LoadSkillIcon(s.IconResourcePath);
+                    w.CustomIconRaw.uvRect = uv;
                     if (customTex != null)
                     {
                         w.CustomIconRaw.texture = customTex;
@@ -874,7 +1026,7 @@ namespace Luna.UI
                 {
                     w.CooldownRadial.enabled = true;
                     // 估算归一化径向遮罩比例（短 CD 按 3s，长 CD 按 12s 平滑扫掠）
-                    var denom = s.SkillId == 101u || s.SkillId == 301u ? 1.2f : 8f;
+                    var denom = Mathf.Max(.01f, s.Cooldown);
                     w.CooldownRadial.fillAmount = Mathf.Clamp01(rem / denom);
                     if (cdTenths != w.LastCdTenths)
                         w.CdText.text = (cdTenths / 10f).ToString("0.0");
@@ -970,8 +1122,13 @@ namespace Luna.UI
 
         void UpdateDeathOverlay(LunaClient client)
         {
+            bool canTransfer = !client.IsBusy && !client.Session.IsDead;
+            if (_vaultButton && _vaultButton.interactable != canTransfer)
+                _vaultButton.interactable = canTransfer;
             if (client.Session.IsDead)
             {
+                // 先丢弃旧确认，再显示复活层。复活后由玩家重新选择，不重放切图。
+                LunaUiPopup.CancelMapTransfer();
                 if (_deadSinceAt < 0f)
                 {
                     _deadSinceAt = Time.unscaledTime;
@@ -980,7 +1137,10 @@ namespace Luna.UI
                         _respawnBtn.interactable = true;
                 }
                 if (!_deathOverlay.activeSelf)
+                {
+                    _deathOverlay.transform.SetAsLastSibling();
                     _deathOverlay.SetActive(true);
+                }
 
                 var rem = Mathf.Max(0f, 3.0f - (Time.unscaledTime - _deadSinceAt));
                 if (rem <= 0.05f && !_autoRespawnSent)

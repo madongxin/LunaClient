@@ -30,6 +30,43 @@ namespace Luna.Combat
         public CombatVisualCatalog Catalog => _catalog ?? (_catalog = CombatVisualCatalog.LoadOrDefault());
         public float PlayerHurtFlashUntil { get; private set; }
 
+        // 合成音效要在主线程创建 AudioClip。营地阶段分帧填充已有缓存，战斗仍可按需取用。
+        System.Collections.IEnumerator Start()
+        {
+            yield return null;
+            for (uint id = 101; id <= 107; id++)
+            {
+                ProceduralCombatSfx.GetCastClip(id);
+                yield return null;
+            }
+            ProceduralCombatSfx.GetCastClip(101,true);
+            yield return null;
+            ProceduralCombatSfx.GetImpactClip(102);
+            yield return null;
+            ProceduralCombatSfx.GetImpactClip(104);
+            yield return null;
+            // 各音色独立缓存，避免第一次暴击、击杀和首领施法时同步合成 PCM。
+            foreach (uint skill in new uint[] { 2001, 2101, 2102 })
+            {
+                ProceduralCombatSfx.GetCastClip(skill);
+                yield return null;
+            }
+            ProceduralCombatSfx.GetImpactClip(2001);
+            yield return null;
+            ProceduralCombatSfx.GetHitClip(false, true);
+            yield return null;
+            foreach (bool critical in new[] { false, true })
+            {
+                ProceduralCombatSfx.GetHitClip(critical, false);
+                yield return null;
+                for (int tone = 0; tone < 4; tone++)
+                {
+                    ProceduralCombatSfx.HeroContact(tone == 1, tone == 2, tone == 3, critical);
+                    yield return null;
+                }
+            }
+        }
+
         void OnEnable()
         {
             Instance = this;
@@ -96,6 +133,11 @@ namespace Luna.Combat
                 ClearAllViews();
                 client.Combat?.ResetForMapChange();
             }
+            if (_lastMapInstanceId != client.Session.MapInstanceId)
+            {
+                var attrs = client.Session.Attributes;
+                CombatEffectPool.WarmScene(HeroCatalog.ResolveProfession(attrs.HeroId, attrs.ProfessionId));
+            }
             _lastMapInstanceId = client.Session.MapInstanceId;
 
             client.Combat?.State.PruneExpired();
@@ -103,6 +145,57 @@ namespace Luna.Combat
             SyncMonsters(client);
             SyncTelegraphs(client);
         }
+
+#if ENABLE_MONO && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        // Windows Mono 首次执行会同步编译方法。分帧请求编译入口，不调用技能、不构造请求或消耗序号。
+        static bool codeReady;
+        static void PrepareEntry(System.Delegate entry)
+        {
+            // 仅要求 Mono 解析托管入口，不保存或调用原生指针。
+            var method = entry.Method;
+            method.MethodHandle.GetFunctionPointer();
+            // async 方法的主体由编译器生成的状态机执行。只读取元数据，绝不推进状态机。
+            var state = System.Attribute.GetCustomAttribute(method,
+                typeof(System.Runtime.CompilerServices.StateMachineAttribute))
+                as System.Runtime.CompilerServices.StateMachineAttribute;
+            var step = state?.StateMachineType.GetMethod("MoveNext", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            if (step != null) step.MethodHandle.GetFunctionPointer();
+        }
+
+        System.Collections.IEnumerator PrepareCombatCode(PlayerCombatController controller,
+            HeroCombatAnimator hero, CombatClient combat)
+        {
+            yield return null;
+            if (!controller || !hero) yield break;
+            PrepareEntry((System.Action<uint, bool>)controller.TryCastSkill);
+            yield return null;
+            if (!hero) yield break;
+            PrepareEntry((System.Action<uint, bool, Vector3, float, bool, CombatVisualCatalog, bool>)hero.PlaySkillChoreography);
+            yield return null;
+            PrepareEntry((System.Func<uint, ulong, Vector3, float, System.Threading.CancellationToken,
+                System.Threading.Tasks.Task<ReleaseSkillRsp>>)combat.CastSkillAsync);
+            yield return null;
+            PrepareEntry((System.Action<CombatSkillCastPush>)OnSkillCast);
+            yield return null;
+            PrepareEntry((System.Action<CombatDamagePush>)OnDamage);
+            yield return null;
+            PrepareEntry((System.Action<CombatBuffPush>)OnBuff);
+            yield return null;
+            PrepareEntry((System.Action<CombatLootPush>)OnLoot);
+            yield return null;
+            PrepareEntry((System.Func<ulong, string>)CombatClient.FormatItemName);
+            foreach (var view in _monsters.Values)
+            {
+                if (!view) continue;
+                PrepareEntry((System.Action)view.TriggerDeath);
+                break;
+            }
+            codeReady = true;
+        }
+#endif
+
+        Transform _preparedPawn;
 
         void SyncLocalHeroState(LunaClient client)
         {
@@ -112,6 +205,21 @@ namespace Luna.Combat
                 return;
             var heroAnim = pawn.GetComponent<HeroCombatAnimator>()
                            ?? pawn.gameObject.AddComponent<HeroCombatAnimator>();
+            // 在本地模型绑定后准备骨骼、动态网格和材质，不播放动作或预发技能。
+            if (pawn != _preparedPawn)
+            {
+                if (!pawn.TryGetComponent<HeroStrikeAccent>(out var accent))
+                    accent = pawn.gameObject.AddComponent<HeroStrikeAccent>();
+                var attrs = client.Session.Attributes;
+                var profession = HeroCatalog.ResolveProfession(attrs.HeroId, attrs.ProfessionId);
+                if (profession == ProfessionKind.Warrior)
+                    accent.PrepareShape(101, false, false);
+#if ENABLE_MONO && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                if (!codeReady && PlayerCombatController.Instance != null && client.Combat != null)
+                    StartCoroutine(PrepareCombatCode(PlayerCombatController.Instance, heroAnim, client.Combat));
+#endif
+                _preparedPawn = pawn;
+            }
             heroAnim.SyncDeadState(client.Session.IsDead);
         }
 
@@ -144,9 +252,13 @@ namespace Luna.Combat
         void SyncMonsters(LunaClient client)
         {
             var selectedId = client.Combat != null ? client.Combat.State.SelectedTargetId : 0UL;
+            var camera = Camera.main;
+            var eye = camera ? camera.transform.position : Vector3.zero;
             var entityBuffs = client.Combat?.State.EntityBuffs;
             _seenIds.Clear();
 
+            // 一轮同步内共享地形列表，避免为每只怪物重复分配 Terrain 数组。
+            var tiles = ActiveTiles();
             foreach (var kv in client.Aoi.Entities)
             {
                 var ent = kv.Value;
@@ -157,11 +269,19 @@ namespace Luna.Combat
                     id = kv.Key;
                 _seenIds.Add(id);
 
-                var seated = SeatOnGround(new Vector3(ent.X, ent.Y, ent.Z));
+                var seated = SeatOnGround(new Vector3(ent.X, ent.Y, ent.Z),tiles);
                 if (!_monsters.TryGetValue(id, out var view) || view == null)
                 {
                     view = MonsterEntityView.Spawn(ent, Catalog, seated);
                     _monsters[id] = view;
+                    // 怪物进入本地视野后才准备它的反馈资源。同种预制件不按怪物数量重复排队。
+                    var visual = Catalog.FindMonster(view.TemplateId);
+                    if (visual != null)
+                    {
+                        var pool = CombatEffectPool.Current;
+                        pool.Prepare(visual.HitVfxPrefab, 3);
+                        pool.Prepare(visual.DeathVfxPrefab);
+                    }
                 }
                 else
                 {
@@ -170,6 +290,7 @@ namespace Luna.Combat
 
                 view.SetSelected(selectedId == id);
 
+                if (camera) view.UpdateAuraLight(eye);
                 var hasFrost = false;
                 var hasBurn = false;
                 if (entityBuffs != null && entityBuffs.TryGetValue(id, out var buffs))
@@ -201,12 +322,16 @@ namespace Luna.Combat
             }
         }
 
+        readonly HashSet<ulong> _activeWarnings = new HashSet<ulong>();
+        readonly List<ulong> _expiredWarnings = new List<ulong>();
+
         void SyncTelegraphs(LunaClient client)
         {
             if (client.Combat == null)
                 return;
             var list = client.Combat.State.Telegraphs;
-            var activeIds = new HashSet<ulong>();
+            var activeIds = _activeWarnings;
+            activeIds.Clear();
             for (var i = 0; i < list.Count; i++)
             {
                 var t = list[i];
@@ -227,7 +352,8 @@ namespace Luna.Combat
                 }
             }
 
-            var toRemove = new List<ulong>();
+            var toRemove = _expiredWarnings;
+            toRemove.Clear();
             foreach (var kv in _telegraphDisks)
             {
                 if (!activeIds.Contains(kv.Key))
@@ -246,7 +372,10 @@ namespace Luna.Combat
             if (push == null)
                 return;
             if (TryGetMonster(push.CasterId, out var mview))
-                mview.TriggerCast();
+            {
+                var warnings = _hookedCombat?.State.Telegraphs;
+                mview.TriggerCast(warnings?.Find(t => t.TelegraphId == push.TelegraphId));
+            }
             if (Catalog.BossWarningSfx != null)
             {
                 var pos = SeatOnGround(new Vector3(push.CenterX, 0f, push.CenterZ));
@@ -454,6 +583,8 @@ namespace Luna.Combat
                 case 2001: // Boss FlameShock detonation
                 {
                     var radius = skillVis != null && skillVis.Radius > 0.5f ? skillVis.Radius : 4.5f;
+                    if (push.CasterType == 1 && TryGetMonster(push.CasterId, out var guardian))
+                        guardian.VaultBurst(targetGround,radius);
                     CombatVfxFactory.SpawnBossFlameShock(targetGround, radius, skillVis?.ImpactVfxPrefab);
                     CombatCameraFeedback.AddTrauma(0.55f);
                     break;
@@ -475,6 +606,21 @@ namespace Luna.Combat
                     break;
                 }
             }
+        }
+
+        float _contactAt = -1f;
+        uint _contactSkill;
+        int _contactRank;
+
+        // 每个目标仍独立结算表现，同一技能短时间命中多个目标时只突出最强的一声。
+        bool PlayContact(uint skill, int rank)
+        {
+            var now = Time.unscaledTime;
+            if (skill == _contactSkill && now-_contactAt < .065f && rank <= _contactRank) return false;
+            _contactSkill = skill;
+            _contactAt = now;
+            _contactRank = rank;
+            return true;
         }
 
         void OnDamage(CombatDamagePush push)
@@ -508,19 +654,32 @@ namespace Luna.Combat
                     ? skVis.QuickHitVfxPrefab
                     : skVis?.HitVfxPrefab;
 
-                var hitColor = push.SkillId == 102
+                var hitColor = push.SkillId == 402 || push.SkillId == 404
                     ? new Color(0.35f, 0.88f, 1.0f)
                     : (skVis != null ? skVis.AccentColor : Color.white);
                 // Always spawn crisp directional hit sparks + ring (and tamed CFXR hit prefab) for unmistakable impact!
                 CombatVfxFactory.SpawnHitImpact(mview.HitWorldPosition, hitColor,
                     push.IsCrit || push.TargetKilled, hitPrefab);
 
-                var hitClip = ProceduralCombatSfx.GetHitClip(push.IsCrit, push.TargetKilled)
+                var localContact = isLocalAttacker && push.Damage > 0;
+                var hitClip = localContact && !push.TargetKilled
+                    ? ProceduralCombatSfx.HeroContact(isHeavySkill,push.SkillId == 102 || push.SkillId == 305,
+                        push.SkillId >= 301 && push.SkillId <= 307,push.IsCrit)
+                    : ProceduralCombatSfx.GetHitClip(push.IsCrit, push.TargetKilled)
                               ?? skVis?.HitSfx;
-                if (hitClip != null)
+                var admitted = !localContact || PlayContact(push.SkillId,push.TargetKilled ? 3 : push.IsCrit ? 2 : 1);
+                if (localContact && admitted)
+                {
+                    var pawn = client.GetComponent<LunaWorldBinder>()?.LocalPawn;
+                    if (pawn && pawn.GetComponentInChildren<Luna.Gallery.LiveHero>()?.Contact(
+                        push.SkillId,push.IsCrit,push.TargetKilled)==true)
+                        hitClip = null;
+                }
+                if (hitClip != null && admitted)
                 {
                     CombatVfxFactory.PlayPitchedClip(hitClip, mview.HitWorldPosition,
-                        push.TargetKilled ? 0.98f : (push.IsCrit ? 0.90f : 0.72f),
+                        localContact ? (push.TargetKilled ? .78f : push.IsCrit ? .74f : .62f) :
+                            push.TargetKilled ? 0.98f : (push.IsCrit ? 0.90f : 0.72f),
                         push.IsCrit ? 0.88f : 0.93f,
                         push.IsCrit ? 1.04f : 1.12f);
                 }
@@ -649,14 +808,24 @@ namespace Luna.Combat
             return Vector3.zero;
         }
 
-        static Vector3 SeatOnGround(Vector3 pos)
+        // 仅在主线程同步采样时借用列表。每次重新获取地形，避免切图沿用旧地块。
+        static readonly List<Terrain> terrainBuffer = new List<Terrain>(16);
+
+        static List<Terrain> ActiveTiles()
         {
-            var terrains = Terrain.activeTerrains;
-            if (terrains != null && terrains.Length > 0)
+            Terrain.GetActiveTerrains(terrainBuffer);
+            return terrainBuffer;
+        }
+
+        static Vector3 SeatOnGround(Vector3 pos) => SeatOnGround(pos,ActiveTiles());
+
+        static Vector3 SeatOnGround(Vector3 pos, List<Terrain> terrains)
+        {
+            if (terrains != null && terrains.Count > 0)
             {
                 var best = float.NegativeInfinity;
                 var found = false;
-                for (var i = 0; i < terrains.Length; i++)
+                for (var i = 0; i < terrains.Count; i++)
                 {
                     var terrain = terrains[i];
                     if (terrain == null || terrain.terrainData == null)

@@ -21,6 +21,8 @@ namespace Luna.Combat
         Quaternion _appliedRotOffset = Quaternion.identity;
         bool _hasAppliedRot;
 
+        float _lastImpulse = -1f;
+        float _lastStrength;
         Vector3 _kickVelocity;
         float _kickRemaining;
         float _kickDuration = 0.14f;
@@ -51,21 +53,22 @@ namespace Luna.Combat
             if (_instance == null)
                 return;
 
-            if (trauma > 0f)
-                _instance._trauma = Mathf.Clamp01(_instance._trauma + Mathf.Clamp01(trauma));
-
-            if (hitWorldDir.sqrMagnitude > 0.001f)
+            // 同一轮多目标命中不累加视角偏移，保留原有顿帧请求和时间控制。
+            var now = Time.unscaledTime;
+            bool grouped = now - _instance._lastImpulse < .06f;
+            if (!grouped || trauma > _instance._lastStrength)
             {
-                var dir = hitWorldDir.normalized;
-                var mag = Mathf.Clamp(0.18f + trauma * 0.42f, 0.16f, 0.55f);
-                _instance._kickVelocity = dir * mag;
-                _instance._kickDuration = 0.13f;
-                _instance._kickRemaining = _instance._kickDuration;
-            }
-
-            if (Mathf.Abs(fovKickDeg) > 0.01f)
-            {
-                _instance._fovKick = Mathf.Clamp(_instance._fovKick + fovKickDeg, -4.5f, 3.5f);
+                _instance._lastImpulse = now;
+                _instance._lastStrength = trauma;
+                _instance._trauma = Mathf.Clamp(Mathf.Max(trauma,_instance._trauma),0,.65f);
+                if (hitWorldDir.sqrMagnitude > .001f)
+                {
+                    _instance._kickVelocity = hitWorldDir.normalized * Mathf.Clamp(.085f+trauma*.38f,.09f,.32f);
+                    _instance._kickDuration = .115f+trauma*.13f;
+                    _instance._kickRemaining = _instance._kickDuration;
+                }
+                if (Mathf.Abs(fovKickDeg) > .01f)
+                    _instance._fovKick = Mathf.Clamp(fovKickDeg,-2.8f,2.3f);
             }
 
             if (hitStopSec > 0.004f)
@@ -178,7 +181,10 @@ namespace Luna.Combat
             {
                 var kt = Mathf.Clamp01(_kickRemaining / Mathf.Max(0.02f, _kickDuration));
                 // Fast snap-out followed by smooth elastic return
-                var curve = Mathf.Sin(kt * Mathf.PI);
+                // 冲击提前到前段，末段平滑归位，避免多目标命中叠成持续抖动。
+                var phase = 1-kt;
+                var curve = Mathf.Sin(phase*5.6f)*kt*kt*1.63f;
+                rollDeg += Vector3.Dot(transform.right,_kickVelocity)*curve*1.6f;
                 posOffset += _kickVelocity * curve;
                 _kickRemaining = Mathf.Max(0f, _kickRemaining - udt);
             }

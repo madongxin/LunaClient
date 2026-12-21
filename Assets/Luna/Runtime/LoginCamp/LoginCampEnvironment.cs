@@ -11,7 +11,7 @@ namespace Luna.LoginCamp
     /// - Layer 3 中景：马蹄形环抱松林（严格避让中心营地与镜头视线，中后方留出宏大月光山谷走廊）
     /// - Layer 4 远景：垂直渐变深蓝夜空穹顶、环形山纹理巨型明月与三层月晕、柔圆闪烁星空、缓动云带、剪影群山与带锥顶/暖窗的远处奇幻城堡
     /// </summary>
-    public sealed class LoginCampEnvironment : MonoBehaviour
+    public sealed partial class LoginCampEnvironment : MonoBehaviour
     {
         public Vector3 CampFireLocalPos { get; private set; } = new Vector3(0.10f, 0f, 1.65f);
         public Vector3 LanternLightLocalPos { get; private set; } = new Vector3(3.85f, 2.30f, -2.25f);
@@ -23,30 +23,36 @@ namespace Luna.LoginCamp
         readonly List<Texture2D> _createdTextures = new List<Texture2D>(8);
         readonly List<Renderer> _castleWindowRenderers = new List<Renderer>(12);
         Transform _moonGroup;
+        Texture2D _panorama;
         Material _fireCoreMat;
         Material _lanternGlassMat;
         Shader _litShader;
         Shader _unlitShader;
+        Shader _softShader;
         Texture2D _softGlowTex;
         Texture2D _woodTex;
         Texture2D _canvasTex;
 
-        public void Build(LoginCampConfig cfg)
+        public void Build(LoginCampConfig cfg) => Build(cfg, Resources.Load<Texture2D>("LunaMoonrise"));
+
+        internal void Build(LoginCampConfig cfg, Texture2D panorama)
         {
             _litShader = Shader.Find("Universal Render Pipeline/Lit")
                          ?? Shader.Find("Standard");
             _unlitShader = Shader.Find("Universal Render Pipeline/Unlit")
                            ?? Shader.Find("Unlit/Color");
 
+            _softShader = Resources.Load<Shader>("CampSoft");
             _softGlowTex = CreateRadialGlowTexture(64);
             _woodTex = CreateWoodGrainTexture(128);
             _canvasTex = CreateCanvasWeaveTexture(128);
 
             BuildGroundTerrain();
-            BuildNightSkyAndMoon();
-            BuildDistantMountainsAndCastle();
+            BuildNightSkyAndMoon(panorama);
+            if (!_panorama) BuildDistantMountainsAndCastle();
             BuildCampfireAndProps(cfg);
             BuildForestAndFoliage(cfg);
+            BuildCampDetails();
             BuildAtmosphericParticles(cfg);
         }
 
@@ -111,6 +117,7 @@ namespace Luna.LoginCamp
 
         Material MakeUnlitMat(Color color, bool transparent = false, Texture2D mainTex = null, bool additive = false)
         {
+            if (transparent) return MakeSoftMaterial(color, mainTex, additive, additive ? 3050 : 3000);
             var mat = new Material(_unlitShader);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
@@ -118,16 +125,6 @@ namespace Luna.LoginCamp
             {
                 if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
                 if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", mainTex);
-            }
-            if (transparent)
-            {
-                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", additive ? 2f : 0f);
-                mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                mat.SetInt("_DstBlend", (int)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
-                mat.SetInt("_ZWrite", 0);
-                mat.renderQueue = additive ? 3050 : 3000;
-                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             }
             mat.enableInstancing = true;
             _createdMaterials.Add(mat);
@@ -179,17 +176,74 @@ namespace Luna.LoginCamp
             mesh.RecalculateBounds();
             _createdMeshes.Add(mesh);
 
-            var groundTex = CreateCampGroundTexture(512, size);
+            var groundTex = CreateCampGroundTexture(768, size);
             var go = new GameObject("Ground");
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = MakeLitMat(Color.white, smoothness: 0.08f, mainTex: groundTex);
+            mr.sharedMaterial = MakeLitMat(new Color(.73f, .81f, .94f), smoothness: .04f, mainTex: groundTex);
             mr.shadowCastingMode = ShadowCastingMode.Off;
             mr.receiveShadows = true;
         }
 
-        void BuildNightSkyAndMoon()
+        // 营地专用星纹，共用环境材质与纹理的释放流程，不改战斗锁定圈。
+        public GameObject CreateHeroSeal(Transform parent)
+        {
+            const int size = 384;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true) { name = "CampStarSeal" };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+            {
+                float u = (x + .5f) * 2 / size - 1;
+                float v = (y + .5f) * 2 / size - 1;
+                float radius = Mathf.Sqrt(u * u + v * v);
+                float angle = Mathf.Atan2(u, v);
+                float rim = Mathf.Clamp01(1 - Mathf.Abs(radius - .84f) * 72);
+                float inner = Mathf.Clamp01(1 - Mathf.Abs(radius - .72f) * 95);
+                float facet = Mathf.Abs(Mathf.Sin(6 * angle)) * .17f + Mathf.Abs(radius - .78f);
+                float star = Mathf.Clamp01(1 - facet * 9);
+                float halo = .21f * Mathf.Clamp01(1 - Mathf.Abs(radius - .78f) * 4.8f);
+                pixels[y * size + x] = new Color(1, .83f, .45f,
+                    Mathf.Clamp01(halo + rim + inner * .8f + star));
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(true, true);
+            _createdTextures.Add(tex);
+            var root = new GameObject("StarSeal");
+            root.transform.SetParent(parent, false);
+            CreatePrimitive("Filigree", PrimitiveType.Quad, root.transform, Vector3.zero,
+                Quaternion.Euler(90, 0, 0), new Vector3(2.2f, 2.2f, 1),
+                MakeUnlitMat(Color.white, true, tex, true), false);
+
+            var motes = root.AddComponent<ParticleSystem>();
+            motes.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = motes.main;
+            main.useUnscaledTime = true;
+            main.maxParticles = 20;
+            main.startLifetime = 1.2f;
+            main.startSize = new ParticleSystem.MinMaxCurve(.035f, .085f);
+            var emission = motes.emission;
+            emission.rateOverTime = 10;
+            var shape = motes.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.rotation = new Vector3(-90, 0, 0);
+            shape.radius = .87f;
+            shape.radiusThickness = .12f;
+            main.startSpeed = 0;
+            var velocity = motes.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.y = .64f;
+            var fade = motes.sizeOverLifetime;
+            fade.enabled = true;
+            fade.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 1, 1, 0));
+            motes.GetComponent<ParticleSystemRenderer>().sharedMaterial =
+                MakeParticleSoftMat(new Color(1, .81f, .39f, .87f));
+            motes.Play();
+            return root;
+        }
+
+        void BuildNightSkyAndMoon(Texture2D panorama)
         {
             var skyRoot = new GameObject("SkyAndMoon").transform;
             skyRoot.SetParent(transform, false);
@@ -219,6 +273,22 @@ namespace Luna.LoginCamp
             skyMr.sharedMaterial = MakeUnlitMat(Color.white, transparent: false, mainTex: skyTex);
             skyMr.shadowCastingMode = ShadowCastingMode.Off;
             skyMr.receiveShadows = false;
+
+            // 远景固定在世界坐标，镜头推近时保留营火、树梢和城堡之间的视差。
+            _panorama = panorama;
+            if (_panorama)
+            {
+                CreatePrimitive("MoonriseValley", PrimitiveType.Quad, skyRoot,
+                    new Vector3(1.6f, .2f, -35f), Quaternion.Euler(0, 180, 0),
+                    new Vector3(125f, 52f, 1f), MakeUnlitMat(Color.white, false, _panorama), false);
+                // 山脚处以柔边薄雾连接实景与远处林线，无需开启全屏后处理。
+                var mist = MakeUnlitMat(new Color(.32f, .55f, .91f, .33f), true, _softGlowTex);
+                for (int i = -2; i <= 2; i++)
+                    CreatePrimitive("ValleyMist", PrimitiveType.Quad, skyRoot,
+                        new Vector3(i * 10, .8f + .35f * Mathf.Cos(i * 3f), -14 + i % 2),
+                        Quaternion.Euler(0, 180, 0), new Vector3(31, 5.4f, 1), mist, false);
+                return;
+            }
 
             // 2. 巨型手绘质感明月与柔和月晕（位于构图左上方夜空，所有大景镜头清晰可见）
             _moonGroup = new GameObject("MoonGroup").transform;
@@ -873,16 +943,16 @@ namespace Luna.LoginCamp
                     var pathDist = Mathf.Abs(wx - pathCenter);
                     if (wz < 2.5f)
                     {
-                        var pMask = 1f - Mathf.SmoothStep(1.1f, 3.2f, pathDist + (n2 - 0.5f) * 0.9f);
+                        var pMask = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.1f, 3.2f, pathDist + (n2 - 0.5f) * 0.9f));
                         col = Color.Lerp(col, pathDirt * (0.85f + grain * 0.32f), pMask * 0.72f);
                     }
 
                     // 营地中心篝火区泥土与柔边炭火圈（完全无缝贴合，杜绝硬边圆盘）
                     var dFire = Vector2.Distance(new Vector2(wx, wz), new Vector2(CampFireLocalPos.x, CampFireLocalPos.z));
-                    var campMask = 1f - Mathf.SmoothStep(2.0f, 5.4f, dFire + (n1 - 0.5f) * 1.4f);
+                    var campMask = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(2.0f, 5.4f, dFire + (n1 - 0.5f) * 1.4f));
                     col = Color.Lerp(col, campDirt * (0.82f + grain * 0.36f), campMask * 0.78f);
 
-                    var scorchMask = 1f - Mathf.SmoothStep(0.55f, 1.35f, dFire + (n2 - 0.5f) * 0.25f);
+                    var scorchMask = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.55f, 1.35f, dFire + (n2 - 0.5f) * 0.25f));
                     col = Color.Lerp(col, scorch, scorchMask * 0.85f);
 
                     pixels[iy * size + ix] = col;
@@ -1043,48 +1113,16 @@ namespace Luna.LoginCamp
             }
         }
 
-        Material MakeParticleSoftMat(Color tint)
+        // 雾片和粒子共享同一个透明通道。明确使用纹理和顶点透明度，避免构建时裁掉透明变体。
+        Material MakeSoftMaterial(Color tint, Texture2D texture, bool additive, int queue)
         {
-            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                     ?? Shader.Find("Particles/Standard Unlit")
-                     ?? _unlitShader;
-            var mat = new Material(sh);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
-            if (_softGlowTex != null)
-            {
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", _softGlowTex);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", _softGlowTex);
-            }
-            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            mat.SetInt("_DstBlend", (int)BlendMode.One);
-            mat.SetInt("_ZWrite", 0);
-            mat.renderQueue = 3100;
+            var mat = new Material(_softShader) { color = tint, mainTexture = texture, renderQueue = queue };
+            mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
             _createdMaterials.Add(mat);
             return mat;
         }
 
-        Material MakeParticleAlphaMat(Color tint)
-        {
-            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                     ?? Shader.Find("Particles/Standard Unlit")
-                     ?? _unlitShader;
-            var mat = new Material(sh);
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", tint);
-            if (_softGlowTex != null)
-            {
-                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", _softGlowTex);
-                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", _softGlowTex);
-            }
-            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-            mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            mat.SetInt("_ZWrite", 0);
-            mat.renderQueue = 3080;
-            _createdMaterials.Add(mat);
-            return mat;
-        }
+        Material MakeParticleSoftMat(Color tint) => MakeSoftMaterial(tint, _softGlowTex, true, 3100);
+        Material MakeParticleAlphaMat(Color tint) => MakeSoftMaterial(tint, _softGlowTex, false, 3080);
     }
 }

@@ -77,12 +77,73 @@ namespace Luna.LoadTest
         readonly BotPushTracker _push = new BotPushTracker();
         string _loopKind = "无数据";
         SparsePatrolController _sparse;
+        volatile bool _isDead;
+        int _mp = 150;
+        long _nextSkill101Ms;
+        long _nextSkill112Ms;
+        long _nextSkill103Ms;
+        long _lastSkillSentMs;
+        long _lastHuntStepMs;
+        // P1-06: 压测端默认开启连续无目标扩搜（设 LUNA_LOADTEST_EXPAND_HUNT=0 可关闭），
+        // 仅扩大已知存活怪物搜索范围并引导长期无目标机器人回返怪区，不改施法距离和移动步长。
+        static readonly bool ExpandHunt =
+            System.Environment.GetEnvironmentVariable("LUNA_LOADTEST_EXPAND_HUNT") != "0";
+        int _missStreak, _expandedHuntSteps, _expandedHuntHits, _hotspotRoamSteps;
+        long _inWorldAtMs;
+        long _firstCastMs = -1;
+        int _skillInFlight;
+        int _respawnInFlight;
+        int _skillsCast;
+        int _deadSteps, _disabledSteps, _coolingSteps, _noSkillSteps;
+        int _huntSteps, _noTargetSteps, _outOfRangeSteps, _inRangeSteps;
+        int _castAttempts, _castRejected, _castNoBody, _castErrors, _castCancelled;
+
+        // 只记录压测观察值。追击和施法的距离、冷却、选技及重试策略不受统计影响。
+        public const string CombatHeader = "hunt_steps,no_target,out_of_range,in_range,attempts,ok,rejected,no_body,errors,cancelled,in_flight,dead_steps,disabled_steps,throttled_steps,no_skill_steps,expanded_steps,expanded_hits,hotspot_roam_steps,first_cast_ms,known_alive_monsters,move_write_gap_mean_ms,auth_pos_err_mean_m,auth_pos_err_peak_m";
+        public string CombatCsv()
+        {
+            string gapMean = "", errMean = "", errPeak = "";
+            var m = Metrics;
+            if (m != null)
+                m.GetMovementGapAndErrorSummary(out gapMean, out errMean, out errPeak);
+            return string.Join(",", new string[] {
+                Volatile.Read(ref _huntSteps).ToString(),
+                Volatile.Read(ref _noTargetSteps).ToString(),
+                Volatile.Read(ref _outOfRangeSteps).ToString(),
+                Volatile.Read(ref _inRangeSteps).ToString(),
+                Volatile.Read(ref _castAttempts).ToString(),
+                SkillsCast.ToString(),
+                Volatile.Read(ref _castRejected).ToString(),
+                Volatile.Read(ref _castNoBody).ToString(),
+                Volatile.Read(ref _castErrors).ToString(),
+                Volatile.Read(ref _castCancelled).ToString(),
+                Volatile.Read(ref _skillInFlight).ToString(),
+                Volatile.Read(ref _deadSteps).ToString(),
+                Volatile.Read(ref _disabledSteps).ToString(),
+                Volatile.Read(ref _coolingSteps).ToString(),
+                Volatile.Read(ref _noSkillSteps).ToString(),
+                Volatile.Read(ref _expandedHuntSteps).ToString(),
+                Volatile.Read(ref _expandedHuntHits).ToString(),
+                Volatile.Read(ref _hotspotRoamSteps).ToString(),
+                Interlocked.Read(ref _firstCastMs).ToString(),
+                _push.KnownAliveMonsterCount.ToString(),
+                gapMean,
+                errMean,
+                errPeak
+            });
+        }
+        int _monsterKills;
+        int _autoRespawns;
 
         public BotMovementSettings Movement { get; set; } = new BotMovementSettings();
         public BotMovementProfile Profile { get; private set; }
         public BotMovementMetrics Metrics => _clock != null ? _clock.Metrics : null;
         public string LoopKind => _loopKind;
         public BotPushTracker PushTracker => _push;
+        public bool IsDead => _isDead;
+        public int SkillsCast => Volatile.Read(ref _skillsCast);
+        public int MonsterKills => Volatile.Read(ref _monsterKills);
+        public int AutoRespawns => Volatile.Read(ref _autoRespawns);
         public ulong MapInstanceId => _mapInstanceId;
         public uint RealmId { get; private set; }
         public ulong MapTemplateId { get; private set; }
@@ -214,6 +275,7 @@ namespace Luna.LoadTest
                     await RegisterAsync(token).ConfigureAwait(false);
                     await LoginAsync(token).ConfigureAwait(false);
                     await EnterMapAsync(client, token).ConfigureAwait(false);
+                    Interlocked.Exchange(ref _inWorldAtMs, MonotonicMs());
                     InWorld = true;
                     Status = "在线 :" + GatewayPort;
                     _heartbeatTask = HeartbeatLoopAsync(_life.Token);
@@ -538,6 +600,9 @@ namespace Luna.LoadTest
             if (client != null && client.Config != null)
                 RealmId = client.Config.realmId;
             _push.BindInstance(_mapInstanceId, rsp.EnterMap.OwnerEpoch);
+            _push.ObserveEnterMapSnapshot(rsp.EnterMap);
+            _isDead = false;
+            _mp = 150;
             _lastServerSeq = _push.LastAppliedServerSeq;
             _spawn = rsp.EnterMap.SpawnPosition != null
                 ? ProtocolMapper.ToUnity(rsp.EnterMap.SpawnPosition)
@@ -1226,18 +1291,30 @@ namespace Luna.LoadTest
                                 stepDt *= scale;
                         }
                         var maxStep = MoveStepLimit.PlannedMeters(stepDt, settings.WalkSpeed);
-                        var plan = planner.NextAroundHome(_pos, maxStep);
-                        if (!plan.Send)
+                        if (TryCombatStep(settings, nowMs, stepDt, ct,
+                                out var huntMove, out var huntPos, out var huntYaw))
                         {
-                            if (plan.Reason == "pause")
-                                metrics.Paused++;
-                            else if (plan.Reason == "path_rejected")
-                                metrics.PathRejected++;
+                            if (huntMove)
+                            {
+                                _yaw = huntYaw;
+                                FireMove(huntPos, nowMs, planner.NoteRejected, ct);
+                            }
                         }
                         else
                         {
-                            _yaw = plan.Yaw;
-                            FireMove(plan.Position, nowMs, planner.NoteRejected, ct);
+                            var plan = planner.NextAroundHome(_pos, maxStep);
+                            if (!plan.Send)
+                            {
+                                if (plan.Reason == "pause")
+                                    metrics.Paused++;
+                                else if (plan.Reason == "path_rejected")
+                                    metrics.PathRejected++;
+                            }
+                            else
+                            {
+                                _yaw = plan.Yaw;
+                                FireMove(plan.Position, nowMs, planner.NoteRejected, ct);
+                            }
                         }
                     }
                 }
@@ -1299,6 +1376,20 @@ namespace Luna.LoadTest
                             await Task.Delay(Math.Max(20, Math.Min(backoffWait > 0 ? backoffWait : 50, 1000)), ct)
                                 .ConfigureAwait(false);
                         }
+                        catch (TaskCanceledException) { return; }
+                        continue;
+                    }
+
+                    if (TryCombatStep(settings, nowMs, 0.5f, ct,
+                            out var huntMove, out var huntPos, out var huntYaw))
+                    {
+                        if (huntMove && nowMs - _lastHuntStepMs >= 350)
+                        {
+                            _lastHuntStepMs = nowMs;
+                            _yaw = huntYaw;
+                            FireMove(huntPos, nowMs, sparse.NoteRejected, ct);
+                        }
+                        try { await Task.Delay(250, ct).ConfigureAwait(false); }
                         catch (TaskCanceledException) { return; }
                         continue;
                     }
@@ -1874,6 +1965,8 @@ namespace Luna.LoadTest
                 var applied = _push.ObserveServerPush(rsp.ServerPush, inner);
                 if (applied)
                     _lastServerSeq = _push.LastAppliedServerSeq;
+                if (inner != null)
+                    ObserveCombatAndLifecycle(inner.CombatDamage, inner.FullSnapshot);
                 // A gap only affects remote AOI rendering. This bot's own authority comes from
                 // its MoveRsp; never pause Move or fetch a full snapshot to hide a remote gap.
                 return;
@@ -1883,6 +1976,13 @@ namespace Luna.LoadTest
             if (rsp.BodyCase == GameResponse.BodyOneofCase.AoiDelta && rsp.AoiDelta != null)
             {
                 _push.ObserveBareAoiDelta(rsp.AoiDelta);
+                return;
+            }
+
+            if (rsp.BodyCase == GameResponse.BodyOneofCase.CombatDamage ||
+                rsp.BodyCase == GameResponse.BodyOneofCase.FullSnapshot)
+            {
+                ObserveCombatAndLifecycle(rsp.CombatDamage, rsp.FullSnapshot);
                 return;
             }
 
@@ -1898,6 +1998,300 @@ namespace Luna.LoadTest
                 LoadTestSessionLedger.Forget(_playerId, _token);
                 _token = "";
                 _sessionId = "";
+            }
+        }
+
+        void ObserveCombatAndLifecycle(CombatDamagePush dmg, FullStateSnapshotRsp snap)
+        {
+            if (dmg != null)
+            {
+                _push.ObserveCombatDamage(dmg);
+                if (dmg.TargetType == 0 && dmg.TargetId == _playerId &&
+                    (dmg.TargetKilled || dmg.TargetHp <= 0))
+                {
+                    _isDead = true;
+                }
+                else if (dmg.TargetType == 1 && dmg.TargetKilled && dmg.AttackerId == _playerId)
+                {
+                    Interlocked.Increment(ref _monsterKills);
+                }
+            }
+
+            if (snap != null)
+            {
+                if (string.Equals(snap.LifeState, "DEAD", StringComparison.OrdinalIgnoreCase))
+                {
+                    _isDead = true;
+                }
+                else if (string.Equals(snap.LifeState, "ALIVE", StringComparison.OrdinalIgnoreCase))
+                {
+                    var wasDead = _isDead;
+                    _isDead = false;
+                    _mp = 150;
+                    if (wasDead)
+                    {
+                        if (snap.Self != null && snap.Self.Position != null)
+                        {
+                            _pos = ProtocolMapper.ToUnity(snap.Self.Position);
+                            _yaw = snap.Self.Yaw;
+                        }
+                        Interlocked.Increment(ref _autoRespawns);
+                    }
+                }
+            }
+        }
+
+        bool TryCombatStep(BotMovementSettings settings, long nowMs, float stepDt, CancellationToken ct,
+            out bool shouldMove, out Vector3 movePos, out float moveYaw)
+        {
+            shouldMove = false;
+            movePos = _pos;
+            moveYaw = _yaw;
+
+            if (_isDead)
+            {
+                Interlocked.Increment(ref _deadSteps);
+                if (settings != null && settings.AutoRespawn)
+                    _ = FireAutoRespawnAsync(ct);
+                return true;
+            }
+
+            if (settings == null || !settings.HuntMonsters)
+            {
+                Interlocked.Increment(ref _disabledSteps);
+                return false;
+            }
+
+            Interlocked.Increment(ref _huntSteps);
+            // 连续 5 步未找到目标才扩大范围（110m -> 220m），仍无目标则引导回返历史怪区或出生中心，避免滞留空边缘。
+            var expanded = ExpandHunt && _missStreak >= 5;
+            if (expanded)
+                Interlocked.Increment(ref _expandedHuntSteps);
+            if (!_push.TryFindNearestAliveMonster(_pos, expanded ? 220f : 110f, out var target))
+            {
+                if (_missStreak < 10)
+                    ++_missStreak;
+                Interlocked.Increment(ref _noTargetSteps);
+                if (ExpandHunt && _missStreak >= 5)
+                {
+                    Vector3 anchor;
+                    var hasAnchor = _push.TryFindNearestMonsterHotspot(_pos, out anchor);
+                    if (!hasAnchor && _missStreak >= 8)
+                    {
+                        anchor = _spawn;
+                        hasAnchor = true;
+                    }
+                    if (hasAnchor)
+                    {
+                        var adx = anchor.x - _pos.x;
+                        var adz = anchor.z - _pos.z;
+                        var adist = (float)Math.Sqrt(adx * adx + adz * adz);
+                        if (adist > 10.0f)
+                        {
+                            var dtClamped = stepDt < 0.25f ? 0.25f : (stepDt > 1.0f ? 1.0f : stepDt);
+                            var maxStep = MoveStepLimit.PlannedMeters(dtClamped, settings.WalkSpeed);
+                            var step = Math.Min(maxStep, adist - 6.0f);
+                            if (step >= 0.2f)
+                            {
+                                movePos = new Vector3(
+                                    _pos.x + (adx / adist) * step,
+                                    _pos.y,
+                                    _pos.z + (adz / adist) * step);
+                                moveYaw = (float)(Math.Atan2(adx, adz) * (180.0 / Math.PI));
+                                shouldMove = true;
+                                Interlocked.Increment(ref _hotspotRoamSteps);
+                                return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+
+            var dx = target.X - _pos.x;
+            var dz = target.Z - _pos.z;
+            var dist = (float)Math.Sqrt(dx * dx + dz * dz);
+            var yaw = dist > 0.01f ? (float)(Math.Atan2(dx, dz) * (180.0 / Math.PI)) : _yaw;
+
+            if (expanded && dist >= 110f)
+                Interlocked.Increment(ref _expandedHuntHits);
+            else
+                _missStreak = 0;
+            if (dist > 26.0f)
+                Interlocked.Increment(ref _outOfRangeSteps);
+            else
+                Interlocked.Increment(ref _inRangeSteps);
+
+            if (dist <= 26.0f && nowMs - _lastSkillSentMs >= 450 &&
+                Volatile.Read(ref _skillInFlight) == 0)
+            {
+                uint skillId = 0;
+                if (dist <= 6.2f && _mp >= 20 && nowMs >= _nextSkill103Ms)
+                    skillId = 103;
+                else if (dist <= 3.6f && nowMs >= _nextSkill101Ms)
+                    skillId = 101;
+                else if (dist <= 8f && _mp >= 15 && nowMs >= _nextSkill112Ms)
+                    skillId = 112;
+
+                if (skillId != 0)
+                {
+                    _lastSkillSentMs = nowMs;
+                    _ = FireReleaseSkillAsync(skillId, target, yaw, ct);
+                }
+                else
+                    Interlocked.Increment(ref _noSkillSteps);
+            }
+            else if (dist <= 26.0f)
+                Interlocked.Increment(ref _coolingSteps);
+
+            if (dist > 2.4f)
+            {
+                var dtClamped = stepDt < 0.25f ? 0.25f : (stepDt > 1.0f ? 1.0f : stepDt);
+                var maxStep = MoveStepLimit.PlannedMeters(dtClamped, settings.WalkSpeed);
+                var step = Math.Min(maxStep, dist - 2.0f);
+                if (step >= 0.2f)
+                {
+                    movePos = new Vector3(
+                        _pos.x + (dx / dist) * step,
+                        _pos.y,
+                        _pos.z + (dz / dist) * step);
+                    moveYaw = yaw;
+                    shouldMove = true;
+                }
+            }
+            else
+            {
+                _yaw = yaw;
+            }
+
+            return true;
+        }
+
+        async Task FireReleaseSkillAsync(uint skillId, BotMonsterTarget target, float castYaw, CancellationToken ct)
+        {
+            if (Interlocked.CompareExchange(ref _skillInFlight, 1, 0) != 0)
+                return;
+            try
+            {
+                if (!InWorld || _mapInstanceId == 0 || _isDead)
+                    return;
+                Interlocked.Increment(ref _castAttempts);
+                var rsp = await SendAsync(new GameRequest
+                {
+                    ReleaseSkill = new ReleaseSkillReq
+                    {
+                        PlayerId = _playerId,
+                        SkillId = skillId,
+                        TargetEntityId = target.Id,
+                        TargetX = target.X,
+                        TargetY = target.Z,
+                        TargetZ = target.Z,
+                        CastYaw = castYaw,
+                        MapInstanceId = _mapInstanceId
+                    }
+                }, TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+
+                var body = rsp != null ? rsp.ReleaseSkill : null;
+                if (body == null)
+                {
+                    Interlocked.Increment(ref _castNoBody);
+                    return;
+                }
+
+                if (body.RemainMp >= 0)
+                    _mp = body.RemainMp;
+
+                var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                long cdMs = body.CooldownMs > 0
+                    ? (long)body.CooldownMs
+                    : (skillId == 103 ? 4000L : (skillId == 112 ? 2500L : 800L));
+                if (skillId == 101)
+                    _nextSkill101Ms = nowMs + cdMs;
+                else if (skillId == 112)
+                    _nextSkill112Ms = nowMs + cdMs;
+                else if (skillId == 103)
+                    _nextSkill103Ms = nowMs + cdMs;
+
+                if (body.Ok)
+                {
+                    if (Interlocked.Increment(ref _skillsCast) == 1)
+                    {
+                        var enteredAt = Interlocked.Read(ref _inWorldAtMs);
+                        if (enteredAt > 0)
+                            Interlocked.CompareExchange(ref _firstCastMs, Math.Max(0L, MonotonicMs() - enteredAt), -1L);
+                    }
+                }
+                else
+                {
+                    Interlocked.Increment(ref _castRejected);
+                    var code = body.ErrorCode ?? "";
+                    if (code == "ERR_PLAYER_DEAD" || code == "ERR_DEAD")
+                        _isDead = true;
+                    else if (code == "ERR_MP_NOT_ENOUGH" || code == "ERR_INSUFFICIENT_MP")
+                        _mp = Math.Min(_mp, 10);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Interlocked.Increment(ref _castCancelled);
+            }
+            catch
+            {
+                Interlocked.Increment(ref _castErrors);
+                // Non-fatal during load test combat
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _skillInFlight, 0);
+            }
+        }
+
+        async Task FireAutoRespawnAsync(CancellationToken ct)
+        {
+            if (Interlocked.CompareExchange(ref _respawnInFlight, 1, 0) != 0)
+                return;
+            try
+            {
+                await Task.Delay(800, ct).ConfigureAwait(false);
+                if (!InWorld || _mapInstanceId == 0 || !_isDead)
+                    return;
+
+                var rsp = await SendAsync(new GameRequest
+                {
+                    Respawn = new RespawnReq
+                    {
+                        PlayerId = _playerId,
+                        MapInstanceId = _mapInstanceId,
+                        OperationId = Guid.NewGuid().ToString("N")
+                    }
+                }, TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+
+                var body = rsp != null ? rsp.Respawn : null;
+                if (body != null && body.Ok)
+                {
+                    if (body.Self != null && body.Self.Position != null)
+                    {
+                        _pos = ProtocolMapper.ToUnity(body.Self.Position);
+                        _yaw = body.Self.Yaw;
+                    }
+                    _isDead = false;
+                    _mp = 150;
+                    Interlocked.Increment(ref _autoRespawns);
+                }
+                else if (body != null &&
+                         (body.ErrorCode == "ERR_PLAYER_NOT_DEAD" || body.ErrorCode == "ERR_NOT_DEAD"))
+                {
+                    _isDead = false;
+                    _mp = 150;
+                }
+            }
+            catch
+            {
+                // Server auto-respawn will also recover the bot within 3s
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _respawnInFlight, 0);
             }
         }
 

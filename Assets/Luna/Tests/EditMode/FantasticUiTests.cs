@@ -9,6 +9,23 @@ namespace Luna.Tests.EditMode
 {
     public sealed class FantasticUiTests
     {
+#if UNITY_EDITOR
+        [Test]
+        public void GuiProSkin_AllSpritesResolveWhenPackageInstalled()
+        {
+            if (!UnityEditor.AssetDatabase.IsValidFolder("Assets/Layer Lab/GUI Pro-FantasyRPG"))
+                Assert.Ignore("GUI Pro 未安装，使用备用皮肤");
+            var skin = Resources.Load<LunaUiSkin>("LunaGuiProSkin");
+            Assert.IsNotNull(skin);
+            foreach (var field in typeof(LunaUiSkin).GetFields())
+                if (field.FieldType == typeof(Sprite))
+                    Assert.IsTrue(field.GetValue(skin) as Sprite, field.Name);
+            Assert.IsTrue(skin.window.border != Vector4.zero);
+            Assert.IsTrue(skin.primary.border != Vector4.zero);
+            Assert.AreNotSame(skin.button, skin.primary);
+        }
+#endif
+
         [Test]
         public void LunaTheme_ColorPaletteAndAllPartEnumsValid()
         {
@@ -71,9 +88,9 @@ namespace Luna.Tests.EditMode
         }
 
         [Test]
-        public void HeroCatalog_AllThreeHeroes_HaveValidDisplayMetadataForCharacterSelect()
+        public void HeroCatalog_AllSixHeroes_HaveValidDisplayMetadataForCharacterSelect()
         {
-            Assert.AreEqual(3, HeroCatalog.Count);
+            Assert.AreEqual(6, HeroCatalog.Count);
             for (var i = 0; i < HeroCatalog.All.Length; i++)
             {
                 var def = HeroCatalog.All[i];
@@ -82,7 +99,7 @@ namespace Luna.Tests.EditMode
                 Assert.IsFalse(string.IsNullOrEmpty(def.RoleTag));
                 Assert.IsFalse(string.IsNullOrEmpty(def.WeaponName));
                 Assert.IsFalse(string.IsNullOrEmpty(def.Intro));
-                Assert.AreEqual(8, def.SkillSlots.Length);
+                Assert.AreEqual(6, def.SkillSlots.Length);
             }
         }
     }

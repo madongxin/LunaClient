@@ -268,6 +268,9 @@ namespace Luna.LoadTest
             var authorityOldestMs = 0;
             var clientQueued = 0;
             long clientQueueOldestMs = 0;
+            var totalSkills = 0;
+            var totalKills = 0;
+            var totalRespawns = 0;
             var loopKind = "无数据";
             for (var i = 0; i < _bots.Count; i++)
             {
@@ -288,6 +291,9 @@ namespace Luna.LoadTest
                 var queueAge = bot.ClientSendQueueOldestMs;
                 if (queueAge > clientQueueOldestMs)
                     clientQueueOldestMs = queueAge;
+                totalSkills += bot.SkillsCast;
+                totalKills += bot.MonsterKills;
+                totalRespawns += bot.AutoRespawns;
             }
 
             if (loopKind == "无数据")
@@ -295,6 +301,8 @@ namespace Luna.LoadTest
 
             return "循环 " + loopKind +
                    "  SparsePatrol=" + (Movement.SparsePatrol ? "开" : "关") +
+                   "  打怪=" + (Movement.HuntMonsters ? "开" : "关") +
+                   "  施法=" + totalSkills + "  击杀=" + totalKills + "  复活=" + totalRespawns +
                    "  backoff=" + (Movement.AoiBotBackoff ? "开" : "关") +
                    "  段倍率 " + BotCongestionGate.CurrentScale.ToString("0.#") +
                    "    当前待权威 " + authorityWaiting + "  最长 " + authorityOldestMs +
@@ -721,6 +729,7 @@ namespace Luna.LoadTest
             _busy = true;
             if (FailedCount > 0)
                 DumpFailureReport("before-logout");
+            ExportCombatBeforeLogout();
             _phase = "集体下线";
             try
             {
@@ -1133,6 +1142,33 @@ namespace Luna.LoadTest
                    "  未开始 " + idle + "  权威待定 " + poseUncertain;
         }
 
+        // 下线会销毁机器人列表。取消任务之前取快照，仍在途的请求单列，不能当作拒绝。
+        void ExportCombatBeforeLogout()
+        {
+            if (_bots.Count == 0)
+                return;
+            try
+            {
+                var dir = Path.Combine(Application.dataPath, "..", "Logs");
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, "combat-bots-" +
+                    DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-logout.csv");
+                var rows = new System.Text.StringBuilder(4096);
+                rows.AppendLine("bot_index,player_id," + LoadTestBot.CombatHeader);
+                foreach (var bot in _bots)
+                {
+                    if (bot != null)
+                        rows.Append(bot.Index).Append(',').Append(bot.PlayerId).Append(',')
+                            .AppendLine(bot.CombatCsv());
+                }
+                File.WriteAllText(path, rows.ToString());
+            }
+            catch (Exception ex)
+            {
+                LunaLog.Warn("combat export failed " + ex.Message);
+            }
+        }
+
         public string ExportMovementMetrics()
         {
             try
@@ -1163,6 +1199,9 @@ namespace Luna.LoadTest
                 var csvPath = Path.Combine(dir, "movement-metrics-" + stamp + ".csv");
                 File.WriteAllText(csvPath, sum.CsvHeader() + "\n" + sum.ToCsvRow() + "\n");
 
+                var combatCsv = Path.Combine(dir, "combat-bots-" + stamp + ".csv");
+                var combatSb = new System.Text.StringBuilder(4096);
+                combatSb.AppendLine("bot_index,player_id," + LoadTestBot.CombatHeader);
                 var botCsv = Path.Combine(dir, "movement-bots-" + stamp + ".csv");
                 var botSb = new System.Text.StringBuilder(4096);
                 botSb.AppendLine("bot_index,player_id," + sum.CsvHeader());
@@ -1177,6 +1216,8 @@ namespace Luna.LoadTest
                     var bot = _bots[i];
                     if (bot == null)
                         continue;
+                    combatSb.Append(bot.Index).Append(',').Append(bot.PlayerId).Append(',')
+                        .AppendLine(bot.CombatCsv());
                     SyncBotObserverMetrics(bot);
                     var m = bot.Metrics;
                     if (m == null)
@@ -1213,7 +1254,8 @@ namespace Luna.LoadTest
                 File.WriteAllText(botCsv, botSb.ToString());
                 var visiblePath = Path.Combine(dir, "aoi-visible-" + stamp + ".json");
                 File.WriteAllText(visiblePath, visibleSb.ToString());
-                MovementExport = jsonPath + " | " + csvPath + " | " + botCsv + " | " + visiblePath;
+                File.WriteAllText(combatCsv, combatSb.ToString());
+                MovementExport = jsonPath + " | " + csvPath + " | " + botCsv + " | " + visiblePath + " | " + combatCsv;
                 return MovementExport;
             }
             catch (Exception ex)
