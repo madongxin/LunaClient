@@ -11,7 +11,8 @@ namespace Luna.LoginCamp
         MaleWarriorFocus,
         FemaleWarriorFocus,
         ArcherFocus,
-        EnterWorld
+        EnterWorld,
+        ProvingGround
     }
 
     /// <summary>
@@ -157,6 +158,13 @@ namespace Luna.LoginCamp
                         LocalPos = new Vector3(0.15f, 3.15f, 9.85f),
                         LookAtLocal = new Vector3(0.25f, 2.00f, -4.5f),
                         Fov = 44f
+                    };
+                case CampCameraShot.ProvingGround:
+                    return new ShotPose
+                    {
+                        LocalPos = new Vector3(1.91f, 1.79f, 6.70f),
+                        LookAtLocal = new Vector3(1.96f, .85f, .35f),
+                        Fov = 39f
                     };
                 case CampCameraShot.LoginIdle:
                     // 三分法登录构图（相机朝 -Z 时，LookAt 向 -X 偏移即把营地整体推向画面左 60%！右 40% 留给登录框，零遮挡任何英雄！）

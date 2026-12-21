@@ -78,6 +78,10 @@ MonoBehaviour:
   - {fileID: 7400000, guid: 7bd056884c53e4441887932efa9459e5, type: 3}
   - {fileID: 7400000, guid: 2c07d73e280537741a2f97c845a91971, type: 3}
   - {fileID: 7400000, guid: 8470bf48763b1444a97426b7454b65bf, type: 3}
+  roll:
+  - {fileID: 7400000, guid: 63053acb985c06f46867adffec75fe6a, type: 3}
+  - {fileID: 7400000, guid: e1d96f91a96bfa24989652cef9db90f3, type: 3}
+  - {fileID: 7400000, guid: 86e050a791bdcc747a5f74b49b17d2e3, type: 3}
   cloth: {fileID: 4800000, guid: de42f8ec9f0b1e54ca5b0f6de886836f, type: 3}
   glow: {fileID: 4800000, guid: 0fa1bb4d4ea7f3c408620149511406b0, type: 3}
   fabric: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}

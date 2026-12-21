@@ -21,7 +21,8 @@ namespace Luna.Gallery
         Vector3 modelBase;
         GallerySound sound;
         Camera lens;
-        bool local, dead, released;
+        bool local, dead, released, rolling, camp;
+        public bool Rolling => rolling;
         float elapsed, busy;
         Vector3 last, aim;
         int move;
@@ -40,6 +41,7 @@ namespace Luna.Gallery
         {
             data = Resources.Load<SixHeroes>("SixHeroes");
             local = isLocal;
+            camp = GetComponentInParent<Luna.LoginCamp.LoginCampHeroStage>() != null;
             Selected = SixHeroes.VisualIndex(id);
             HeroId = id;
             regalia = data.cloth;
@@ -84,6 +86,17 @@ namespace Luna.Gallery
         public void Cast(uint id,Vector3 target)
         {
             if (dead || !isActiveAndEnabled) return;
+            if(id==901)
+            {
+                StopEffects();
+                LastSkill=id;
+                Play(data.roll[Job]);
+                rolling=true;
+                busy=.52f;
+                track.SetSpeed(playing.length/busy);
+                return;
+            }
+            rolling=false;
             var slots = HeroCatalog.Get(HeroId).SkillSlots;
             int k=0;
             while(k<slots.Length && slots[k].SkillId!=id) ++k;
@@ -95,7 +108,10 @@ namespace Luna.Gallery
             technique = MoonGallery.Book[Job,k];
             busy = technique.duration;
             aim = slots[k].IsSelfBuff || id==103 || id==404 ? transform.position : target;
-            if (aim != transform.position)
+            // 营地舞台悬在大世界上方；用大世界地形采样会把箭雨和星雷投到舞台下数百米。
+            if (camp)
+                aim.y = transform.position.y;
+            else if (aim != transform.position)
                 aim.y = Luna.Combat.CombatVfxFactory.SampleGroundHeight(aim,transform.position.y);
             Play(data.motions[Selected*6+k]);
             track.SetSpeed(0);
@@ -125,7 +141,7 @@ namespace Luna.Gallery
                 var palette=styles[Selected];
                 art=new GalleryLightArt(transform,lens.transform,rig,radiance,Job,Heroine,palette.light,palette.trim.linear);
                 art.LocateWeapon(model);
-                art.UseWorldAxes();
+                art.UseWorldAxes(local || camp);
             }
             art.Begin(move,data.missiles[BirchBow?0:1],technique);
             art.Aim(aim+Vector3.up,aim,-1);
@@ -188,6 +204,7 @@ namespace Luna.Gallery
         void StopEffects()
         {
             busy=0;
+            rolling=false;
             move=0;
             if(model) model.localPosition=modelBase;
             art?.ClearLive();
@@ -224,6 +241,7 @@ namespace Luna.Gallery
                     art?.DrawLive(elapsed);
                 }
                 if(busy>0) return;
+                rolling=false;
                 move=0;
                 art?.ClearLive();
             }

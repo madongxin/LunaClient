@@ -8,15 +8,7 @@ using UnityEngine;
 
 namespace Luna.Combat
 {
-    /// <summary>
-    /// Captures player combat inputs:
-    /// - Q: Quick basic attack (fast silver-cyan combo slash, auto-locks nearest monster)
-    /// - 1: Heavy Slash (wide flaming golden cleave)
-    /// - 2: Frostbolt (spinning ice lance + 35% slow)
-    /// - 3: Whirlwind (360-degree cyclone AOE)
-    /// - Tab / Left-Click: Cycle or click-select monster target
-    /// Dispatches authoritative ReleaseSkillReq to GameLogic via CombatClient.
-    /// </summary>
+    // 输入只预测表现。连招依据命中回执，翻滚受权威冷却与动作锁约束。
     public sealed class PlayerCombatController : MonoBehaviour
     {
         public static PlayerCombatController Instance { get; private set; }
@@ -27,16 +19,47 @@ namespace Luna.Combat
 
         float _recoverUntil;
         int _castSerial;
+        bool _connected;
+        uint _buffered;
+        float _bufferUntil, _rollUntil;
+        Vector2 _rollAxis;
+
+        public static uint Next(uint id) => id switch
+        {
+            101=>112, 112=>113, 301=>303, 303=>302, 401=>402, 402=>403, _=>0
+        };
+
+        public void ConfirmContact(uint id)
+        {
+            if (LastCastSkillId == id) _connected = true;
+        }
+
+        float LastImpact => LastCastSkillId switch
+        {
+            101=>.285f, 112=>.585f, 301=>.47f, 303=>.80f, 401=>.50f, 402=>.61f, _=>0
+        };
+        public uint ComboHint => _connected && Time.unscaledTime - LastCastAt < LastImpact + 2f
+            ? Next(LastCastSkillId) : 0;
+
+        public bool RollMovement(out Vector2 axis)
+        {
+            axis = _rollAxis;
+            return Time.unscaledTime < _rollUntil;
+        }
 
         void OnEnable()
         {
             ++_castSerial;
             _recoverUntil = 0;
+            _connected = false;
+            _buffered = LastCastSkillId = 0;
+            _rollUntil = 0;
             Instance = this;
         }
 
         void OnDisable()
         {
+            ++_castSerial;
             if (Instance == this)
                 Instance = null;
         }
@@ -47,7 +70,27 @@ namespace Luna.Combat
             if (client == null || !client.IsOnMap || client.Combat == null || client.Session.IsDead)
                 return;
             if (LunaUiRoot.BlocksCombatInput)
+            {
+                _buffered = 0;
                 return;
+            }
+            if (Input.GetKeyDown(KeyCode.X))
+            {
+                TryCastSkill(901);
+                return;
+            }
+            if (_buffered != 0)
+            {
+                if (Time.unscaledTime >= _bufferUntil) _buffered = 0;
+                else if (Time.unscaledTime >= _recoverUntil ||
+                         (ComboHint == _buffered && Time.unscaledTime >= LastCastAt + LastImpact + .04f))
+                {
+                    var id = _buffered;
+                    _buffered = 0;
+                    TryCastSkill(id);
+                    return;
+                }
+            }
 
             var pointerOverUi = LunaUiRoot.IsPointerOverUi();
             if (Input.GetKeyDown(KeyCode.Tab))
@@ -95,8 +138,23 @@ namespace Luna.Combat
             var client = LunaClient.Instance;
             if (client == null || !client.IsOnMap || client.Combat == null || client.Session.IsDead)
                 return;
-            if (Time.unscaledTime < _recoverUntil || client.Combat.State.RemainingCooldown(skillId) > 0.05f)
+            if (_rollingRequest || client.Combat.State.RemainingCooldown(skillId) > 0.05f) return;
+            if (skillId == 901)
+            {
+                TryRoll(client);
                 return;
+            }
+            if (Time.unscaledTime < _recoverUntil &&
+                (ComboHint != skillId || Time.unscaledTime < LastCastAt + LastImpact + .04f))
+            {
+                // 只缓冲指定衔接技，且最多保留最后 260ms；不会自动重发被拒请求。
+                if (Next(LastCastSkillId) == skillId && _recoverUntil - Time.unscaledTime < .26f)
+                {
+                    _buffered = skillId;
+                    _bufferUntil = Time.unscaledTime + .26f;
+                }
+                return;
+            }
 
             var presenter = CombatWorldPresenter.Instance;
             var binder = client.GetComponent<LunaWorldBinder>();
@@ -225,8 +283,6 @@ namespace Luna.Combat
 
             if (isQuickCombo)
                 LastQuickComboAt = Time.unscaledTime;
-            LastCastSkillId = skillId;
-            LastCastAt = Time.unscaledTime;
 
             // Check MP client-side before firing immediate visual choreography so failed casts don't falsely play VFX
             var requiredMp = slotDef != null ? slotDef.MpCost : (skEntry != null ? skEntry.MpCost : 0);
@@ -236,6 +292,10 @@ namespace Luna.Combat
                 client.Combat.State.SetCastError($"法力不足（需要 {requiredMp} MP）");
                 return;
             }
+            _connected = false;
+            _buffered = 0;
+            LastCastSkillId = skillId;
+            LastCastAt = Time.unscaledTime;
             if (isSelfBuff)
             {
                 targetId = 0UL;
@@ -255,13 +315,50 @@ namespace Luna.Combat
             _ = SendCast(client, skillId, targetId, serverTargetPos, playerYaw, localTransform, ++_castSerial);
         }
 
+        bool _rollingRequest;
+        async void TryRoll(LunaClient client)
+        {
+            if (_rollingRequest || Time.unscaledTime < _rollUntil) return;
+            var binder = client.GetComponent<LunaWorldBinder>();
+            var pawn = binder ? binder.LocalPawn : null;
+            if (!pawn) return;
+            var axis = new Vector2((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),
+                                   (Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+            axis = axis.sqrMagnitude > 0 ? axis.normalized : Vector2.up;
+            var yaw = (Camera.main ? Camera.main.transform.eulerAngles.y : pawn.eulerAngles.y)
+                      + Mathf.Atan2(axis.x,axis.y)*Mathf.Rad2Deg;
+            _buffered = 0;
+            _rollingRequest = true;
+            var map = client.Session.MapInstanceId;
+            var serial = _castSerial;
+            try
+            {
+                // 必须等权威确认再驱动原移动输入，拒绝翻滚时原技能动画继续。
+                var rsp = await client.Combat.CastSkillAsync(901, 0, pawn.position, yaw, CancellationToken.None);
+                if (!this || !pawn || serial != _castSerial || map != client.Session.MapInstanceId ||
+                    rsp == null || !rsp.Ok || client.Session.IsDead) return;
+                ++_castSerial;
+                _connected = false;
+                _buffered = 0;
+                LastCastSkillId = 901;
+                LastCastAt = Time.unscaledTime;
+                _recoverUntil = LastCastAt + .52f;
+                _rollAxis = axis;
+                _rollUntil = LastCastAt + .44f;
+                // 翻滚动作由同一条施法广播播放，本人和观察者各一次。
+            }
+            finally { _rollingRequest = false; }
+        }
+
         async System.Threading.Tasks.Task SendCast(LunaClient client, uint skillId, ulong targetId,
             Vector3 point, float yaw, Transform pawn, int serial)
         {
             var rsp = await client.Combat.CastSkillAsync(skillId, targetId, point, yaw, CancellationToken.None);
-            if (!this || serial != _castSerial || rsp == null || rsp.Ok)
+            if (!this || serial != _castSerial || (rsp != null && rsp.Ok))
                 return;
             _recoverUntil = 0;
+            _connected = false;
+            LastCastSkillId = _buffered = 0;
             if (pawn)
                 pawn.GetComponentInChildren<Luna.Gallery.LiveHero>()?.Interrupt();
         }

@@ -690,6 +690,14 @@ namespace Luna.Combat
                 AudioSource.PlayClipAtPoint(_visual.AttackSfx, HitWorldPosition, 0.75f);
         }
 
+        float _fractureEnd;
+        public void Stagger(float seconds)
+        {
+            _fractureEnd = Time.unscaledTime + seconds;
+            if (_regalia) _regalia.CancelWindup();
+            TrySetAnimatorTrigger("OnDamaged");
+        }
+
         public void TriggerCast(ActiveTelegraphState warning = null)
         {
             if (_regalia && warning != null) _regalia.Windup(warning);
@@ -952,6 +960,12 @@ namespace Luna.Combat
             var pitchLean = isFloatingModel ? Mathf.Clamp(moveSpeed * 2.2f, 0f, 12f) : 0f;
 
             // 蓄力只抬起上身。攻击推送到达后再出手，不预判伤害或移动实体根节点。
+            if (!IsDead && Time.unscaledTime < _fractureEnd)
+            {
+                float weight = Mathf.SmoothStep(0, 1, (_fractureEnd-Time.unscaledTime)*4);
+                pitchLean += 19f*weight;
+                localOffset.y -= .23f*weight;
+            }
             if (_regalia && _regalia.Power > 0)
             {
                 pitchLean -= 11f * _regalia.Power;

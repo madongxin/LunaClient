@@ -427,9 +427,21 @@ namespace Luna.Player
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow))
                 y += 1f;
 
-            CallInput("MoveInput", new Vector2(x, y));
-            CallInput("JumpInput", Input.GetKey(KeyCode.Space));
-            CallInput("SprintInput", Input.GetKey(KeyCode.LeftShift));
+#if LUNA_UPGRADE_PROBE && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            var drive = Luna.LoginCamp.SixHeroProbe.DriveAxis();
+            if (drive.sqrMagnitude > .01f && Camera.main)
+            {
+                var local = Quaternion.Euler(0,-Camera.main.transform.eulerAngles.y,0)*drive;
+                x=local.x;
+                y=local.z;
+            }
+#endif
+            var combat = Luna.Combat.PlayerCombatController.Instance;
+            var axis = Vector2.zero;
+            var roll = combat && combat.RollMovement(out axis);
+            CallInput("MoveInput", roll ? axis : new Vector2(x, y));
+            CallInput("JumpInput", !roll && Input.GetKey(KeyCode.Space));
+            CallInput("SprintInput", roll || Input.GetKey(KeyCode.LeftShift));
             if (_freeOrbitCam == null)
                 DriveStarterLook();
             else

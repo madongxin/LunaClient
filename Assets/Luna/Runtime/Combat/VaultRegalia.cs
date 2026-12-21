@@ -60,6 +60,8 @@ namespace Luna.Combat
             end = telegraph.TriggerAt;
         }
 
+        public void CancelWindup() => end = 0;
+
         public void Strike() => strike = Time.unscaledTime;
 
         public void Impact(Vector3 attacker, bool strong)
@@ -112,7 +114,19 @@ namespace Luna.Combat
         void Crown(Vector3 h, float t)
         {
             var center = h + new Vector3(0,.32f,-.96f);
+            float life = owner.MaxHp > 0 ? owner.Hp / owner.MaxHp : 1;
+            int phase = life <= .35f ? 3 : life <= .70f ? 2 : 1;
             float radius = 1.77f + .24f*Power;
+            // 晚进视野也能依据权威血条读出阶段，外环碎片数量对应危险区域数量。
+            if (phase > 1)
+            {
+                var hue = phase == 2 ? new Color(1,.46f,.1f) : new Color(1,.09f,.22f);
+                for (int i=0;i<phase;i++)
+                {
+                    var dir = Radial(t*.68f+i*2*Mathf.PI/phase);
+                    Gem(center+dir*(radius+.49f),dir*.87f,.18f,hue);
+                }
+            }
             Arc(center,radius,.094f,.35f,5.93f,Gold);
             Arc(center,radius-.16f,.036f,.58f,5.70f,Rune);
             for (int i=-3; i<=3; i++)

@@ -125,6 +125,19 @@ namespace Luna.Tests.EditMode
                 }
             }));
             Assert.AreEqual(1, combat.State.Telegraphs.Count);
+            combat.State.Telegraphs.Add(new ActiveTelegraphState { TelegraphId=100, CasterId=1000000002UL });
+            combat.State.Telegraphs.Add(new ActiveTelegraphState { TelegraphId=101, CasterId=1000000003UL });
+            Assert.IsTrue(combat.ApplyPush(new GameResponse
+            {
+                Ok = true,
+                CombatBuff = new CombatBuffPush
+                {
+                    TargetId = 1000000002UL, TargetType = 1, BuffId = 1114, Active = true,
+                    ExpireAtMs = 4600, ServerTimeMs = 2200
+                }
+            }));
+            Assert.AreEqual(1, combat.State.Telegraphs.Count);
+            Assert.AreEqual(101UL, combat.State.Telegraphs[0].TelegraphId);
 
             // Fatal damage push updates monster HP -> 0, LifeState -> DEAD, clears target selection
             Assert.IsTrue(combat.ApplyPush(new GameResponse

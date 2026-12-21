@@ -39,6 +39,9 @@ namespace Luna.Combat
 
         static readonly Dictionary<uint, string> BuffNames = new Dictionary<uint, string>
         {
+            { 1100u, "翻滚取消" }, { 1102u, "二连 · 增伤 10%" }, { 1103u, "三连 · 增伤 20%" },
+            { 1111u, "削韧 一阶" }, { 1112u, "削韧 二阶" }, { 1113u, "韧性将破" },
+            { 1114u, "破防！易伤 35%" }, { 1122u, "二阶段 · 侧翼封锁" }, { 1123u, "三阶段 · 双翼封锁" },
             { 1001u, "冰霜减速" },
             { 1002u, "灼烧" },
             { 1003u, "圣光护盾" },
@@ -196,6 +199,8 @@ namespace Luna.Combat
                 }
             }
 
+            if (push.TargetKilled && push.TargetType == 1)
+                State.Telegraphs.RemoveAll(t => t.CasterId == push.TargetId);
             DamageReceived?.Invoke(push);
         }
 
@@ -226,7 +231,11 @@ namespace Luna.Combat
             var remainSec = push.ExpireAtMs > push.ServerTimeMs
                 ? (push.ExpireAtMs - push.ServerTimeMs) / 1000f
                 : 3.0f;
-            State.ApplyBuff(push.TargetId, push.BuffId, push.Active, remainSec);
+            if (push.BuffId == 1114 && push.Active && push.TargetType == 1)
+                State.Telegraphs.RemoveAll(t => t.CasterId == push.TargetId);
+            // 即时战斗通知不进入持续增益列表。
+            if (push.BuffId < 1100 || push.BuffId > 1123 || push.BuffId == 1114)
+                State.ApplyBuff(push.TargetId, push.BuffId, push.Active, remainSec);
             BuffReceived?.Invoke(push);
         }
 

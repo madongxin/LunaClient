@@ -33,7 +33,7 @@ namespace Luna.Gallery
             },{
                 new Technique("疾风箭","快速射出一支羽箭","Attack01","Attack02",.29f,.18f,.92f),
                 new Technique("贯星矢","蓄力贯穿 · 螺旋箭道","Attack02","Attack01",.50f,.21f,1.29f),
-                new Technique("追影连射","锁定同一目标 · 三箭连发","Attack01RepeatFire","Attack02RepeatFire",.26f,.21f,1.38f,3,.165f),
+                new Technique("追影连射","锥形散射 · 三轮齐发","Attack01RepeatFire","Attack02RepeatFire",.26f,.21f,1.38f,3,.165f),
                 new Technique("流星箭雨","三波箭雨 · 星阵落矢","JumpAttack","Attack02",.38f,.32f,1.81f,3,.17f),
                 new Technique("鹰眼","侧步蓄势 · 强化射击","DashLeft","DashRight",.14f,.10f,1.12f),
                 new Technique("七曜天弓","七箭齐发 · 灵翼俯冲","Attack02","JumpAttack",.56f,.44f,1.98f)
@@ -82,7 +82,7 @@ namespace Luna.Gallery
         // 与权威服 ActionTiming.h 对齐，时间单位为秒。动画尾部可与下一次攻击衔接。
         public static float ActionLock(uint skillId) => skillId switch
         {
-            101=>.430f, 112=>.740f, 113=>.740f, 103=>.960f, 115=>.320f, 116=>1.360f,
+            901=>.520f, 101=>.430f, 112=>.740f, 113=>.740f, 103=>.960f, 115=>.320f, 116=>1.360f,
             301=>.570f, 302=>.840f, 303=>.920f, 304=>1.180f, 307=>.340f, 306=>1.180f,
             401=>.610f, 402=>.755f, 403=>.975f, 404=>.775f, 405=>.380f, 406=>1.510f,
             _=>0f

@@ -16,7 +16,9 @@ namespace Luna.Gallery
         readonly List<int> faces=new List<int>(24576);
         readonly Transform pivot,cam,leftArm,rightArm,chest;
         readonly int job;
-        readonly Color glow,accent;
+        readonly Color baseGlow,accent;
+        Color glow;
+        float intensity = 1;
         static readonly Vector3 up=Vector3.up;
         Vector3 right => worldSpace ? pivot.right : Vector3.right;
         Vector3 front => worldSpace ? pivot.forward : Vector3.back;
@@ -35,7 +37,7 @@ namespace Luna.Gallery
                 chest=rig.GetBoneTransform(HumanBodyBones.Chest) ?? rig.GetBoneTransform(HumanBodyBones.Spine);
             }
             alternate=heroine;
-            glow=color;
+            glow=baseGlow=color;
             accent=gold;
             root=new GameObject("Constellations",typeof(MeshFilter),typeof(MeshRenderer));
             mesh=new Mesh{name="Moonlight ribbons"};
@@ -93,6 +95,8 @@ namespace Luna.Gallery
                 }
             }
             skill=technique;
+            if (worldSpace)
+                glow=Color.Lerp(LiveTints[job,index-1],baseGlow,.16f);
             move=index;
             age=wind=0;
             released=false;
@@ -108,6 +112,7 @@ namespace Luna.Gallery
         }
         void Point(Vector3 p,float x,float y,float mode,Color color)
         {
+            if (worldSpace) color.a*=intensity;
             vertices.Add(p);
             colors.Add(color);
             uv.Add(new Vector3(x,y,mode));
@@ -122,6 +127,7 @@ namespace Luna.Gallery
         {
             if(light<=.003f)return;
             c.a=light;
+            if (worldSpace) radius*=1.2f;
             var dx=cam.right*radius;
             var dy=cam.up*radius;
             int mode=pointed?1:0;
@@ -134,6 +140,7 @@ namespace Luna.Gallery
         void Pair(Vector3 p,Vector3 width,Color c,float light,bool connect)
         {
             c.a=light;
+            if (worldSpace) width*=1.45f;
             Point(p-width,-1,0,0,c);
             Point(p+width,1,0,0,c);
             if(connect)Join();
@@ -348,6 +355,7 @@ namespace Luna.Gallery
                 }
             }
             if(!worldSpace) TargetEffect();
+            else if(released && locked && move!=0) LiveImpact();
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);

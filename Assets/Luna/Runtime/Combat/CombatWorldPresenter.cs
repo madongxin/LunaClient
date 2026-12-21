@@ -371,9 +371,14 @@ namespace Luna.Combat
         {
             if (push == null)
                 return;
+            // 一次组合预警只触发一次读条动作与音效，所有圆圈仍各自计时。
+            var warnings = _hookedCombat?.State.Telegraphs;
+            if (warnings != null)
+                foreach (var t in warnings)
+                    if (t.CasterId == push.CasterId && t.TelegraphId != push.TelegraphId &&
+                        Mathf.Abs(t.StartAt-Time.unscaledTime)<.3f) return;
             if (TryGetMonster(push.CasterId, out var mview))
             {
-                var warnings = _hookedCombat?.State.Telegraphs;
                 mview.TriggerCast(warnings?.Find(t => t.TelegraphId == push.TelegraphId));
             }
             if (Catalog.BossWarningSfx != null)
@@ -412,6 +417,8 @@ namespace Luna.Combat
                 return;
             if (push.TargetType == 1 && TryGetMonster(push.TargetId, out var mv))
             {
+                if (push.BuffId == 1114 && push.ExpireAtMs > push.ServerTimeMs)
+                    mv.Stagger((push.ExpireAtMs-push.ServerTimeMs)/1000f);
                 var label = push.BuffId == 1001 ? "减速 -35%" : (push.BuffId == 1002 ? "灼烧!" : CombatClient.FormatBuffName(push.BuffId));
                 var col = push.BuffId == 1001 ? new Color(0.45f, 0.92f, 1f) : new Color(1f, 0.45f, 0.15f);
                 client.Combat.State.AddFloatingText(mv.HpBarWorldPosition + Vector3.up * 0.55f,
@@ -661,6 +668,8 @@ namespace Luna.Combat
             Vector3 popupPos = Vector3.zero;
             var hasPos = false;
             var isLocalAttacker = push.AttackerType == 0 && push.AttackerId == client.Session.PlayerId;
+            if (isLocalAttacker && push.TargetType == 1 && push.Damage > 0)
+                PlayerCombatController.Instance?.ConfirmContact(push.SkillId);
 
             if (push.TargetType == 1 && TryGetMonster(push.TargetId, out var mview))
             {

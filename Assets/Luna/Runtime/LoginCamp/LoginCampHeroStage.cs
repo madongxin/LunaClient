@@ -218,6 +218,26 @@ namespace Luna.LoginCamp
             return _slots[id]?.Root;
         }
 
+        // 登录试演只使用现有营地模型。角色列表恢复时 SetSelectedHero 还原原位。
+        public void Exhibit(int id, int index, bool play)
+        {
+            if (_selectedHeroId != id || !_isFocusMode || !_slots[id].Root.gameObject.activeSelf)
+                SetSelectedHero(id, true, false);
+            for (int i = 0; i < _slots.Length; ++i)
+                _slots[i].Root.gameObject.SetActive(i == id);
+            var s = _slots[id];
+            s.Root.localPosition = _slots[0].HomeLocalPos;
+            UpdateSelectionRingImmediate(id);
+            if (!play) return;
+            // 镜头前保留右侧落点空间，弓和法杖朝向与弹道一致；结束后仍可拖动。
+            s.CurrentYaw = -36f;
+            s.UserDragYaw = s.CurrentYaw - s.FocusYaw;
+            s.Root.localRotation = Quaternion.Euler(0, s.CurrentYaw, 0);
+            var actor = s.Model.GetComponent<Luna.Gallery.LiveHero>();
+            var skill = Luna.Player.HeroCatalog.Get(id).SkillSlots[index];
+            actor.Cast(skill.SkillId, s.Root.position + s.Root.forward * 1.86f);
+        }
+
         public void SetSelectedHero(int heroId, bool focusMode, bool playShowcase)
         {
             _selectedHeroId = Mathf.Clamp(heroId, 0, _slots.Length - 1);

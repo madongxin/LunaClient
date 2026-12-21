@@ -421,11 +421,27 @@ namespace Luna.UI
             LunaUiFactory.Stretch(_feedText.rectTransform, 14f, 10f, 14f, 28f);
         }
 
+        Button _rollButton;
+        Text _rollText, _chainText;
+        uint _shownLink;
+        int _rollTenths = -1;
+
         void BuildBottomSkillBar(Transform parent)
         {
             var barPanel = LunaUiFactory.CreatePanel(parent, "SkillBarPanel", LunaTheme.Part.Window,
                 new Vector2(578f, 104f), raycast: true);
             LunaUiFactory.SetAnchorBottomCenter(barPanel, 0f, 14f, 578f, 104f);
+
+            _rollButton = LunaUiFactory.CreateButton(barPanel, "CombatRoll", "X   翻滚",
+                LunaTheme.Part.Button, new Vector2(108, 58), () =>
+                {
+                    if (!LunaUiRoot.BlocksCombatInput) PlayerCombatController.Instance?.TryCastSkill(901);
+                }, 16);
+            LunaUiFactory.SetAnchorBottomCenter(_rollButton.GetComponent<RectTransform>(), 352, 22, 108, 58);
+            _rollText = _rollButton.GetComponentInChildren<Text>();
+            _chainText = LunaUiFactory.CreateText(barPanel, "ChainHint", "", 18, FontStyle.Bold,
+                TextAnchor.MiddleCenter, LunaTheme.Gold);
+            LunaUiFactory.SetAnchorBottomCenter(_chainText.rectTransform, 0, 138, 490, 30);
 
             // 施法失败/状态提示条（技能栏正上方）
             _castErrorText = LunaUiFactory.CreateText(parent, "CastErrorText", "", 15, FontStyle.Bold,
@@ -629,6 +645,23 @@ namespace Luna.UI
             UpdateMapAndBadges(client);
             UpdateFeed(client);
             UpdateSkillBar(client);
+            if (client?.Combat != null && _rollButton)
+            {
+                int tenths = Mathf.CeilToInt(client.Combat.State.RemainingCooldown(901) * 10);
+                _rollButton.interactable = tenths <= 0 && !client.Session.IsDead;
+                if (_rollText && _rollTenths != tenths)
+                {
+                    _rollTenths = tenths;
+                    _rollText.text = tenths > 0 ? $"X   {tenths*.1f:0.0}s" : "X   翻滚";
+                }
+                uint link = client.Session.IsDead ? 0u : PlayerCombatController.Instance?.ComboHint ?? 0u;
+                if (_shownLink != link)
+                {
+                    _shownLink = link;
+                    var next = HeroCatalog.FindSkillSlot(link);
+                    _chainText.text = next == null ? "" : $"连携    [ {next.HotkeyLabel} ]   {next.DisplayName}";
+                }
+            }
             UpdateRangeIndicator(client, _hoveredSkillSlot);
             UpdateDeathOverlay(client);
         }

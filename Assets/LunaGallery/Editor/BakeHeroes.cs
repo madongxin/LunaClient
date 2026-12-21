@@ -37,10 +37,11 @@ public static partial class GalleryTools
         string[] sets = {"SwordShield","Bow","MagicWand"};
         AnimationClip[] Bind(string name) => sets.Select(s => Clip(Hero+"/Animations/"+s,name+"_"+s)).ToArray();
         d.run = Bind("Run");
+        d.roll = Bind("Roll");
         d.hit = Bind("GetHit");
         d.death = Bind("Die");
         if (d.models.Length!=6 || d.models.Any(m=>!m) || !d.glow || !d.cloth || d.motions.Length!=36 ||
-            d.idle.Concat(d.run).Concat(d.hit).Concat(d.death).Concat(d.motions).Any(x=>!x || x.length<=0) ||
+            d.idle.Concat(d.roll).Concat(d.run).Concat(d.hit).Concat(d.death).Concat(d.motions).Any(x=>!x || x.length<=0) ||
             d.sounds.Any(x=>!x.clip) || d.missiles.Length!=2) throw new Exception("Incomplete six hero bindings");
         foreach (var h in HeroCatalog.All)
         {

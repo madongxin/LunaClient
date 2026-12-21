@@ -134,13 +134,7 @@ namespace Luna.LoginCamp
             LunaUiFactory.Stretch(go.GetComponent<RectTransform>());
             _loginGroup = go.GetComponent<CanvasGroup>();
 
-            // 标题独立于表单，保留营火、角色和月亮之间的视线。
-            var title = LunaUiFactory.CreateText(go.transform, "LogoTitle", "L U N A   W O R L D",
-                44, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Ink);
-            LunaUiFactory.SetAnchorTopLeft(title.rectTransform, 40, -46, 510, 64);
-            var sub = LunaUiFactory.CreateText(go.transform, "LogoSubtitle", "✦     月   光   营   地     ✦",
-                22, FontStyle.Bold, TextAnchor.MiddleCenter, LunaTheme.Gold);
-            LunaUiFactory.SetAnchorTopLeft(sub.rectTransform, 40, -111, 510, 38);
+            BuildExhibit(go.transform);
 
             var panel = LunaUiFactory.CreatePanel(go.transform, "LoginPanel",
                 LunaTheme.Part.Window, new Vector2(484, 584), true);
@@ -150,7 +144,7 @@ namespace Luna.LoginCamp
             var hdr = LunaUiFactory.CreatePanel(panel, "Header", LunaTheme.Part.OrnamentHorizontal,
                 new Vector2(406, 92), false);
             LunaUiFactory.SetAnchorTopCenter(hdr, 0, 34, 406, 92);
-            var heading = LunaUiFactory.CreateText(hdr, "Text", "冒 险 者 登 录", 26, FontStyle.Bold,
+            var heading = LunaUiFactory.CreateText(hdr, "Text", "踏 入 月 境", 26, FontStyle.Bold,
                 TextAnchor.MiddleCenter, LunaTheme.Ink);
             LunaUiFactory.Stretch(heading.rectTransform, 0, 18, 0, 4);
 

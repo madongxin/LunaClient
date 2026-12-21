@@ -5,7 +5,7 @@ namespace Luna.Gallery
     public sealed class SixHeroes : ScriptableObject
     {
         public GameObject[] models, missiles;
-        public AnimationClip[] idle, run, hit, death, motions;
+        public AnimationClip[] idle, run, hit, death, motions, roll;
         public Shader cloth, glow, fabric;
         public GalleryRecording[] sounds;
 

@@ -98,6 +98,18 @@ namespace Luna.Tests.EditMode
             var data = UnityEngine.Resources.Load<Luna.Gallery.SixHeroes>("SixHeroes");
             Assert.NotNull(data);
             Assert.AreEqual(36, data.motions.Length);
+            Assert.AreEqual(3, data.roll.Length);
+            foreach (var roll in data.roll) Assert.IsTrue(roll && roll.length > 0);
+            Assert.AreEqual(.52f, Luna.Gallery.MoonGallery.ActionLock(901));
+            foreach (var first in new uint[] {101, 301, 401})
+            {
+                var second = PlayerCombatController.Next(first);
+                var third = PlayerCombatController.Next(second);
+                Assert.AreNotEqual(0u, third);
+                Assert.AreEqual(0u, PlayerCombatController.Next(third));
+                Assert.AreEqual(first/100, second/100);
+                Assert.AreEqual(first/100, third/100);
+            }
             uint[] gender = {0,1,1,0,0,1};
             for (uint id=0; id<6; ++id)
             {

@@ -73,7 +73,11 @@ namespace Luna.Bootstrap
             _awaitEnterMapAfterReconnect ||
             _staleRouteInFlight ||
             Time.unscaledTime < _ignoreStaleMovesUntil ||
-            (AppPaused && string.IsNullOrEmpty(LaunchArgs.AutoScenario)) ||
+            (AppPaused && string.IsNullOrEmpty(LaunchArgs.AutoScenario)
+#if LUNA_UPGRADE_PROBE && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+             && !Luna.LoginCamp.SixHeroProbe.Driving
+#endif
+            ) ||
             Session.IsDead ||
             Session.SessionReplaced;
         public string SchemaHashShort =>
@@ -1329,9 +1333,12 @@ namespace Luna.Bootstrap
                                " scene=" + SceneManager.GetActiveScene().name);
                 if (string.IsNullOrEmpty(LaunchArgs.AutoScenario))
                 {
-                    _ = PingMapAsync();
-                    if (Lines.IsLineMap || templateId == 1002)
-                        _ = QueryMapLinesAsync();
+                    var ping = PingMapAsync();
+                    var lines = Lines.IsLineMap || templateId == 1002 ? QueryMapLinesAsync() : Task.CompletedTask;
+#if LUNA_UPGRADE_PROBE && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                    // 仅给验收包的额外查档提供屏障，不阻塞正常进图。
+                    Luna.LoginCamp.SixHeroProbe.EntryChecks = Task.WhenAll(ping, lines);
+#endif
                 }
             }
             catch (Exception ex)

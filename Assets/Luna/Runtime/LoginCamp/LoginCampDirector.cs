@@ -85,11 +85,14 @@ namespace Luna.LoginCamp
                 // 先设置回营时的初始遮罩，再由 LoginIdle 将目标透明度设为零，淡出后放行点击。
                 _ui.SetCurtainImmediate(0.65f, new Color(0.02f, 0.04f, 0.09f, 1f));
                 EnterState(CampVisualState.LoginIdle);
-                _camera.SnapToShot(CampCameraShot.LoginIdle);
+                _camera.SnapToShot(CampCameraShot.ProvingGround);
             }
 
-            _heroes.SetSelectedHero(_selectedHeroId, focusMode: false, playShowcase: false);
-            _lighting.FocusHero(_heroes.GetHeroLocalPos(_selectedHeroId), focused: false);
+            if (_state == CampVisualState.Opening)
+            {
+                _heroes.SetSelectedHero(_selectedHeroId, focusMode: false, playShowcase: false);
+                _lighting.FocusHero(_heroes.GetHeroLocalPos(_selectedHeroId), focused: false);
+            }
             _audio.ResetVolume();
             SyncUi();
         }
@@ -161,6 +164,13 @@ namespace Luna.LoginCamp
             uiGo.transform.SetParent(_campRoot.transform, false);
             _ui = uiGo.AddComponent<LoginCampUi>();
             _ui.Build();
+            _ui.OnExhibit = (hero, index, play) =>
+            {
+                if (_state != CampVisualState.LoginIdle || _submitting) return;
+                _heroes.Exhibit(hero, index, play);
+                _lighting.FocusHero(_heroes.GetHeroLocalPos(hero), true);
+                if (play) _audio?.PlayHeroShowcase(hero);
+            };
             _ui.OnSkipOpening = HandleSkipOpening;
             _ui.OnAuthenticate = Authenticate;
             _ui.OnChoose = Choose;
@@ -217,6 +227,11 @@ namespace Luna.LoginCamp
         {
             _state = next;
             _ui?.SetState(next);
+            if (next == CampVisualState.LoginIdle)
+            {
+                _camera?.BlendToShot(CampCameraShot.ProvingGround, .75f);
+                _ui?.Exhibit(_selectedHeroId, 0, false);
+            }
         }
 
         void HandleSkipOpening()
@@ -239,9 +254,6 @@ namespace Luna.LoginCamp
             _statusText = "请选择登录方式";
             _errorText = "";
             EnterState(CampVisualState.LoginIdle);
-            _heroes?.SetSelectedHero(_selectedHeroId, focusMode: false, playShowcase: false);
-            _camera?.BlendToShot(CampCameraShot.LoginIdle, 0.85f);
-            _lighting?.FocusHero(_heroes != null ? _heroes.GetHeroLocalPos(_selectedHeroId) : Vector3.zero, false);
             _audio?.PlayUiClick();
             SyncUi();
         }
@@ -320,7 +332,7 @@ namespace Luna.LoginCamp
                     }
                 }
 
-                if (_draggingHero && _state == CampVisualState.CharacterFocus)
+                if (_draggingHero && (_state == CampVisualState.CharacterFocus || _state == CampVisualState.LoginIdle))
                 {
                     var dx = Input.mousePosition.x - _lastMouseX;
                     _lastMouseX = Input.mousePosition.x;
@@ -421,7 +433,6 @@ namespace Luna.LoginCamp
             _roster = null;
             LunaClient.Instance?.ForgetRoster();
             EnterState(CampVisualState.LoginIdle);
-            _camera?.BlendToShot(CampCameraShot.LoginIdle,.65f);
             SyncUi();
             LunaUiPopup.ShowToast(reason, LunaTheme.Crimson);
         }

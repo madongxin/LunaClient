@@ -81,42 +81,42 @@ namespace Luna.Player
             new HeroSkillSlot
             {
                 SkillId = 101u, HotkeyLabel = "Q/1", DisplayName = "破阵斩",
-                Description = "横扫前方，可消耗反击", Cooldown = 0.8f,
+                Description = "扇面快斩。格挡成功后消耗反击，伤害提高 75%。", Cooldown = 0.8f,
                 MpCost = 0, Range = 12.0f, Radius = 12.0f, IsQuick = true,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 112u, HotkeyLabel = "2", DisplayName = "十字裂空",
-                Description = "直线贯穿前方目标", Cooldown = 3.0f,
+                Description = "两道剑光直穿三敌。接破阵斩可提前出手，第二击后接重斩。", Cooldown = 3.0f,
                 MpCost = 8, Range = 8f, Radius = 1.4f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 113u, HotkeyLabel = "3", DisplayName = "坠星重斩",
-                Description = "近身重击，可消耗反击", Cooldown = 5.0f,
+                Description = "近身霸体劈落，单次削韧最高。也能消耗精准格挡的反击。", Cooldown = 5.0f,
                 MpCost = 12, Range = 4.5f, Radius = 4.5f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 103u, HotkeyLabel = "4/R", DisplayName = "旋风剑舞",
-                Description = "旋身斩击并减速", Cooldown = 4.5f,
+                Description = "霸体旋转三次，减速身边敌人。被包围时用它打开退路。", Cooldown = 4.5f,
                 MpCost = 20, Range = 6.5f, Radius = 6.5f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 115u, HotkeyLabel = "5/E", DisplayName = "圣盾壁垒",
-                Description = "盾挡前320毫秒内首次直击，2秒内接破阵或重斩增伤75%", Cooldown = 8.5f,
+                Description = "架盾后 0.32 秒内格挡直接攻击，获得 2 秒反击机会。", Cooldown = 8.5f,
                 MpCost = 12, Range = 0f, Radius = 0f, IsSelfBuff = true,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 116u, HotkeyLabel = "6/F", DisplayName = "天穹剑阵",
-                Description = "在落点召唤剑阵", Cooldown = 12.0f,
+                Description = "锁定地面，三轮剑阵压制六个目标。趁破防集中倾泻伤害。", Cooldown = 12.0f,
                 MpCost = 22, Range = 12f, Radius = 4.5f, IsGroundTargeted = true,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
@@ -127,42 +127,42 @@ namespace Luna.Player
             new HeroSkillSlot
             {
                 SkillId = 301u, HotkeyLabel = "Q/1", DisplayName = "疾风箭",
-                Description = "锁定单体快速射击", Cooldown = 0.65f,
+                Description = "锁定单体快速射击。命中接追影连射，省下收弓时间。", Cooldown = 0.65f,
                 MpCost = 0, Range = 22.0f, Radius = 1.2f, IsQuick = true,
                 ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
                 SkillId = 302u, HotkeyLabel = "2", DisplayName = "贯星矢",
-                Description = "直线穿透，12至20米增伤30%", Cooldown = 3.0f,
+                Description = "直线贯穿五敌，擅长破防。与目标相距 12–20 米时增伤 30%。", Cooldown = 3.0f,
                 MpCost = 14, Range = 26.0f, Radius = 1.8f,
                 ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
                 SkillId = 303u, HotkeyLabel = "3", DisplayName = "追影连射",
-                Description = "扇形齐射", Cooldown = 4.0f,
+                Description = "扇面连续齐射三轮。接疾风箭起手，再接贯星矢破防。", Cooldown = 4.0f,
                 MpCost = 18, Range = 20.0f, Radius = 20.0f,
                 ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
                 SkillId = 304u, HotkeyLabel = "4/R", DisplayName = "流星箭雨",
-                Description = "指定区域箭雨", Cooldown = 5.0f,
+                Description = "三波箭雨覆盖一片区域。落点中心 2 米内额外增伤 30%。", Cooldown = 5.0f,
                 MpCost = 22, Range = 24.0f, Radius = 6.0f, IsGroundTargeted = true,
                 ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
                 SkillId = 307u, HotkeyLabel = "5/E", DisplayName = "鹰眼",
-                Description = "提升自身攻击", Cooldown = 12.0f,
+                Description = "起手 0.3 秒闪避直接攻击，同时强化攻击与暴击。", Cooldown = 12.0f,
                 MpCost = 18, Range = 0.0f, Radius = 0.0f, IsSelfBuff = true,
                 ReadyColor = new Color(.15f,.5f,.37f)
             },
             new HeroSkillSlot
             {
                 SkillId = 306u, HotkeyLabel = "6/F", DisplayName = "七曜天弓",
-                Description = "贯穿远射，12至20米增伤30%", Cooldown = 5.5f,
+                Description = "远射贯穿三敌。12–20 米增伤 30%，血量不高于三分之一再增伤 45%。", Cooldown = 5.5f,
                 MpCost = 20, Range = 28.0f, Radius = 1.6f,
                 ReadyColor = new Color(.15f,.5f,.37f)
             },
@@ -173,42 +173,42 @@ namespace Luna.Player
             new HeroSkillSlot
             {
                 SkillId = 401u, HotkeyLabel = "Q/1", DisplayName = "星火弹",
-                Description = "锁定目标发射火球", Cooldown = 0.85f,
+                Description = "锁定单体的零消耗魔弹。命中后接极光长矛，抢先压制。", Cooldown = 0.85f,
                 MpCost = 0, Range = 22f, Radius = 1f, IsQuick = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
                 SkillId = 402u, HotkeyLabel = "2", DisplayName = "极光长矛",
-                Description = "冰矛贯穿并减速", Cooldown = 5.0f,
+                Description = "冰矛贯穿三敌并减速。为自己的星雷或星陨布下寒缓。", Cooldown = 5.0f,
                 MpCost = 10, Range = 18f, Radius = 1.2f,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
                 SkillId = 403u, HotkeyLabel = "3", DisplayName = "连锁星雷",
-                Description = "落点雷击，命中自身施加的寒缓增伤35%", Cooldown = 6.0f,
+                Description = "小范围三轮落雷。对被自己施加寒缓的敌人增伤 35%。", Cooldown = 6.0f,
                 MpCost = 12, Range = 18f, Radius = 3.5f, IsGroundTargeted = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
                 SkillId = 404u, HotkeyLabel = "4/R", DisplayName = "晶簇爆裂",
-                Description = "引爆身边冰晶并减速", Cooldown = 8.0f,
+                Description = "在脚下引爆一圈冰晶，减速近敌并重创韧性。适合反包围。", Cooldown = 8.0f,
                 MpCost = 15, Range = 4f, Radius = 4f,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
                 SkillId = 405u, HotkeyLabel = "5/E", DisplayName = "星环结界",
-                Description = "生成吸收伤害的护盾", Cooldown = 18.0f,
+                Description = "立即展开吸收伤害的护盾。用它保护下一次施法的前摇。", Cooldown = 18.0f,
                 MpCost = 16, Range = 0f, Radius = 0f, IsSelfBuff = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
                 SkillId = 406u, HotkeyLabel = "6/F", DisplayName = "星界降临",
-                Description = "星陨灼烧，命中自身施加的寒缓增伤35%", Cooldown = 12.0f,
+                Description = "三重星陨持续灼烧落点。对被自己施加寒缓的敌人增伤 35%。", Cooldown = 12.0f,
                 MpCost = 22, Range = 20f, Radius = 4.5f, IsGroundTargeted = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },

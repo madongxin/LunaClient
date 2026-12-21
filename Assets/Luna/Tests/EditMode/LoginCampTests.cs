@@ -46,7 +46,9 @@ namespace Luna.Tests.EditMode
         public void CampStateAndCameraEnums_CoverCompleteLifecycle()
         {
             Assert.AreEqual(8, System.Enum.GetValues(typeof(CampVisualState)).Length);
-            Assert.AreEqual(8, System.Enum.GetValues(typeof(CampCameraShot)).Length);
+            Assert.AreEqual(9, System.Enum.GetValues(typeof(CampCameraShot)).Length);
+            Assert.AreEqual(7, (int)CampCameraShot.EnterWorld);
+            Assert.AreEqual(8, (int)CampCameraShot.ProvingGround);
             Assert.AreEqual(6, HeroCatalog.Count);
         }
     }
