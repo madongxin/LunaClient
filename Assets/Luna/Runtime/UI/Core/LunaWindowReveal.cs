@@ -8,7 +8,7 @@ namespace Luna.UI
     internal static class LunaIllustrations
     {
         static readonly Texture2D Faces = Resources.Load<Texture2D>("LunaPortraits");
-        static readonly Texture2D Abilities = Resources.Load<Texture2D>("LunaAbilities");
+        static readonly Texture2D Abilities = Resources.Load<Texture2D>("LunaCombatSkills");
 
         static Rect Cell(int index, int columns, int rows)
         {
@@ -26,16 +26,16 @@ namespace Luna.UI
 
         public static Texture2D Skill(HeroSkillSlot skill, int slot, out Rect uv)
         {
-            // 按职业和栏位选取现有图集中的对应武器、元素和防御图标。
+            // 图集从上到下为剑士、弓箭手、法师。按技能 ID 查图，营地节选和实战技能栏共用。
             int index = skill.SkillId switch
             {
-                101=>1,112=>0,113=>4,103=>3,115=>7,116=>6,
-                301=>9,302=>10,303=>11,304=>12,307=>15,306=>14,
-                401=>4,402=>2,403=>5,404=>13,405=>7,406=>6,_=>-1
+                101=>0,112=>1,113=>2,103=>3,115=>4,116=>5,
+                301=>6,302=>7,303=>8,304=>9,307=>10,306=>11,
+                401=>12,402=>13,403=>14,404=>15,405=>16,406=>17,_=>-1
             };
             if (Abilities && index >= 0)
             {
-                uv = Cell(index, 4, 4);
+                uv = Cell(index, 6, 3);
                 return Abilities;
             }
             uv = new Rect(0, 0, 1, 1);

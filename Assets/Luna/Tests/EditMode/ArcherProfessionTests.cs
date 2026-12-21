@@ -24,6 +24,50 @@ namespace Luna.Tests.EditMode
         }
 
         [Test]
+        public void EntryReconcile_OnlyForMissingNearbyActorsInWorld()
+        {
+            Assert.IsTrue(Luna.Bootstrap.LunaClient.NearMissingCaster(1, true, false, 64));
+            Assert.IsFalse(Luna.Bootstrap.LunaClient.NearMissingCaster(0, true, false, 1));
+            Assert.IsFalse(Luna.Bootstrap.LunaClient.NearMissingCaster(1, false, false, 1));
+            Assert.IsFalse(Luna.Bootstrap.LunaClient.NearMissingCaster(1, true, true, 1));
+            Assert.IsFalse(Luna.Bootstrap.LunaClient.NearMissingCaster(1, true, false, 65));
+        }
+
+        [Test]
+        public void SkillAtlasAndGallery_MatchAllSixHeroes()
+        {
+            var seen = new System.Collections.Generic.HashSet<UnityEngine.Rect>();
+            for (uint hero = 0; hero < 6; ++hero)
+            {
+                var def = HeroCatalog.Get(hero);
+                int row = (int)def.Profession - 1;
+                for (int i = 0; i < 6; ++i)
+                {
+                    var slot = def.SkillSlots[i];
+                    var atlas = Luna.UI.LunaIllustrations.Skill(slot, i, out var uv);
+                    Assert.IsNotNull(atlas);
+                    Assert.AreEqual("LunaCombatSkills", atlas.name);
+                    Assert.AreEqual(i, (int)(uv.center.x * 6));
+                    Assert.AreEqual(row, 2 - (int)(uv.center.y * 3));
+                    seen.Add(uv);
+                    var tech = Luna.Gallery.MoonGallery.Book[row,i];
+                    Assert.AreEqual(slot.DisplayName, tech.title);
+                    float duration = Luna.Gallery.MoonGallery.ActionLock(slot.SkillId);
+                    Assert.Greater(duration, 0f);
+                    if (!slot.IsSelfBuff) Assert.Greater(duration, tech.LastHit);
+                    Assert.Less(duration, tech.duration);
+                    for (int k = 0; k < 60; ++k)
+                    {
+                        float phase = Luna.Gallery.MoonGallery.SkillPhase(tech, row, i+1,
+                            def.Gender == 1, tech.duration * k / 60f);
+                        Assert.That(phase, Is.InRange(0f, 1f));
+                    }
+                }
+            }
+            Assert.AreEqual(18, seen.Count);
+        }
+
+        [Test]
         public void HeroCatalog_DefinitionsAndNormalization()
         {
             Assert.AreEqual(6, HeroCatalog.Count);

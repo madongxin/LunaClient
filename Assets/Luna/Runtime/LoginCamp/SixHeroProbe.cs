@@ -1,6 +1,7 @@
 #if LUNA_UPGRADE_PROBE && UNITY_STANDALONE_WIN && !UNITY_EDITOR
 using System;
 using System.Linq;
+using UnityEngine.Rendering;
 using System.Threading;
 using System.Threading.Tasks;
 using Luna.Bootstrap;
@@ -97,7 +98,15 @@ namespace Luna.LoginCamp
                     Debug.Log("[P0] preview "+id+" visual="+actor.Selected);
                 }
                 if(scope=="offline") { Debug.Log("[P0] offline PASS");Application.Quit(0);return; }
-                c.Combat.DamageReceived += d=>{ if(d.TargetType!=0) hits++; };
+                c.Combat.DamageReceived += d=>{
+                    if(d.TargetType!=0) hits++;
+                    if(d.AttackerId==c.Session.PlayerId && d.TargetType==1)
+                        Debug.Log($"[P0] impact skill={d.SkillId} target={d.TargetId} amount={d.Damage} t={d.ServerTimeMs}");
+                };
+                c.Combat.BuffReceived += b=>{
+                    if (b.BuffId==1099 && b.TargetId==c.Session.PlayerId)
+                        Debug.Log("[P0] interrupted");
+                };
                 c.Combat.SkillCastReceived += cast=>{
                     if(cast.CasterType!=0)return;
                     if(cast.CasterId==c.Session.PlayerId) ++echoes;
@@ -109,6 +118,7 @@ namespace Luna.LoginCamp
                             var actor = remote.GetComponentInChildren<LiveHero>();
                             if(actor) Debug.Log("[P0] observed hero="+actor.HeroId+" cast="+cast.SkillId+" visual="+actor.Selected+" last="+actor.LastSkill);
                         }
+                        else Debug.Log("[P0] caster outside view skill="+cast.SkillId+" inAOI="+c.Aoi.Entities.ContainsKey(cast.CasterId));
                     }
                 };
                 string password = null;
@@ -130,11 +140,17 @@ namespace Luna.LoginCamp
                     Require(c.Session.Attributes.HeroId==id && c.Session.Attributes.ProfessionId==(uint)def.Profession,"profile");
                     Debug.Log("[P0] entry="+id+" job="+def.Profession+" player="+c.Session.PlayerId+" map="+c.Session.MapTemplateId);
                     await MapSkills(c,def,false);
+                    int spent=await ReadMana(c);
+                    float transition=Time.realtimeSinceStartup;
                     await c.EnterDungeonAsync();
                     await Wait(()=>c.IsDungeon && c.IsOnMap && !c.IsBusy,"dungeon");
+                    await CheckMana(c,spent,transition);
                     await MapSkills(c,def,true);
+                    spent=await ReadMana(c);
+                    transition=Time.realtimeSinceStartup;
                     await c.EnterSuzhouAsync();
                     await Wait(()=>!c.IsDungeon && c.IsOnMap && !c.IsBusy,"world");
+                    await CheckMana(c,spent,transition);
                     await Task.Delay(1800);
                     Require((await c.LogoutAsync()).AuthorityOk,"logout");
                     CharacterSelectLoginFlow.Instance.ReturnToCampFromLogout();
@@ -155,6 +171,67 @@ namespace Luna.LoginCamp
             Debug.Log("[P0] end failures="+failures+" accepted="+total);
             Application.Quit(failures==0?0:2);
         }
+        async Task<int> ReadMana(LunaClient client)
+        {
+            var rsp=await client.RequestAsync(new Luna.Protocol.GameRequest {
+                GetSelfProfile=new Luna.Protocol.GetSelfProfileReq { PlayerId=client.Session.PlayerId }
+            });
+            Require(rsp.Ok && rsp.GetSelfProfile?.Ok==true && rsp.GetSelfProfile.Profile!=null,"profile query");
+            return rsp.GetSelfProfile.Profile.Mp;
+        }
+
+        async Task CheckMana(LunaClient client,int prior,float start)
+        {
+            int current=await ReadMana(client);
+            float elapsed=Time.realtimeSinceStartup-start;
+            float cap=client.Session.Attributes.MaxMp;
+            Debug.Log($"[P0] transition prior={prior} current={current} cap={cap} elapsed={elapsed:F2}");
+            // 两台 GameLogic 回蓝 tick 的秒边界不同，各预留一次边界。
+            Require(current>=prior && current<=cap && current-prior<=3*(Mathf.CeilToInt(elapsed)+1),
+                "server mana outside regen budget");
+        }
+
+        void VerifyIcons(HeroDefinition def)
+        {
+            var hud=LunaGameHud.Instance;
+            Require(hud,"HUD");
+            var widgets=hud.GetComponentsInChildren<UnityEngine.UI.RawImage>()
+                .Where(w=>w.enabled && w.texture && w.texture.name=="LunaCombatSkills")
+                .OrderBy(w=>w.transform.position.x).ToArray();
+            Require(widgets.Length==6,"active HUD icons "+widgets.Length);
+            for(int i=0;i<6;i++)
+            {
+                var tex=LunaIllustrations.Skill(def.SkillSlots[i],i,out var uv);
+                Require(widgets[i].texture==tex && widgets[i].uvRect==uv,"HUD index "+i);
+            }
+            Debug.Log($"[P0] HUD PASS hero={def.HeroId}");
+        }
+
+        void Capture(uint hero,uint id)
+        {
+            if(!System.Environment.GetCommandLineArgs().Contains("-luna-cast-frames")) return;
+            var camera=Camera.main;
+            Require(camera,"game camera");
+            var rt=RenderTexture.GetTemporary(960,540,24,RenderTextureFormat.ARGB32);
+            var previous=RenderTexture.active;
+            var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                RenderPipeline.SubmitRenderRequest(camera,new RenderPipeline.StandardRequest { destination=rt });
+                RenderTexture.active=rt;
+                tex.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                tex.Apply();
+                var path=System.IO.Path.GetDirectoryName(Application.consoleLogPath);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(path,$"cast-{hero}-{id}.png"),tex.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active=previous;
+                RenderTexture.ReleaseTemporary(rt);
+                Destroy(tex);
+            }
+        }
+
         async Task MapSkills(LunaClient c,HeroDefinition h,bool dungeon)
         {
             var beforeGC = GC.CollectionCount(0);
@@ -165,6 +242,7 @@ namespace Luna.LoginCamp
             await Wait(()=>binder && binder.LocalPawn && binder.LocalPawn.GetComponentInChildren<LiveHero>(),"visual");
             var actor=binder.LocalPawn.GetComponentInChildren<LiveHero>();
             Require(actor.HeroId==h.HeroId,"model identity");
+            VerifyIcons(h);
             var presenter=c.GetComponent<CombatWorldPresenter>();
             foreach(var slot in h.SkillSlots)
             {
@@ -186,7 +264,11 @@ namespace Luna.LoginCamp
                     Require(Mathf.Abs(reply.CooldownMs-slot.Cooldown*1000)<1,"catalog cooldown");
                 }
                 else ++failures;
-                await Task.Delay(1160);
+                var tech=MoonGallery.Book[(int)h.Profession-1,Array.IndexOf(h.SkillSlots,slot)];
+                int contact=(int)((tech.windup+(tech.hits>1 || slot.IsSelfBuff ? tech.flight+.11f : tech.flight*.76f))*1000);
+                await Task.Delay(contact);
+                if(!dungeon && ok) Capture(h.HeroId,slot.SkillId);
+                await Task.Delay(Mathf.Max(1160,(int)(MoonGallery.ActionLock(slot.SkillId)*1000)+220)-contact);
                 if(ok && actor && actor.LastSkill!=slot.SkillId)
                 {
                     Debug.LogWarning("[P0] missed display "+slot.SkillId+" actual="+actor.LastSkill);

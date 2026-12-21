@@ -385,9 +385,29 @@ namespace Luna.Combat
 
         void OnBuff(CombatBuffPush push)
         {
-            if (push == null || !push.Active)
+            if (push == null)
                 return;
             var client = LunaClient.Instance;
+            if (!push.Active)
+            {
+                // 1099 只取消被服务端打断的施法，不能返还蓝量或提前解锁下一次输入。
+                if (push.BuffId == 1099 && push.TargetType == 0 && client?.Combat != null)
+                {
+                    var world = client.GetComponent<LunaWorldBinder>();
+                    Transform actor = null;
+                    if (world && push.TargetId == client.Session.PlayerId)
+                        actor = world.LocalPawn;
+                    else if (world)
+                        world.TryGetRemoteTransform(push.TargetId, out actor);
+                    if (actor)
+                    {
+                        actor.GetComponentInChildren<Luna.Gallery.LiveHero>()?.Interrupt();
+                        client.Combat.State.AddFloatingText(actor.position + Vector3.up * 2.2f,
+                            "施法中断", new Color(1f, .54f, .27f), false, .85f);
+                    }
+                }
+                return;
+            }
             if (client?.Combat == null)
                 return;
             if (push.TargetType == 1 && TryGetMonster(push.TargetId, out var mv))
@@ -404,13 +424,14 @@ namespace Luna.Combat
                 {
                     var label = push.BuffId == 1003
                         ? "圣光护盾 +35"
-                        : (push.BuffId == 1004 ? "鹰眼 +20%攻/暴" : CombatClient.FormatBuffName(push.BuffId));
+                        : (push.BuffId == 1004 ? "闪避 · 鹰眼" : CombatClient.FormatBuffName(push.BuffId));
                     var col = (push.BuffId == 1003 || push.BuffId == 1004)
                         ? new Color(1.0f, 0.90f, 0.25f)
                         : new Color(0.45f, 0.92f, 1f);
                     client.Combat.State.AddFloatingText(ppos + Vector3.up * 2.55f, label, col, true, 1.55f);
                 }
-                if (push.BuffId == 1004 && binder != null && binder.LocalPawn != null)
+                if (push.BuffId == 1004 && binder != null && binder.LocalPawn != null &&
+                    !binder.LocalPawn.GetComponentInChildren<Luna.Gallery.LiveHero>())
                 {
                     ArcherVfxPool.Instance.SpawnFollower(ArcherVfxPool.KeyVolleyStart, binder.LocalPawn,
                         new Vector3(0f, 0.1f, 0f), 1.4f, isRemote: false);
@@ -419,7 +440,8 @@ namespace Luna.Combat
             else if (push.TargetType == 0 && push.TargetId != client.Session.PlayerId)
             {
                 var binder = client.GetComponent<LunaWorldBinder>();
-                if (push.BuffId == 1004 && binder != null && binder.TryGetRemoteTransform(push.TargetId, out var rtf))
+                if (push.BuffId == 1004 && binder != null && binder.TryGetRemoteTransform(push.TargetId, out var rtf) &&
+                    !rtf.GetComponentInChildren<Luna.Gallery.LiveHero>())
                 {
                     ArcherVfxPool.Instance.SpawnFollower(ArcherVfxPool.KeyVolleyStart, rtf,
                         new Vector3(0f, 0.1f, 0f), 1.2f, isRemote: true);
@@ -475,9 +497,13 @@ namespace Luna.Combat
                     return;
                 }
 
-                // Never spawn disembodied "ghost" VFX for a remote player who is NOT visible in AOI!
+                // 战斗包不能创建实体，避免旧地图或视野外的施法生成悬空特效。
                 if (!isLocalCaster)
+                {
+                    if (binder && binder.TryLocalPosition(out var position))
+                        client.ObserveMissingCaster(push.CasterId, origin, position);
                     return;
+                }
             }
 
             var castClip = ProceduralCombatSfx.GetCastClip(push.SkillId, false);

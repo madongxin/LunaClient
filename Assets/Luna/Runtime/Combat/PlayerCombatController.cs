@@ -25,8 +25,13 @@ namespace Luna.Combat
         public uint LastCastSkillId { get; private set; }
         public float LastCastAt { get; private set; } = -10f;
 
+        float _recoverUntil;
+        int _castSerial;
+
         void OnEnable()
         {
+            ++_castSerial;
+            _recoverUntil = 0;
             Instance = this;
         }
 
@@ -90,7 +95,7 @@ namespace Luna.Combat
             var client = LunaClient.Instance;
             if (client == null || !client.IsOnMap || client.Combat == null || client.Session.IsDead)
                 return;
-            if (client.Combat.State.RemainingCooldown(skillId) > 0.05f)
+            if (Time.unscaledTime < _recoverUntil || client.Combat.State.RemainingCooldown(skillId) > 0.05f)
                 return;
 
             var presenter = CombatWorldPresenter.Instance;
@@ -245,7 +250,20 @@ namespace Luna.Combat
                     true, presenter != null ? presenter.Catalog : CombatVisualCatalog.LoadOrDefault(), false);
             }
 
-            _ = client.Combat.CastSkillAsync(skillId, targetId, serverTargetPos, playerYaw, CancellationToken.None);
+            // 本地阻止连续按键覆盖正在播放的前摇，服务端仍独立检查每次请求。
+            _recoverUntil = Time.unscaledTime + Luna.Gallery.MoonGallery.ActionLock(skillId);
+            _ = SendCast(client, skillId, targetId, serverTargetPos, playerYaw, localTransform, ++_castSerial);
+        }
+
+        async System.Threading.Tasks.Task SendCast(LunaClient client, uint skillId, ulong targetId,
+            Vector3 point, float yaw, Transform pawn, int serial)
+        {
+            var rsp = await client.Combat.CastSkillAsync(skillId, targetId, point, yaw, CancellationToken.None);
+            if (!this || serial != _castSerial || rsp == null || rsp.Ok)
+                return;
+            _recoverUntil = 0;
+            if (pawn)
+                pawn.GetComponentInChildren<Luna.Gallery.LiveHero>()?.Interrupt();
         }
 
         static float HorizontalDist(Vector3 a, Vector3 b)

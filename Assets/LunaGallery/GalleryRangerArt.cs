@@ -183,7 +183,7 @@ namespace Luna.Gallery
                     for(int i=0;i<12;i++)
                     {
                         float t=Repeat(i*.618f,1);
-                        var p=Vector3.Lerp(Vector3.zero,pivot.position,t)+up*(.21f+t*1.36f);
+                        var p=Vector3.Lerp(worldSpace ? pivot.position-pivot.right*Sign*.45f : Vector3.zero,pivot.position,t)+up*(.21f+t*1.36f);
                         var d=cam.right*Sign*Sin(PI*t+age*5)+up*.58f;
                         Plume(p,p+d*(.23f+age*.45f),.048f,glow,strength);
                         if(alternate && i%4==0)Spirit(p,.17f,strength,time*13+i);

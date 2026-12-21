@@ -13,12 +13,14 @@ namespace Luna.Bootstrap
     {
         // 票据只活在选角期间，不写 PlayerPrefs，也不作为 Session.Token 使用。
         string _accountTicket, _registrationDevice;
+        ulong _createdPlayer;
         public ulong RosterAccount { get; private set; }
 
         public void ForgetRoster()
         {
             RosterAccount = 0;
             _accountTicket = null;
+            _createdPlayer = 0;
         }
 
         public async Task<CharacterRoster> AccountLoginAsync(ulong account, string password,
@@ -111,8 +113,16 @@ namespace Luna.Bootstrap
             {
                 await EnsureConnectedAsync();
                 var result = await RequestAsync(request);
-                return RequireRoster(result, result.CreateCharacter ?? result.DeleteCharacter ??
+                var roster = RequireRoster(result, result.CreateCharacter ?? result.DeleteCharacter ??
                     result.ListCharacters, RosterAccount);
+                if (request.CreateCharacter != null)
+                {
+                    foreach (var character in roster.Characters)
+                        if (character.Name == request.CreateCharacter.Name &&
+                            character.HeroId == request.CreateCharacter.HeroId)
+                            _createdPlayer = character.PlayerId;
+                }
+                return roster;
             }
             finally { _busy = false; }
         }
@@ -156,6 +166,7 @@ namespace Luna.Bootstrap
             if (_busy || _sessionLive || character == null || character.PlayerId == 0 ||
                 string.IsNullOrEmpty(_accountTicket))
                 throw new InvalidOperationException("请重新登录并选择角色");
+            bool createdHere = character.PlayerId == _createdPlayer;
             string ticket = _accountTicket;
             ForgetRoster();
             if (Session.PlayerId != character.PlayerId)
@@ -173,7 +184,7 @@ namespace Luna.Bootstrap
             Session.DisplayName = LaunchArgs.DisplayName = character.Name;
             Session.DeviceId = LaunchArgs.DeviceId;
             Session.ClearSessionKeepIdentity();
-            await LoginCoreAsync("", ticket);
+            await LoginCoreAsync("", ticket, createdHere);
             if (!IsOnMap || Session.PlayerId != character.PlayerId || !Session.Attributes.FromServer ||
                 Session.Attributes.HeroId != character.HeroId)
             {

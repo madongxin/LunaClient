@@ -16,6 +16,9 @@ namespace Luna.Gallery
         AnimationClipPlayable track;
         PlayableGraph graph;
         AnimationClip playing;
+        AnimationClipPlayable rest;
+        AnimationMixerPlayable blend;
+        Vector3 modelBase;
         GallerySound sound;
         Camera lens;
         bool local, dead, released;
@@ -60,13 +63,17 @@ namespace Luna.Gallery
             graph.Evaluate(0);
             bounds = MoonGallery.BoundsOf(model);
             model.position -= Vector3.up*(bounds.min.y-transform.position.y);
+            modelBase=model.localPosition;
             detail?.Reveal();
             last = transform.position;
         }
 
         void Play(AnimationClip clip)
         {
+            if (blend.IsValid()) graph.DestroyPlayable(blend);
+            if (rest.IsValid()) graph.DestroyPlayable(rest);
             if (track.IsValid()) graph.DestroyPlayable(track);
+            model.localPosition=modelBase;
             playing = clip;
             track = AnimationClipPlayable.Create(graph,clip);
             output.SetSourcePlayable(track);
@@ -91,7 +98,14 @@ namespace Luna.Gallery
             if (aim != transform.position)
                 aim.y = Luna.Combat.CombatVfxFactory.SampleGroundHeight(aim,transform.position.y);
             Play(data.motions[Selected*6+k]);
-            track.SetSpeed(playing.length/busy);
+            track.SetSpeed(0);
+            rest=AnimationClipPlayable.Create(graph,data.idle[Selected]);
+            rest.SetSpeed(0);
+            blend=AnimationMixerPlayable.Create(graph,2);
+            graph.Connect(rest,0,blend,0);
+            graph.Connect(track,0,blend,1);
+            blend.SetInputWeight(0,1);
+            output.SetSourcePlayable(blend);
             var camera = Camera.main;
             if (camera != lens || !lens)
             {
@@ -111,6 +125,7 @@ namespace Luna.Gallery
                 var palette=styles[Selected];
                 art=new GalleryLightArt(transform,lens.transform,rig,radiance,Job,Heroine,palette.light,palette.trim.linear);
                 art.LocateWeapon(model);
+                art.UseWorldAxes();
             }
             art.Begin(move,data.missiles[BirchBow?0:1],technique);
             art.Aim(aim+Vector3.up,aim,-1);
@@ -142,10 +157,39 @@ namespace Luna.Gallery
             StopEffects();
             Play(dead ? data.death[Job] : data.idle[Selected]);
         }
+        public void Interrupt()
+        {
+            if (dead || move==0) return;
+            StopEffects();
+            Play(data.idle[Selected]);
+        }
+
+        void Pose()
+        {
+            float weight=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/.078f,busy/.165f));
+            blend.SetInputWeight(0,1-weight);
+            blend.SetInputWeight(1,weight);
+            track.SetTime(playing.length*MoonGallery.SkillPhase(technique,Job,move,Heroine,elapsed));
+            // 跨步和腾空只偏移模型子节点，不改变碰撞体、瞄准和移动上报的位置。
+            float offset=0, lift=0, slide=0;
+            float release=technique.windup;
+            float Ease(float from,float to) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,elapsed));
+            if(Job==0 && move!=5)
+                offset=(Ease(.035f,release+technique.flight)-Ease(technique.LastHit+.06f,technique.duration))*
+                       (move==6?.18f:.34f);
+            if(Job==1 && move==6)
+                lift=(Ease(.07f,release)-Ease(technique.LastHit,technique.LastHit+.45f))*(Heroine?.34f:.21f);
+            if(Job==1 && move==5)
+                slide=(Ease(release,release+.18f)-Ease(technique.duration-.46f,technique.duration))*
+                      (Heroine?1:-1)*.47f;
+            model.localPosition=modelBase+new Vector3(slide,lift,offset);
+        }
+
         void StopEffects()
         {
             busy=0;
             move=0;
+            if(model) model.localPosition=modelBase;
             art?.ClearLive();
             sound?.Stop();
         }
@@ -168,6 +212,7 @@ namespace Luna.Gallery
             {
                 elapsed+=Time.deltaTime;
                 busy-=Time.deltaTime;
+                if(move!=0) Pose();
                 if(move!=0 && lens)
                 {
                     if(!released && elapsed>=technique.windup)
@@ -176,7 +221,7 @@ namespace Luna.Gallery
                         art?.Fire();
                         sound?.Launch(Job,move,Heroine);
                     }
-                    art?.DrawLive(elapsed,aim);
+                    art?.DrawLive(elapsed);
                 }
                 if(busy>0) return;
                 move=0;

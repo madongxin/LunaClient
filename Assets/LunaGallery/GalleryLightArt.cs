@@ -18,8 +18,8 @@ namespace Luna.Gallery
         readonly int job;
         readonly Color glow,accent;
         static readonly Vector3 up=Vector3.up;
-        static readonly Vector3 right=Vector3.right;
-        static readonly Vector3 front=Vector3.back;
+        Vector3 right => worldSpace ? pivot.right : Vector3.right;
+        Vector3 front => worldSpace ? pivot.forward : Vector3.back;
         Renderer weapon;
         Transform grip,head;
         float time,age,wind;
@@ -71,7 +71,7 @@ namespace Luna.Gallery
         readonly Transform[] volley=new Transform[15];
         GameObject missile;
         Vector3 source, facing;
-        public Vector3 Origin=>grip?grip.position:up*1.2f;
+        public Vector3 Origin=>grip?grip.position:stageOrigin+up*1.2f;
         void HideArrows()
         {
             foreach(var arrow in volley) if(arrow) arrow.gameObject.SetActive(false);
@@ -226,7 +226,7 @@ namespace Luna.Gallery
                 float turn=(i==1?-1:1);
                 var tilt=Quaternion.AngleAxis((i==1?-34:i==2?7:29)*turn,front);
                 var x=tilt*right;
-                var y=tilt*new Vector3(0,.29f,-.957f);
+                var y=tilt*(up*.29f+front*.957f);
                 if(i==1){x=Quaternion.AngleAxis(-69,front)*x;y=Quaternion.AngleAxis(-69,front)*y;}
                 float r=radius*(1-i*.115f);
                 float a=Sign*(t*4.1f*turn+i*1.76f-1.03f);
@@ -327,13 +327,13 @@ namespace Luna.Gallery
                 if(move>=4 && (job!=1 || move==6)) Seal(pivot.position+up*.054f,right,front,.69f+energy*.51f+t*.17f,Sign*time*1.42f,power,24);
                 DrawSkill(center,anchor-sight*.54f,power);
             }
-            for(int i=0;i<44;i++)
+            for(int i=0;i<(worldSpace?12:44);i++)
             {
                 float u=Repeat(i*.618f+time*.21f,1);
                 float ang=i*2.4f+Sign*time*.38f;
                 float r=(.72f+.53f*Sin(i*17.25f)*Sin(i*17.25f))*(1+power*t*.62f);
                 var p=pivot.position+Circle(right,front,ang)*r+up*(u*2.45f);
-                if(p.z>.05f || Abs(p.x)>.48f || p.y<1.17f)
+                if(worldSpace || p.z>.05f || Abs(p.x)>.48f || p.y<1.17f)
                     Star(p,(.025f+.069f*power)*Sin(PI*u),i%3==0?accent:glow,.67f+power);
             }
             if(job!=1 && released && power>0 && move!=5 && age>=skill.flight)
@@ -343,11 +343,11 @@ namespace Luna.Gallery
                     var dir=Circle(right,up,i*2.3999f);
                     dir.y*=.82f;
                     dir.z=Sin(i*7.8f)*.67f;
-                    var p=up*.96f+dir*(.53f+t*(1.1f+Repeat(i*.72f,1)));
+                    var p=stageOrigin+up*.96f+dir*(.53f+t*(1.1f+Repeat(i*.72f,1)));
                     Beam(p,p-dir*(.04f+.2f*t),.016f,i%2==0?accent:glow,1.26f*power,.07f);
                 }
             }
-            TargetEffect();
+            if(!worldSpace) TargetEffect();
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);

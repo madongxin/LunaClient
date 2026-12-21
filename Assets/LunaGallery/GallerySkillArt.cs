@@ -128,7 +128,7 @@ namespace Luna.Gallery
             float p=power*(1-t*t);
             var rot=Quaternion.AngleAxis(tilt,front);
             var x=rot*right;
-            var y=rot*new Vector3(0,.30f,-.954f);
+            var y=rot*(up*.30f+front*.954f);
             float a=direction*(4.35f*t-.64f);
             float arc=direction*3.71f;
             float r=radius*(.88f+.34f*t);
@@ -185,7 +185,7 @@ namespace Luna.Gallery
                     break;
                 case 5:
                     // 盾墙面向观察者，中央留空以保留角色表情。
-                    var shield=up*.96f+front*.47f+right*.27f;
+                    var shield=stageOrigin+up*.96f+front*.47f+right*.27f;
                     float scale=SmoothStep(.3f,1,Clamp01(age*5));
                     for(int i=0;i<6;i++)
                     {
@@ -336,9 +336,9 @@ namespace Luna.Gallery
                     {
                         var tilt=Quaternion.AngleAxis(i*60+time*19*Sign,front);
                         var x=tilt*right;
-                        var y=tilt*new Vector3(0,.3f,-.95f);
+                        var y=tilt*(up*.3f+front*.95f);
                         float ang=age*4*Sign+i*PI*.67f;
-                        var p=up*1.06f;
+                        var p=stageOrigin+up*1.06f;
                         Ring(p,x,y,1.08f,.029f,glow,power,ang,PI*2);
                         Gem(p+Circle(x,y,ang)*1.08f,.131f,time*3,power);
                         Gem(p-Circle(x,y,ang)*1.08f,.131f,time*3,power);

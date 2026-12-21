@@ -114,6 +114,26 @@ namespace Luna.Bootstrap
         int _enterDepth;
         int _snapshotEpoch;
         bool _deferredSnapshot;
+        // 新地图首屏与增量可能交错。只保留冲突信号，不将旧增量重放到新地图。
+        ulong _earlyPeerMap;
+        float _entryVisibilityUntil;
+
+        internal static bool NearMissingCaster(float remaining, bool onMap, bool known, float distanceSq)
+            => remaining > 0 && onMap && !known && distanceSq >= 0 && distanceSq <= 64f;
+
+        internal void ObserveMissingCaster(ulong playerId, Vector3 origin, Vector3 local)
+        {
+            if (playerId == 0 || playerId == Session.PlayerId)
+                return;
+            var delta = origin - local;
+            if (!NearMissingCaster(_entryVisibilityUntil - Time.unscaledTime, IsOnMap,
+                    Aoi.Entities.ContainsKey(playerId), delta.x * delta.x + delta.z * delta.z))
+                return;
+            // 战斗推送范围可能大于视野。仅入场初期近身缺人时合并补一次，仍以权威快照为准。
+            _entryVisibilityUntil = 0;
+            _deferredSnapshot = true;
+            LunaLog.Info("AOI entry reconcile nearby cast");
+        }
         int _aoiSnapshotBackoffMs = 1000;
         float _nextAoiSnapshotAt;
         bool _allowEmptySnapshotOnce;
@@ -146,6 +166,9 @@ namespace Luna.Bootstrap
         string _dungeonOpId;
         TaskCompletionSource<bool> _enterWait;
         ulong _serverMapInstanceId;
+        // 加载主场景可能跨帧，按角色与会话绑定一次性入场标记。
+        ulong _firstEntryPlayer;
+        string _firstEntrySession;
         ulong _serverMapTemplateId;
         Vector3 _serverPos;
         bool _hasServerPos;
@@ -437,7 +460,7 @@ namespace Luna.Bootstrap
 
         public Task LoginAsync(string password) => LoginCoreAsync(password, null);
 
-        async Task LoginCoreAsync(string password, string ticket)
+        async Task LoginCoreAsync(string password, string ticket, bool createdHere = false)
         {
             if (_busy || Connection.State == ConnectionState.LoggingOut)
                 return;
@@ -522,6 +545,10 @@ namespace Luna.Bootstrap
                 PersistIdentity();
                 ClearError();
                 var alreadyOnMap = Session.MapInstanceId != 0;
+                bool firstEntry = !alreadyOnMap && !string.IsNullOrEmpty(ticket) &&
+                    !login.KickedPrevious && (createdHere || login.Generation == 1 && LocalIdentityStore.LoadLastMapInstance() == 0);
+                _firstEntryPlayer = firstEntry ? playerId : 0;
+                _firstEntrySession = firstEntry ? login.SessionId : null;
                 if (alreadyOnMap)
                     RestoreMapPresence();
                 else
@@ -1089,6 +1116,8 @@ namespace Luna.Bootstrap
         {
             _snapshotEpoch++;
             _deferredSnapshot = false;
+            _entryVisibilityUntil = 0;
+            _earlyPeerMap = 0;
             Session.MapInstanceId = 0;
             Session.MapTemplateId = 0;
             Session.MapKind = "";
@@ -1163,6 +1192,7 @@ namespace Luna.Bootstrap
             _snapshotEpoch++;
             WriteLiveEnter("ENTER_REQ template=" + templateId + " hash=" + dataHash);
 
+            _earlyPeerMap = 0;
             _enterDepth++;
             try
             {
@@ -1281,6 +1311,15 @@ namespace Luna.Bootstrap
                     enter.RouteVersion, enter.SpawnPosition, enter.SpawnYaw, enter.Self, enter.AoiSnapshot,
                     enter.Kind, enter.LineNo, enter.Occupancy, enter.SoftCap, enter.HardCap);
                 Lines.ApplyEnter(enter);
+                _entryVisibilityUntil = Time.unscaledTime + 8f;
+                if (_earlyPeerMap != 0 && _earlyPeerMap == enter.MapInstanceId)
+                {
+                    // 此时 EnterMap 已成功，Update 将在请求序号窗口复位后执行正常快照校验。
+                    _entryVisibilityUntil = 0;
+                    _deferredSnapshot = true;
+                    LunaLog.Info("AOI entry reconcile early presence");
+                }
+                _earlyPeerMap = 0;
                 _enterOpId = null;
                 WriteLiveEnter("INWORLD template=" + enter.MapTemplateId +
                                " kind=" + enter.Kind + " line=" + enter.LineNo +
@@ -1527,14 +1566,25 @@ namespace Luna.Bootstrap
 
         async Task TryEnterWorldAfterLoginAsync(bool freshCharacterLogin)
         {
-            for (var attempt = 0; attempt < 5 && !IsOnMap; attempt++)
+            // 新角色无快照可恢复。同机其他客户端写入的地图偏好不能覆盖本次选角结果。
+            bool firstEntry = _firstEntryPlayer != 0 && _firstEntryPlayer == Session.PlayerId &&
+                              _firstEntrySession == Session.SessionId && Session.MapInstanceId == 0 &&
+                              _serverMapInstanceId == 0;
+            _firstEntryPlayer = 0;
+            _firstEntrySession = null;
+            if (firstEntry)
+            {
+                LunaLog.Info("POST_LOGIN new character direct entry");
+                WriteLiveEnter("POST_LOGIN new character direct entry");
+            }
+            for (var attempt = 0; !firstEntry && attempt < 5 && !IsOnMap; attempt++)
             {
                 if (attempt > 0)
                     await Task.Delay(500 * attempt).ConfigureAwait(true);
                 WriteLiveEnter("POST_LOGIN restore attempt=" + (attempt + 1));
                 if (await TryRestoreWorldFromSnapshotAsync().ConfigureAwait(true))
                     return;
-                // 新选角先探测一次快照。没有任何地图归属时直接走正常进图，
+                // 已有角色先探测一次快照。没有任何地图归属时直接走正常进图，
                 // 顶号、重连、旧会话恢复仍保留原重试窗口。
                 if (freshCharacterLogin && _serverMapInstanceId == 0 && Session.MapInstanceId == 0 &&
                     LastErrorCode == "ERR_AOI_RESYNC_REQUIRED")
@@ -2748,6 +2798,17 @@ namespace Luna.Bootstrap
                     return true;
                 }
 
+                if (_enterDepth > 0 && Session.MapInstanceId == 0)
+                {
+                    foreach (var ev in inner.AoiDelta.Events)
+                    {
+                        if (ev.Entity == null || ev.Entity.EntityType != 0 ||
+                            ev.Entity.PlayerId == Session.PlayerId || (ev.Op != 1 && ev.Op != 3))
+                            continue;
+                        _earlyPeerMap = inner.AoiDelta.MapInstanceId;
+                        break;
+                    }
+                }
                 ProtocolMapper.ApplyAoiDelta(Aoi, inner.AoiDelta);
                 return true;
             }

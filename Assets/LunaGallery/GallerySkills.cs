@@ -79,6 +79,30 @@ namespace Luna.Gallery
             duration=Skill.duration;
             art.Begin(cast,missiles[BirchBow?0:1],Skill);
         }
+        // 与权威服 ActionTiming.h 对齐，时间单位为秒。动画尾部可与下一次攻击衔接。
+        public static float ActionLock(uint skillId) => skillId switch
+        {
+            101=>.430f, 112=>.740f, 113=>.740f, 103=>.960f, 115=>.320f, 116=>1.360f,
+            301=>.570f, 302=>.840f, 303=>.920f, 304=>1.180f, 307=>.340f, 306=>1.180f,
+            401=>.610f, 402=>.755f, 403=>.975f, 404=>.775f, 405=>.380f, 406=>1.510f,
+            _=>0f
+        };
+
+        public static float SkillPhase(Technique s,int job,int cast,bool heroine,float elapsed)
+        {
+            float release=s.windup;
+            float pose=job==1?.43f:.34f;
+            if(cast==5)pose=.27f;
+            if(job==0 && cast==3)pose=heroine?.39f:.54f;
+            // 在动作局部时间轴停顿几帧，光效和镜头仍按真实帧时间推进。
+            float hold=cast==6?.066f:cast==5?.016f:.038f;
+            float phase=elapsed<release ? pose*elapsed/release :
+                Mathf.Lerp(pose,.997f,Mathf.InverseLerp(release+hold,s.duration,elapsed));
+            if(job==1 && cast==3)
+                phase=Mathf.Min(.999f,elapsed/(release+s.interval*2+.11f))*3%1f;
+            return phase;
+        }
+
         void AdvanceSkill()
         {
             float weight=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/.078f,(duration-elapsed)/.165f));
@@ -86,15 +110,7 @@ namespace Luna.Gallery
             blend.SetInputWeight(1,weight);
             var s=Skill;
             float release=s.windup;
-            float pose=Job==1?.43f:.34f;
-            if(cast==5)pose=.27f;
-            if(Job==0 && cast==3)pose=Heroine?.39f:.54f;
-            // 在动作局部时间轴停顿几帧，光效和镜头仍按真实帧时间推进。
-            float hold=cast==6?.066f:cast==5?.016f:.038f;
-            float phase=elapsed<release ? pose*elapsed/release :
-                Mathf.Lerp(pose,.997f,Mathf.InverseLerp(release+hold,duration,elapsed));
-            if(Job==1 && cast==3)
-                phase=Mathf.Min(.999f,elapsed/(release+s.interval*2+.11f))*3%1f;
+            float phase=SkillPhase(s,Job,cast,Heroine,elapsed);
             clip.SetTime(skillMotions[Selected*SkillCount+cast-1].length*phase);
             if(Trial && Job==0 && cast!=5)
             {
