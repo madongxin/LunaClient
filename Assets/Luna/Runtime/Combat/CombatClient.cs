@@ -50,7 +50,7 @@ namespace Luna.Combat
             { 1005u, "镜返" }, { 1006u, "剑影 · Q 或 3 夹击" },
             { 1201u, "盾击 · 缓速" }, { 1202u, "咒缚 · 缓速" }, { 1203u, "草缚" },
             { 1204u, "三灯鬼火" }, { 1205u, "代厄草人" }, { 1206u, "蚀骨 · 易伤" },
-            { 1207u, "替身碎裂" }, { 1210u, "燃烧" }, { 1211u, "燃烧" }, { 1212u, "燃烧" },
+            { 1208u, "眩晕" }, { 1207u, "替身碎裂" }, { 1210u, "燃烧" }, { 1211u, "燃烧" }, { 1212u, "燃烧" },
             { 1220u, "鬼火耗尽" }, { 1221u, "余火 · 一" }, { 1222u, "余火 · 二" }
         };
 
@@ -251,7 +251,7 @@ namespace Luna.Combat
             var remainSec = push.ExpireAtMs > push.ServerTimeMs
                 ? (push.ExpireAtMs - push.ServerTimeMs) / 1000f
                 : 3.0f;
-            if (push.BuffId == 1114 && push.Active && push.TargetType == 1)
+            if ((push.BuffId == 1114 || push.BuffId == 1208) && push.Active && push.TargetType == 1)
                 State.Telegraphs.RemoveAll(t => t.CasterId == push.TargetId);
             if (push.BuffId>=1220 && push.BuffId<=1222 &&
                 State.EntityBuffs.TryGetValue(push.TargetId,out var buffs))

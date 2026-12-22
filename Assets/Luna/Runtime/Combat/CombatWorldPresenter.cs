@@ -299,8 +299,9 @@ namespace Luna.Combat
                 {
                     for (var i = 0; i < buffs.Count; i++)
                     {
-                        if (buffs[i].BuffId == 1001) hasFrost = true;
-                        else if (buffs[i].BuffId == 1002) hasBurn = true;
+                        uint idBuff=buffs[i].BuffId;
+                        if (idBuff==1001 || idBuff==1201 || idBuff==1202 || idBuff==1203) hasFrost=true;
+                        else if (idBuff==1002 || (idBuff>=1210 && idBuff<=1212)) hasBurn=true;
                     }
                 }
                 view.SyncBuffVisuals(hasFrost, hasBurn);
@@ -383,7 +384,7 @@ namespace Luna.Combat
             {
                 mview.TriggerCast(warnings?.Find(t => t.TelegraphId == push.TelegraphId));
             }
-            if (Catalog.BossWarningSfx != null)
+            if ((push.SkillId == 2001 || push.SkillId / 10 == 222) && Catalog.BossWarningSfx != null)
             {
                 var pos = SeatOnGround(new Vector3(push.CenterX, 0f, push.CenterZ));
                 AudioSource.PlayClipAtPoint(Catalog.BossWarningSfx, pos, 0.9f);
@@ -427,10 +428,10 @@ namespace Luna.Combat
                 return;
             if (push.TargetType == 1 && TryGetMonster(push.TargetId, out var mv))
             {
-                if (push.BuffId == 1114 && push.ExpireAtMs > push.ServerTimeMs)
+                if ((push.BuffId == 1114 || push.BuffId == 1208) && push.ExpireAtMs > push.ServerTimeMs)
                     mv.Stagger((push.ExpireAtMs-push.ServerTimeMs)/1000f);
                 var label = push.BuffId == 1001 ? "减速 -35%" : (push.BuffId == 1002 ? "灼烧!" : CombatClient.FormatBuffName(push.BuffId));
-                var col = push.BuffId == 1001 ? new Color(0.45f, 0.92f, 1f) : new Color(1f, 0.45f, 0.15f);
+                var col = push.BuffId == 1208 ? new Color(1f,.86f,.25f) : push.BuffId == 1001 ? new Color(0.45f, 0.92f, 1f) : new Color(1f, 0.45f, 0.15f);
                 client.Combat.State.AddFloatingText(mv.HpBarWorldPosition + Vector3.up * 0.55f,
                     label, col, false, 1.3f);
             }
@@ -488,8 +489,17 @@ namespace Luna.Combat
             {
                 if (!TryGetMonster(push.CasterId, out var mview) || mview.IsDead)
                     return;
-                mview.TriggerAttack();
                 origin = mview.HitWorldPosition;
+                if (ValleyAttacks.Known(push.SkillId))
+                {
+                    // 预警已播过整套动作，多圆技能不能在每个落点反复重置骨骼动画。
+                    if (push.SkillId != 2001)
+                    {
+                        ValleyAttacks.Impact(push.SkillId,targetGround,_hookedCombat.State.Telegraphs,push.CasterId);
+                        return;
+                    }
+                }
+                else mview.TriggerAttack();
             }
             else if (push.CasterType == 0 && client != null)
             {

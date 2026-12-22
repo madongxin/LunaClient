@@ -9,6 +9,7 @@ namespace Luna.Combat
         public ulong Owner;
         public int Charges;
         public float ExpireUnscaledTime;
+        public float Duration = 1;
     }
 
     public sealed class FloatingCombatText
@@ -128,7 +129,7 @@ namespace Luna.Combat
 
             for (var i = list.Count - 1; i >= 0; i--)
             {
-                if (list[i].BuffId == buffId && (buffId < 1201 || list[i].Owner == owner))
+                if (list[i].BuffId == buffId && (buffId < 1201 || buffId == 1208 || list[i].Owner == owner))
                     list.RemoveAt(i);
             }
 
@@ -139,6 +140,7 @@ namespace Luna.Combat
                     BuffId = buffId,
                     Owner = owner,
                     Charges = buffId==1204 ? 3 : 0,
+                    Duration = remainSec,
                     ExpireUnscaledTime = Time.unscaledTime + remainSec
                 });
             }

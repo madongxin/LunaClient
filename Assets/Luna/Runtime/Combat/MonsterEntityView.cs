@@ -25,8 +25,8 @@ namespace Luna.Combat
         public float Hp { get; private set; }
         public float MaxHp { get; private set; }
         public bool IsDead { get; private set; }
-        public bool IsBoss => TemplateId == 2001;
-        public bool IsElite => TemplateId == 1101 || TemplateId == 1102;
+        public bool IsBoss => TemplateId == 2001 || TemplateId == 2002;
+        public bool IsElite => TemplateId == 1101 || TemplateId == 1102 || TemplateId == 1103;
         public float HpBarHeight { get; private set; } = 3.2f;
 
         struct PoseSample
@@ -97,11 +97,11 @@ namespace Luna.Combat
             go.transform.rotation = Quaternion.Euler(0f, state.Yaw, 0f);
             var view = go.AddComponent<MonsterEntityView>();
             view.Initialize(state, entry, seatedPos);
-            if (go.scene.name == Luna.Player.MoonVault.SceneName)
-            {
-                view.DressVaultMonster();
+            bool inVault = go.scene.name == Luna.Player.MoonVault.SceneName;
+            if (inVault) view.DressVaultMonster();
+            // 野外统领沿用副本的局部透明处理，冲锋越过镜头时保留角色身形和脚下预警。
+            if (inVault || view.TemplateId == 2002)
                 go.AddComponent<VaultSightline>().Bind(view._renderers);
-            }
             return view;
         }
 
@@ -148,6 +148,12 @@ namespace Luna.Combat
         void BuildVisualModel()
         {
             _baseModelScale = Mathf.Max(0.4f, _visual.Scale);
+            if (TemplateId == 1003 || TemplateId == 1103)
+            {
+                float size = IsElite ? .76f : .55f;
+                _baseModelScale *= size;
+                HpBarHeight *= size;
+            }
             if (_visual.Prefab != null)
             {
                 GameObject holder = null;
@@ -541,7 +547,11 @@ namespace Luna.Combat
             if (state == null)
                 return;
             if (!string.IsNullOrEmpty(state.Name))
-                DisplayName = state.Name;
+                DisplayName = TemplateId switch
+                {
+                    1001 => "赤露史莱姆", 1101 => "熔核史莱姆", 1002 => "暮影巫妖",
+                    1102 => "缚魂巫妖", 2001 => "遗迹守卫", _ => state.Name
+                };
             Hp = state.Hp;
             if (state.MaxHp > 0f)
                 MaxHp = state.MaxHp;
@@ -693,7 +703,7 @@ namespace Luna.Combat
         float _fractureEnd;
         public void Stagger(float seconds)
         {
-            _fractureEnd = Time.unscaledTime + seconds;
+            _fractureEnd = Mathf.Max(_fractureEnd, Time.unscaledTime + seconds);
             if (_regalia) _regalia.CancelWindup();
             TrySetAnimatorTrigger("OnDamaged");
         }

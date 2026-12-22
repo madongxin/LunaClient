@@ -26,6 +26,7 @@ namespace Luna.UI
             public Image SelectionBorder;
             public Image Fill;
             public Text NameLabel;
+            public CombatBadges Badges;
             public bool Active;
             public string LastName = "";
             public bool LastBoss;
@@ -106,12 +107,16 @@ namespace Luna.UI
                 LunaUiFactory.Stretch(fill.rectTransform, 2f, 2f, 2f, 2f);
 
                 root.SetActive(false);
+                var effects=new GameObject("Effects",typeof(RectTransform)).GetComponent<RectTransform>();
+                effects.SetParent(rect,false);
+                LunaUiFactory.SetAnchorBottomCenter(effects,0,-17,190,17);
                 _barPool.Add(new MonsterBarItem
                 {
                     Root = rect,
                     SelectionBorder = sel,
                     Fill = fill,
                     NameLabel = nameTxt,
+                    Badges = new CombatBadges(effects,3,compact:true),
                     Active = false
                 });
             }
@@ -236,6 +241,7 @@ namespace Luna.UI
 
                 var isSelected = c.Id == selectedId;
                 item.SelectionBorder.enabled = isSelected;
+                item.Badges.Show(client.Combat.State,c.Id,client.Session.PlayerId);
                 var scale = c.View.IsBoss ? 1.30f : (c.View.IsElite ? 1.12f : 1.0f);
                 item.Root.localScale = Vector3.one * scale;
                 item.Fill.fillAmount = Mathf.Clamp01(c.View.Hp / Mathf.Max(1f, c.View.MaxHp));

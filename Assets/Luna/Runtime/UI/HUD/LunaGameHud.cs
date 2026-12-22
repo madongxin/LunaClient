@@ -44,8 +44,7 @@ namespace Luna.UI
         int _lastMaxMpInt = -1;
         uint _lastHeroId = uint.MaxValue;
         string _lastPlayerName = "";
-        Text _selfBuffText;
-        string _lastSelfBuffText = "";
+        CombatBadges _selfBadges;
 
         // 正上目标/首领区
         RectTransform _targetFrame;
@@ -55,7 +54,7 @@ namespace Luna.UI
         Image _targetHpFill;
         Image _targetTrail;
         Text _targetHpText;
-        Text _targetBuffText;
+        CombatBadges _targetBadges;
         GameObject _telegraphBanner;
         Text _telegraphText;
         Image _castProgress;
@@ -211,9 +210,10 @@ namespace Luna.UI
             LunaUiFactory.SetAnchorTopLeft(mpBar, 96f, -66f, 230f, 18f);
 
             // 自身 Buff / Debuff 状态栏（位于头像框正下方）
-            _selfBuffText = LunaUiFactory.CreateText(parent, "SelfBuffs", "", 13, FontStyle.Bold,
-                TextAnchor.UpperLeft, LunaTheme.Gold);
-            LunaUiFactory.SetAnchorTopLeft(_selfBuffText.rectTransform, 22f, -124f, 440f, 26f);
+            var effects=new GameObject("SelfBuffs",typeof(RectTransform)).GetComponent<RectTransform>();
+            effects.SetParent(parent,false);
+            LunaUiFactory.SetAnchorTopLeft(effects,22,-119,356,23);
+            _selfBadges=new CombatBadges(effects,4,alignLeft:true);
         }
 
         void BuildTargetFrame(Transform parent)
@@ -248,9 +248,10 @@ namespace Luna.UI
             _targetTrail.type = Image.Type.Filled;
             _targetTrail.fillMethod = Image.FillMethod.Horizontal;
             _targetTrail.color = LunaTheme.Gold;
-            _targetBuffText = LunaUiFactory.CreateText(_targetFrame, "TargetBuffs", "", 12, FontStyle.Bold,
-                TextAnchor.MiddleCenter, LunaTheme.Azure);
-            LunaUiFactory.SetAnchorBottomCenter(_targetBuffText.rectTransform, 0f, -20f, 380f, 20f);
+            var effects=new GameObject("TargetBuffs",typeof(RectTransform)).GetComponent<RectTransform>();
+            effects.SetParent(_targetFrame,false);
+            LunaUiFactory.SetAnchorBottomCenter(effects,0,-23,356,23);
+            _targetBadges=new CombatBadges(effects,4);
 
             _targetFrame.gameObject.SetActive(false);
 
@@ -704,7 +705,6 @@ namespace Luna.UI
                 _hurtFlashImage.color = new Color(0.85f, 0.08f, 0.08f, alpha);
         }
 
-        readonly System.Text.StringBuilder _buffLabel = new System.Text.StringBuilder(64);
 
         void UpdatePlayerUnit(LunaClient client)
         {
@@ -764,27 +764,7 @@ namespace Luna.UI
             }
 
             // 自身 Buff / Debuff
-            var buffStr = "";
-            if (client.Combat.State.EntityBuffs.TryGetValue(client.Session.PlayerId, out var buffs) && buffs.Count > 0)
-            {
-                var sb = _buffLabel.Clear();
-                for (var i = 0; i < buffs.Count; i++)
-                {
-                    var rem = Mathf.Max(0f, buffs[i].ExpireUnscaledTime - Time.unscaledTime);
-                    if (i > 0) sb.Append("  ");
-                    sb.Append('[');
-                    if (buffs[i].BuffId==1204) sb.Append("鬼火 ×").Append(buffs[i].Charges);
-                    else sb.Append(CombatClient.FormatBuffName(buffs[i].BuffId));
-                    sb.Append(' ')
-                      .Append(rem.ToString("0.0")).Append("s]");
-                }
-                buffStr = sb.ToString();
-            }
-            if (buffStr != _lastSelfBuffText)
-            {
-                _lastSelfBuffText = buffStr;
-                _selfBuffText.text = buffStr;
-            }
+            _selfBadges.Show(client.Combat.State,client.Session.PlayerId,client.Session.PlayerId);
         }
 
         void StyleTarget(bool boss, bool elite, string displayName)
@@ -879,53 +859,38 @@ namespace Luna.UI
                     _targetHpText.text = $"{curHp} / {maxHp}";
                 }
 
-                if (client.Combat.State.EntityBuffs.TryGetValue(tid, out var tbuffs) && tbuffs.Count > 0)
-                {
-                    var sb = _buffLabel.Clear();
-                    int fire=0;
-                    for (var i = 0; i < tbuffs.Count; i++)
-                    {
-                        var b=tbuffs[i];
-                        // 队友的咒印和火种不能被本人引爆，不加入自己的斩杀提示。
-                        if(b.BuffId==1206 || (b.BuffId>=1210 && b.BuffId<=1212))
-                        {
-                            if(b.Owner!=client.Session.PlayerId) continue;
-                            if(b.BuffId!=1206) { ++fire; continue; }
-                        }
-                        if(sb.Length>0) sb.Append(" · ");
-                        sb.Append(CombatClient.FormatBuffName(b.BuffId));
-                    }
-                    if(fire>0)
-                    {
-                        if(sb.Length>0) sb.Append(" · ");
-                        sb.Append("灼烧 ×").Append(fire).Append("  [F] 引爆");
-                    }
-                    _targetBuffText.text = sb.ToString();
-                }
-                else if (_targetBuffText.text.Length != 0)
-                {
-                    _targetBuffText.text = "";
-                }
+                _targetBadges.Show(client.Combat.State,tid,client.Session.PlayerId);
             }
 
-            // Boss Telegraph 预警横幅
+            // 横幅只报本人附近的落点。先显示脚下危险，再显示附近即将爆发的圆。
             var list = client.Combat.State.Telegraphs;
-            var duration = 0f;
-            var soonest = float.MaxValue;
-            var now = Time.unscaledTime;
-            for (var i = 0; i < list.Count; i++)
+            float duration=0, soonest=float.MaxValue;
+            uint skill=0;
+            bool inside=false;
+            if (list.Count>0)
             {
-                var rem = list[i].TriggerAt - now;
-                if (rem > 0f && rem < soonest)
+                var world=client.GetComponent<LunaWorldBinder>();
+                if (world && world.TryLocalPosition(out var pos))
                 {
-                    soonest = rem;
-                    duration = list[i].TriggerAt - list[i].StartAt;
+                    foreach (var t in list)
+                    {
+                        float remain=t.TriggerAt-Time.unscaledTime;
+                        var delta=t.Center-pos;
+                        float d2=delta.x*delta.x+delta.z*delta.z;
+                        bool danger=d2<=t.Radius*t.Radius;
+                        if (remain<=0 || d2>(t.Radius+4)*(t.Radius+4) || (inside && !danger)) continue;
+                        if (danger==inside && remain>=soonest) continue;
+                        inside=danger;
+                        soonest=remain;
+                        duration=t.TriggerAt-t.StartAt;
+                        skill=t.SkillId;
+                    }
                 }
             }
-            ShowCastWarning(soonest, duration);
+            ShowCastWarning(soonest,duration,skill,inside);
         }
 
-        void ShowCastWarning(float soonest, float duration)
+        void ShowCastWarning(float soonest,float duration,uint skill,bool inside)
         {
             var casting = soonest < float.MaxValue;
             var left = _noticeUntil - Time.unscaledTime;
@@ -938,7 +903,9 @@ namespace Luna.UI
                 _telegraphText.color = soonest < .8f ? Color.white : LunaTheme.Gold;
                 if (!_telegraphBanner.activeSelf)
                     _telegraphBanner.SetActive(true);
-                _telegraphText.text = $"范围攻击   ·   {soonest:0.0} 秒后爆发   ·   离开红圈";
+                var title=ValleyAttacks.Name(skill) ?? "范围攻击";
+                var hint=inside ? "立即离开" : "避开红圈";
+                _telegraphText.text=$"{title}   ·   {soonest:0.0} 秒   ·   {hint}";
             }
             else if (_telegraphBanner.activeSelf)
             {

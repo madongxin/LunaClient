@@ -43,6 +43,24 @@ namespace Luna.Tests.EditMode
         }
 
         [Test]
+        public void Stun_CancelsOnlyTheAffectedCasterAndKeepsItsActualDuration()
+        {
+            var c=new CombatClient(new GameSession(),new AoiWorld(),(req,ct)=>Task.FromResult(new GameResponse()));
+            foreach(ulong caster in new[]{1000000001UL,1000000002UL})
+                c.ApplyPush(new GameResponse { Ok=true, CombatTelegraph=new CombatTelegraphPush {
+                    CasterId=caster, TelegraphId=caster, SkillId=2225, TriggerAtMs=2500, ServerTimeMs=1000 } });
+            var b=new CombatBuffPush { BuffId=1208, TargetId=1000000001UL, TargetType=1, Active=true,
+                ServerTimeMs=1000, ExpireAtMs=1450, CasterPlayer=7 };
+            c.ApplyPush(new GameResponse { Ok=true, CombatBuff=b });
+            Assert.AreEqual(1,c.State.Telegraphs.Count);
+            Assert.AreEqual(1000000002UL,c.State.Telegraphs[0].CasterId);
+            Assert.AreEqual(.45f,c.State.EntityBuffs[b.TargetId][0].Duration,.001f);
+            b.Active=false;
+            c.ApplyPush(new GameResponse { Ok=true, CombatBuff=b });
+            Assert.IsEmpty(c.State.EntityBuffs[b.TargetId]);
+        }
+
+        [Test]
         public void CombatClient_AppliesDamageBuffTelegraphAndLootPushes()
         {
             var session = new GameSession();

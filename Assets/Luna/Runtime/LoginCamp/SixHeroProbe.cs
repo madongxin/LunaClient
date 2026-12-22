@@ -211,6 +211,16 @@ namespace Luna.LoginCamp
                     var def=HeroCatalog.Get(id);
                     Require(c.Session.Attributes.HeroId==id && c.Session.Attributes.ProfessionId==(uint)def.Profession,"profile");
                     Debug.Log("[P0] entry="+id+" job="+def.Profession+" player="+c.Session.PlayerId+" map="+c.Session.MapTemplateId);
+                    if (Environment.GetCommandLineArgs().Contains("-luna-valley-battle"))
+                    {
+                        await TestValley(c,def);
+                        Require((await c.LogoutAsync()).AuthorityOk,"valley logout");
+                        CharacterSelectLoginFlow.Instance.ReturnToCampFromLogout();
+                        await Task.Delay(1800);
+                        Require(CharacterSelectLoginFlow.IsOpen,"valley return");
+                        Debug.Log("[Valley] return PASS hero="+id);
+                        continue;
+                    }
                     await MapSkills(c,def,false);
                     int spent=await ReadMana(c);
                     float transition=Time.realtimeSinceStartup;
@@ -246,7 +256,8 @@ namespace Luna.LoginCamp
                     if(pair.Value==int.MinValue) PlayerPrefs.DeleteKey(pair.Key); else PlayerPrefs.SetInt(pair.Key,pair.Value);
                 PlayerPrefs.Save();
             }
-            Debug.Log("[P0] end failures="+failures+" accepted="+total);
+            Debug.Log("[P0] end failures="+failures+(Environment.GetCommandLineArgs().Contains("-luna-valley-battle")
+                ? " castEchoes="+echoes : " accepted="+total));
             Application.Quit(failures==0?0:2);
         }
         async Task<int> ReadMana(LunaClient client)
@@ -393,6 +404,144 @@ namespace Luna.LoginCamp
         }
 
         // 开发包内使用正常第三人称移动、施法和冷却，禁止上传自造伤害或改写位置。
+        void ValleyShot(uint hero,uint index)
+        {
+            var ui=LunaUiRoot.Instance;
+            var layers=new[]{ui.WorldOverlayCanvas,ui.HudCanvas};
+            var modes=layers.Select(l=>l.renderMode).ToArray();
+            var depths=layers.Select(l=>l.planeDistance).ToArray();
+            var cams=layers.Select(l=>l.worldCamera).ToArray();
+            try
+            {
+                foreach(var canvas in layers)
+                {
+                    canvas.renderMode=RenderMode.ScreenSpaceCamera;
+                    canvas.worldCamera=Camera.main;
+                    canvas.planeDistance=.36f;
+                }
+                Canvas.ForceUpdateCanvases();
+                Capture(hero,index);
+            }
+            finally
+            {
+                for(int i=0;i<layers.Length;i++)
+                {
+                    layers[i].renderMode=modes[i];
+                    layers[i].worldCamera=cams[i];
+                    layers[i].planeDistance=depths[i];
+                }
+            }
+        }
+
+        // 仅在显式指定验收参数时沿村外道路行走。使用正式的移动、技能和血条，不干预随机结果。
+        async Task TestValley(LunaClient c,HeroDefinition hero)
+        {
+            var view=c.GetComponent<CombatWorldPresenter>();
+            var binder=c.GetComponent<LunaWorldBinder>();
+            await Wait(()=>binder && binder.LocalPawn && view && view.Monsters.Count>0,"valley spawn");
+            await Task.Delay(1800);
+            Require(GameObject.Find("Windmill Valley - Broken Moon"),"Windmill scene");
+            bool march=Environment.GetCommandLineArgs().Contains("-luna-valley-march");
+            var waypoints=march ? new[]{new Vector3(215,0,305),new Vector3(227,0,283),
+                new Vector3(236,0,255),new Vector3(243,0,222),new Vector3(250,0,202)}
+                : new[]{new Vector3(187,0,309)};
+            var seen=new System.Collections.Generic.HashSet<uint>();
+            var spells=new System.Collections.Generic.HashSet<uint>();
+            int control=0, castStart=echoes;
+            bool closeToBoss=false, veiled=false;
+            void OnWarning(Luna.Protocol.CombatTelegraphPush t)
+            {
+                if(spells.Add(t.SkillId))Debug.Log($"[Valley] warning={t.SkillId} duration={t.TriggerAtMs-t.ServerTimeMs}");
+            }
+            void OnControl(Luna.Protocol.CombatBuffPush b)
+            {
+                if(b.Active && b.BuffId==1208 && b.CasterPlayer==c.Session.PlayerId)
+                {
+                    control++;
+                    Debug.Log($"[Valley] stun ms={b.ExpireAtMs-b.ServerTimeMs}");
+                }
+            }
+            c.Combat.TelegraphReceived+=OnWarning;
+            c.Combat.BuffReceived+=OnControl;
+            Driving=true;
+            try
+            {
+                foreach(var wp in waypoints)
+                {
+                    float until=Time.realtimeSinceStartup+12;
+                    while(Time.realtimeSinceStartup<until && !c.Session.IsDead)
+                    {
+                        foreach(var m in view.Monsters.Values)
+                            if(m && seen.Add(m.TemplateId)) Debug.Log($"[Valley] template={m.TemplateId} name={m.DisplayName}");
+                        var delta=wp-binder.LocalPawn.position;
+                        delta.y=0;
+                        if(delta.magnitude<1.6f) break;
+                        Approach=delta.normalized;
+                        await Task.Delay(85);
+                    }
+                    Debug.Log("[Valley] position="+binder.LocalPawn.position+" goal="+wp);
+                    if(c.Session.IsDead) break;
+                }
+                Approach=Vector3.zero;
+                await Task.Delay(430);
+                var start=Time.realtimeSinceStartup;
+                var next=start;
+                uint[] order=hero.HeroId>=4 ? new uint[]{404,402,401,403,406,405,401,403,401}
+                    : new uint[]{101,103,113,115,116,101,112,101};
+                int n=0;
+                uint frame=0;
+                bool stunned=false, warning=false;
+                while(Time.realtimeSinceStartup-start<19 && !c.Session.IsDead)
+                {
+                    var mob=view.FindNearestAliveMonster(binder.LocalPawn.position,22);
+                    if(mob) c.Combat.State.SelectedTargetId=mob.MonsterId;
+                    if(march && mob && mob.TemplateId==2002)
+                    {
+                        closeToBoss=true;
+                        var curtain=mob.GetComponent<VaultSightline>();
+                        Require(curtain,"guardian sightline");
+                        if(!veiled && curtain.Coverage>.95f)
+                        {
+                            veiled=true;
+                            ValleyShot(hero.HeroId,850);
+                        }
+                    }
+                    if(Time.realtimeSinceStartup>=next && mob)
+                    {
+                        var skill=order[n++%order.Length];
+                        if(c.Combat.State.RemainingCooldown(skill)<=0)
+                        {
+                            PlayerCombatController.Instance.TryCastSkill(skill);
+                            next=Time.realtimeSinceStartup+1.15f;
+                        }
+                        else next=Time.realtimeSinceStartup+.15f;
+                    }
+                    var elapsed=Time.realtimeSinceStartup-start;
+                    bool snap=(!warning && c.Combat.State.Telegraphs.Count>0) || (!stunned && control>0);
+                    if(snap || (frame<5 && elapsed>frame*2.3f+1.5f))
+                    {
+                        warning|=c.Combat.State.Telegraphs.Count>0;
+                        stunned|=control>0;
+                        ValleyShot(hero.HeroId,800+frame++);
+                        var badges=LunaUiRoot.Instance.GetComponentsInChildren<UnityEngine.UI.Text>()
+                            .Where(t=>t.name=="State" && t.gameObject.activeInHierarchy).Select(t=>t.text);
+                        Debug.Log("[Valley] badges="+string.Join("|",badges));
+                    }
+                    await Task.Delay(65);
+                }
+                int casts=echoes-castStart;
+                Debug.Log($"[Valley] seen={seen.Count} attacks={spells.Count} stuns={control} hp={c.Session.Attributes.Hp} castEchoes={casts} veil={veiled}");
+                Require(spells.Count>0 && casts>0 && (!march || closeToBoss),"valley encounter");
+            }
+            finally
+            {
+                c.Combat.TelegraphReceived-=OnWarning;
+                c.Combat.BuffReceived-=OnControl;
+                Approach=Vector3.zero;
+                Driving=false;
+            }
+        }
+
         async Task TestPhases(LunaClient client,HeroDefinition hero)
         {
             var presenter=client.GetComponent<CombatWorldPresenter>();

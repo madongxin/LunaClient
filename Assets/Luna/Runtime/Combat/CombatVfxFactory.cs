@@ -1836,8 +1836,8 @@ namespace Luna.Combat
             aura.transform.SetParent(parent, false);
             aura.transform.localPosition = new Vector3(0f, 0.06f, 0f);
 
-            var isBoss = templateId == 2001;
-            var isElite = templateId == 1101 || templateId == 1102;
+            var isBoss = templateId == 2001 || templateId == 2002;
+            var isElite = templateId == 1101 || templateId == 1102 || templateId == 1103;
             var ringRadius = isBoss ? 2.4f : (isElite ? 2.05f : Mathf.Clamp(0.85f * scale * 0.55f, 0.9f, 1.7f));
             var ringColor = new Color(tint.r, tint.g, tint.b, isBoss ? 0.72f : (isElite ? 0.68f : 0.42f));
 
