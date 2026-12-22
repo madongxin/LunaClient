@@ -16,17 +16,11 @@ namespace Luna.LoginCamp
         public Action OnSignOut;
         public string AccountText => _loginNickInput.text.Trim();
         public int PasswordLength => _password.text.Length;
-        public string TakePassword()
-        {
-            var value = _password.text;
-            _password.text = "";
-            return value;
-        }
         RectTransform _accountCard;
         Text _registeredNumber, _copyStatus;
         string _accountNumber;
 
-        public void RememberAccount() => _loginNickInput.text = Luna.Auth.LocalIdentityStore.LastAccount();
+        public void RememberAccount() => _loginNickInput.SetTextWithoutNotify(Luna.Auth.LocalIdentityStore.LastAccount());
 
         public void ShowRegistration(ulong account)
         {

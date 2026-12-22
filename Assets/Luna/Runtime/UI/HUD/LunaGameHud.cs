@@ -772,7 +772,10 @@ namespace Luna.UI
                 {
                     var rem = Mathf.Max(0f, buffs[i].ExpireUnscaledTime - Time.unscaledTime);
                     if (i > 0) sb.Append("  ");
-                    sb.Append('[').Append(CombatClient.FormatBuffName(buffs[i].BuffId)).Append(' ')
+                    sb.Append('[');
+                    if (buffs[i].BuffId==1204) sb.Append("鬼火 ×").Append(buffs[i].Charges);
+                    else sb.Append(CombatClient.FormatBuffName(buffs[i].BuffId));
+                    sb.Append(' ')
                       .Append(rem.ToString("0.0")).Append("s]");
                 }
                 buffStr = sb.ToString();
@@ -879,10 +882,23 @@ namespace Luna.UI
                 if (client.Combat.State.EntityBuffs.TryGetValue(tid, out var tbuffs) && tbuffs.Count > 0)
                 {
                     var sb = _buffLabel.Clear();
+                    int fire=0;
                     for (var i = 0; i < tbuffs.Count; i++)
                     {
-                        if (i > 0) sb.Append(" · ");
-                        sb.Append(CombatClient.FormatBuffName(tbuffs[i].BuffId));
+                        var b=tbuffs[i];
+                        // 队友的咒印和火种不能被本人引爆，不加入自己的斩杀提示。
+                        if(b.BuffId==1206 || (b.BuffId>=1210 && b.BuffId<=1212))
+                        {
+                            if(b.Owner!=client.Session.PlayerId) continue;
+                            if(b.BuffId!=1206) { ++fire; continue; }
+                        }
+                        if(sb.Length>0) sb.Append(" · ");
+                        sb.Append(CombatClient.FormatBuffName(b.BuffId));
+                    }
+                    if(fire>0)
+                    {
+                        if(sb.Length>0) sb.Append(" · ");
+                        sb.Append("灼烧 ×").Append(fire).Append("  [F] 引爆");
                     }
                     _targetBuffText.text = sb.ToString();
                 }

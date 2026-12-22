@@ -175,6 +175,8 @@ namespace Luna.Combat
             yield return null;
             PrepareEntry((System.Func<uint, ulong, Vector3, float, System.Threading.CancellationToken,
                 System.Threading.Tasks.Task<ReleaseSkillRsp>>)combat.CastSkillAsync);
+            PrepareEntry((System.Func<uint, ulong, Vector3, float, System.Threading.CancellationToken, bool,
+                System.Threading.Tasks.Task<ReleaseSkillRsp>>)combat.CastSkillAsync);
             yield return null;
             PrepareEntry((System.Action<CombatSkillCastPush>)OnSkillCast);
             yield return null;
@@ -393,6 +395,14 @@ namespace Luna.Combat
             if (push == null)
                 return;
             var client = LunaClient.Instance;
+            if (push.TargetType==0 && client && (push.BuffId==1006 || push.BuffId>=1204))
+            {
+                var world=client.GetComponent<LunaWorldBinder>();
+                Transform owner=null;
+                if(world && push.TargetId==client.Session.PlayerId) owner=world.LocalPawn;
+                else if(world) world.TryGetRemoteTransform(push.TargetId,out owner);
+                if(owner) owner.GetComponentInChildren<Luna.Gallery.LiveHero>()?.Receive(push);
+            }
             if (!push.Active)
             {
                 // 1099 只取消被服务端打断的施法，不能返还蓝量或提前解锁下一次输入。
@@ -689,14 +699,29 @@ namespace Luna.Combat
                     ? skVis.QuickHitVfxPrefab
                     : skVis?.HitVfxPrefab;
 
-                var hitColor = push.SkillId == 402 || push.SkillId == 404
-                    ? new Color(0.35f, 0.88f, 1.0f)
-                    : (skVis != null ? skVis.AccentColor : Color.white);
+                if (push.SkillId==403 && push.AttackerType==0)
+                {
+                    var binder=client.GetComponent<LunaWorldBinder>();
+                    Transform owner=null;
+                    if(binder && isLocalAttacker) owner=binder.LocalPawn;
+                    else if(binder) binder.TryGetRemoteTransform(push.AttackerId,out owner);
+                    if(owner) owner.GetComponentInChildren<Luna.Gallery.LiveHero>()?.TraceBolt(mview.HitWorldPosition);
+                }
+                var hitColor = push.SkillId switch
+                {
+                    401 or 403 or 406 => new Color(.23f,.64f,1),
+                    402 => new Color(.83f,.24f,1),
+                    1210 or 1211 or 1212 => new Color(1,.32f,.04f),
+                    101 or 113 or 116 => new Color(1,.79f,.35f),
+                    112 or 103 => new Color(.28f,1,.67f),
+                    _ => skVis != null ? skVis.AccentColor : Color.white
+                };
                 // Always spawn crisp directional hit sparks + ring (and tamed CFXR hit prefab) for unmistakable impact!
                 CombatVfxFactory.SpawnHitImpact(mview.HitWorldPosition, hitColor,
                     push.IsCrit || push.TargetKilled, hitPrefab);
 
-                var localContact = isLocalAttacker && push.Damage > 0;
+                var periodicFire = push.SkillId>=1210 && push.SkillId<=1212;
+                var localContact = isLocalAttacker && push.Damage > 0 && !periodicFire;
                 var hitClip = localContact && !push.TargetKilled
                     ? ProceduralCombatSfx.HeroContact(isHeavySkill,push.SkillId == 102 || push.SkillId == 305,
                         push.SkillId >= 301 && push.SkillId <= 307,push.IsCrit)
@@ -710,7 +735,7 @@ namespace Luna.Combat
                         push.SkillId,push.IsCrit,push.TargetKilled)==true)
                         hitClip = null;
                 }
-                if (hitClip != null && admitted)
+                if (hitClip != null && admitted && (!periodicFire || push.TargetKilled))
                 {
                     CombatVfxFactory.PlayPitchedClip(hitClip, mview.HitWorldPosition,
                         localContact ? (push.TargetKilled ? .78f : push.IsCrit ? .74f : .62f) :
@@ -719,7 +744,7 @@ namespace Luna.Combat
                         push.IsCrit ? 1.04f : 1.12f);
                 }
 
-                if (isLocalAttacker)
+                if (localContact && admitted)
                 {
                     var hitDir = attackerPos.sqrMagnitude > 0.01f
                         ? (mview.transform.position - attackerPos)
@@ -728,6 +753,8 @@ namespace Luna.Combat
                     var trauma = push.TargetKilled ? 0.58f : (push.IsCrit ? 0.44f : (isHeavySkill ? 0.28f : 0.18f));
                     var fovKick = push.TargetKilled ? -3.0f : (push.IsCrit ? -2.0f : (isHeavySkill ? -1.1f : -0.6f));
                     var hitStop = push.TargetKilled ? 0.065f : (push.IsCrit ? 0.046f : (isHeavySkill ? 0.024f : 0.016f));
+                    // 剑士的命中停顿仅作用于挥刀轨道。雷链和持续火伤也不能拖慢整场游戏。
+                    if (push.SkillId<200 || push.SkillId>=400) hitStop=0;
                     CombatCameraFeedback.AddImpactFeedback(hitDir, trauma, fovKick, hitStop);
                 }
             }

@@ -80,44 +80,44 @@ namespace Luna.Player
         {
             new HeroSkillSlot
             {
-                SkillId = 101u, HotkeyLabel = "Q/1", DisplayName = "破阵斩",
-                Description = "扇面快斩。格挡成功后消耗反击，伤害提高 75%。", Cooldown = 0.8f,
-                MpCost = 0, Range = 12.0f, Radius = 12.0f, IsQuick = true,
+                SkillId = 101u, HotkeyLabel = "Q/1", DisplayName = "掠月斩",
+                Description = "左右交替快斩。剑影沿直线回切，夹击额外削韧。", Cooldown = 0.6f,
+                MpCost = 0, Range = 4f, Radius = 4f, IsQuick = true,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 112u, HotkeyLabel = "2", DisplayName = "十字裂空",
-                Description = "两道剑光直穿三敌。接破阵斩可提前出手，第二击后接重斩。", Cooldown = 3.0f,
-                MpCost = 8, Range = 8f, Radius = 1.4f,
+                SkillId = 112u, HotkeyLabel = "2", DisplayName = "错身斩",
+                Description = "贴身掠过目标，起点留影 2.5 秒。遇阻侧步，无无敌。", Cooldown = 4f,
+                MpCost = 8, Range = 6f, Radius = 0f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 113u, HotkeyLabel = "3", DisplayName = "坠星重斩",
-                Description = "近身霸体劈落，单次削韧最高。也能消耗精准格挡的反击。", Cooldown = 5.0f,
+                SkillId = 113u, HotkeyLabel = "3", DisplayName = "断岳",
+                Description = "点按削韧 60。有影时长按 3 压盾削韧 80，夹击再加 20。", Cooldown = 5f,
                 MpCost = 12, Range = 4.5f, Radius = 4.5f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 103u, HotkeyLabel = "4/R", DisplayName = "旋风剑舞",
-                Description = "霸体旋转三次，减速身边敌人。被包围时用它打开退路。", Cooldown = 4.5f,
-                MpCost = 20, Range = 6.5f, Radius = 6.5f,
+                SkillId = 103u, HotkeyLabel = "4/R", DisplayName = "回风盾扫",
+                Description = "盾撞接横扫。普通敌人减速 35%，持续 1.5 秒，保留剑影。", Cooldown = 6f,
+                MpCost = 16, Range = 4f, Radius = 4f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 115u, HotkeyLabel = "5/E", DisplayName = "圣盾壁垒",
-                Description = "架盾后 0.32 秒内格挡直接攻击，获得 2 秒反击机会。", Cooldown = 8.5f,
-                MpCost = 12, Range = 0f, Radius = 0f, IsSelfBuff = true,
+                SkillId = 115u, HotkeyLabel = "5/E", DisplayName = "镜返",
+                Description = "举盾 1.2 秒。前 0.32 秒挡住直击，在敌后留影。", Cooldown = 4.5f,
+                MpCost = 6, Range = 0f, Radius = 0f, IsSelfBuff = true,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
-                SkillId = 116u, HotkeyLabel = "6/F", DisplayName = "天穹剑阵",
-                Description = "锁定地面，三轮剑阵压制六个目标。趁破防集中倾泻伤害。", Cooldown = 12.0f,
-                MpCost = 22, Range = 12f, Radius = 4.5f, IsGroundTargeted = true,
+                SkillId = 116u, HotkeyLabel = "6/F", DisplayName = "双月断",
+                Description = "先挑后劈，两击占 25% 和 75%。不会消耗已有剑影。", Cooldown = 12f,
+                MpCost = 22, Range = 6f, Radius = 0f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
         };
@@ -172,44 +172,44 @@ namespace Luna.Player
         {
             new HeroSkillSlot
             {
-                SkillId = 401u, HotkeyLabel = "Q/1", DisplayName = "星火弹",
-                Description = "锁定单体的零消耗魔弹。命中后接极光长矛，抢先压制。", Cooldown = 0.85f,
-                MpCost = 0, Range = 22f, Radius = 1f, IsQuick = true,
+                SkillId = 401u, HotkeyLabel = "Q/1", DisplayName = "掌心雷",
+                Description = "掌心放电。命中时送出一盏鬼火，灼烧 4 秒。", Cooldown = 0.75f,
+                MpCost = 0, Range = 20f, Radius = 0f, IsQuick = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 402u, HotkeyLabel = "2", DisplayName = "极光长矛",
-                Description = "冰矛贯穿三敌并减速。为自己的星雷或星陨布下寒缓。", Cooldown = 5.0f,
-                MpCost = 10, Range = 18f, Radius = 1.2f,
+                SkillId = 402u, HotkeyLabel = "2", DisplayName = "蚀骨咒",
+                Description = "诅咒一敌 6 秒，自身直伤提高 20%。普通怪减速 3 秒。", Cooldown = 7f,
+                MpCost = 10, Range = 18f, Radius = 0f,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 403u, HotkeyLabel = "3", DisplayName = "连锁星雷",
-                Description = "小范围三轮落雷。对被自己施加寒缓的敌人增伤 35%。", Cooldown = 6.0f,
-                MpCost = 12, Range = 18f, Radius = 3.5f, IsGroundTargeted = true,
+                SkillId = 403u, HotkeyLabel = "3", DisplayName = "奔雷链",
+                Description = "闪电跳向 6 米内最近的新目标，最多四敌，各送一盏火。", Cooldown = 5f,
+                MpCost = 12, Range = 18f, Radius = 0f,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 404u, HotkeyLabel = "4/R", DisplayName = "晶簇爆裂",
-                Description = "在脚下引爆一圈冰晶，减速近敌并重创韧性。适合反包围。", Cooldown = 8.0f,
-                MpCost = 15, Range = 4f, Radius = 4f,
+                SkillId = 404u, HotkeyLabel = "4/R", DisplayName = "三灯鬼火",
+                Description = "召出三团鬼火，保持 10 秒。用掌心雷或奔雷链分火。", Cooldown = 10f,
+                MpCost = 15, Range = 0f, Radius = 0f, IsSelfBuff = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 405u, HotkeyLabel = "5/E", DisplayName = "星环结界",
-                Description = "立即展开吸收伤害的护盾。用它保护下一次施法的前摇。", Cooldown = 18.0f,
+                SkillId = 405u, HotkeyLabel = "5/E", DisplayName = "代厄草人",
+                Description = "替身持续 2.5 秒，抵挡一次直击，碎裂时减速周围小怪。", Cooldown = 14f,
                 MpCost = 16, Range = 0f, Radius = 0f, IsSelfBuff = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
             new HeroSkillSlot
             {
-                SkillId = 406u, HotkeyLabel = "6/F", DisplayName = "星界降临",
-                Description = "三重星陨持续灼烧落点。对被自己施加寒缓的敌人增伤 35%。", Cooldown = 12.0f,
-                MpCost = 22, Range = 20f, Radius = 4.5f, IsGroundTargeted = true,
+                SkillId = 406u, HotkeyLabel = "6/F", DisplayName = "焚天雷刑",
+                Description = "0.8 秒后雷击落点，立即结清范围内自己的剩余灼烧。", Cooldown = 12f,
+                MpCost = 22, Range = 20f, Radius = 4f, IsGroundTargeted = true,
                 ReadyColor = new Color(.38f,.29f,.72f)
             },
         };
@@ -219,16 +219,16 @@ namespace Luna.Player
             new HeroDefinition
             {
                 HeroId = 0, Profession = ProfessionKind.Warrior, Gender = 0, SkillSetId = 1,
-                DisplayName = "曙光剑士", ProfessionName = "剑士 · 男", RoleTag = "近战 · 精准格挡",
-                WeaponName = "剑盾", AttackType = "近战 · 精准格挡", Intro = "在敌人出手前举盾，挡下直击后，用破阵斩或坠星重斩反击。",
+                DisplayName = "月影剑士", ProfessionName = "剑士 · 男", RoleTag = "近战 · 剑影夹击",
+                WeaponName = "剑盾", AttackType = "近战 · 剑影夹击", Intro = "错身或精准举盾留下剑影。站到敌人另一侧，用掠月斩或断岳夹击。",
                 KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
                 NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace0", SkillSlots = WarriorSlots
             },
             new HeroDefinition
             {
                 HeroId = 1, Profession = ProfessionKind.Warrior, Gender = 1, SkillSetId = 1,
-                DisplayName = "银月剑士", ProfessionName = "剑士 · 女", RoleTag = "近战 · 精准格挡",
-                WeaponName = "剑盾", AttackType = "近战 · 精准格挡", Intro = "在敌人出手前举盾，挡下直击后，用破阵斩或坠星重斩反击。",
+                DisplayName = "银月剑士", ProfessionName = "剑士 · 女", RoleTag = "近战 · 剑影夹击",
+                WeaponName = "剑盾", AttackType = "近战 · 剑影夹击", Intro = "错身或精准举盾留下剑影。站到敌人另一侧，用掠月斩或断岳夹击。",
                 KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
                 NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace1", SkillSlots = WarriorSlots
             },
@@ -251,16 +251,16 @@ namespace Luna.Player
             new HeroDefinition
             {
                 HeroId = 4, Profession = ProfessionKind.Mage, Gender = 0, SkillSetId = 3,
-                DisplayName = "霜塔法师", ProfessionName = "魔法师 · 男", RoleTag = "法术 · 冰雷联动",
-                WeaponName = "法杖", AttackType = "法术 · 冰雷联动", Intro = "先用冰矛或晶簇减速，再接星雷或星陨。队友的减速无法触发加成。",
+                DisplayName = "苍雷巫师", ProfessionName = "魔法师 · 男", RoleTag = "雷火 · 巫术引爆",
+                WeaponName = "法杖", AttackType = "雷火 · 巫术引爆", Intro = "诅咒敌人，以闪电送出鬼火。等怪物靠拢再用焚天雷刑收尾。",
                 KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
                 NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace4", SkillSlots = MageSlots
             },
             new HeroDefinition
             {
                 HeroId = 5, Profession = ProfessionKind.Mage, Gender = 1, SkillSetId = 3,
-                DisplayName = "绯星法师", ProfessionName = "魔法师 · 女", RoleTag = "法术 · 冰雷联动",
-                WeaponName = "法杖", AttackType = "法术 · 冰雷联动", Intro = "先用冰矛或晶簇减速，再接星雷或星陨。队友的减速无法触发加成。",
+                DisplayName = "绯焰巫师", ProfessionName = "魔法师 · 女", RoleTag = "雷火 · 巫术引爆",
+                WeaponName = "法杖", AttackType = "雷火 · 巫术引爆", Intro = "诅咒敌人，以闪电送出鬼火。等怪物靠拢再用焚天雷刑收尾。",
                 KeyHintSummary = "Q / 1 普攻  ·  2–6 技能", BodyScale = 1, PreviewScale = 1,
                 NameplateHeight = 2.6f, PortraitResourcePath = "HeroFace5", SkillSlots = MageSlots
             },

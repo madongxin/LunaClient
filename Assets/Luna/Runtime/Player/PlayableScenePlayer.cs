@@ -439,6 +439,13 @@ namespace Luna.Player
             var combat = Luna.Combat.PlayerCombatController.Instance;
             var axis = Vector2.zero;
             var roll = combat && combat.RollMovement(out axis);
+            if(combat && combat.Braced)
+            {
+                CallInput("MoveInput",Vector2.zero);
+                CallInput("JumpInput",false);
+                CallInput("SprintInput",false);
+                return;
+            }
             CallInput("MoveInput", roll ? axis : new Vector2(x, y));
             CallInput("JumpInput", !roll && Input.GetKey(KeyCode.Space));
             CallInput("SprintInput", roll || Input.GetKey(KeyCode.LeftShift));

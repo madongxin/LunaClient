@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Luna.Aoi;
 using Luna.Auth;
+using Luna.Bootstrap;
 using Luna.Network;
 using Luna.Protocol;
 using UnityEngine;
@@ -46,8 +47,11 @@ namespace Luna.Combat
             { 1002u, "灼烧" },
             { 1003u, "圣光护盾" },
             { 1004u, "鹰眼(+20%暴击/攻强)" },
-            { 1005u, "圣盾壁垒" },
-            { 1006u, "反击就绪 · 破阵斩或坠星重斩" }
+            { 1005u, "镜返" }, { 1006u, "剑影 · Q 或 3 夹击" },
+            { 1201u, "盾击 · 缓速" }, { 1202u, "咒缚 · 缓速" }, { 1203u, "草缚" },
+            { 1204u, "三灯鬼火" }, { 1205u, "代厄草人" }, { 1206u, "蚀骨 · 易伤" },
+            { 1207u, "替身碎裂" }, { 1210u, "燃烧" }, { 1211u, "燃烧" }, { 1212u, "燃烧" },
+            { 1220u, "鬼火耗尽" }, { 1221u, "余火 · 一" }, { 1222u, "余火 · 二" }
         };
 
         public CombatClient(GameSession session, AoiWorld aoi,
@@ -100,8 +104,13 @@ namespace Luna.Combat
             }
         }
 
-        public async Task<ReleaseSkillRsp> CastSkillAsync(uint skillId, ulong targetEntityId,
+        // 保留原委托签名，独立客户端的预热路径也通过这个重载绑定。
+        public Task<ReleaseSkillRsp> CastSkillAsync(uint skillId, ulong targetEntityId,
             Vector3 targetPos, float castYaw, CancellationToken ct)
+            => CastSkillAsync(skillId,targetEntityId,targetPos,castYaw,ct,false);
+
+        public async Task<ReleaseSkillRsp> CastSkillAsync(uint skillId, ulong targetEntityId,
+            Vector3 targetPos, float castYaw, CancellationToken ct, bool brace)
         {
             if (_session == null || !_session.HasIdentity || _session.MapInstanceId == 0)
                 return null;
@@ -114,6 +123,8 @@ namespace Luna.Combat
             if (State.RemainingCooldown(skillId) > 0.05f)
                 return null;
 
+            var mapAtCast = _session.MapInstanceId;
+            var playerAtCast = _session.PlayerId;
             var req = new GameRequest
             {
                 ReleaseSkill = new ReleaseSkillReq
@@ -125,6 +136,7 @@ namespace Luna.Combat
                     TargetY = targetPos.z,
                     TargetZ = targetPos.z,
                     CastYaw = castYaw,
+                    Brace = skillId == 113 && brace,
                     MapInstanceId = _session.MapInstanceId
                 }
             };
@@ -136,6 +148,14 @@ namespace Luna.Combat
                 if (body == null)
                     return null;
 
+                if (_session.MapInstanceId != mapAtCast || _session.PlayerId != playerAtCast)
+                    return null;
+                if (body.Ok && skillId == 112 && body.Stepped)
+                {
+                    var client = LunaClient.Instance;
+                    if(client && client.Combat==this && client.IsOnMap)
+                        client.GetComponent<Luna.Player.LunaWorldBinder>()?.BeginStep(body);
+                }
                 if (body.RemainMp >= 0)
                     _session.Attributes.Mp = body.RemainMp;
 
@@ -233,9 +253,15 @@ namespace Luna.Combat
                 : 3.0f;
             if (push.BuffId == 1114 && push.Active && push.TargetType == 1)
                 State.Telegraphs.RemoveAll(t => t.CasterId == push.TargetId);
+            if (push.BuffId>=1220 && push.BuffId<=1222 &&
+                State.EntityBuffs.TryGetValue(push.TargetId,out var buffs))
+            {
+                foreach (var buff in buffs)
+                    if(buff.BuffId==1204) buff.Charges=(int)push.BuffId-1220;
+            }
             // 即时战斗通知不进入持续增益列表。
-            if (push.BuffId < 1100 || push.BuffId > 1123 || push.BuffId == 1114)
-                State.ApplyBuff(push.TargetId, push.BuffId, push.Active, remainSec);
+            if ((push.BuffId < 1100 || push.BuffId > 1123 || push.BuffId == 1114) && push.BuffId < 1220)
+                State.ApplyBuff(push.TargetId, push.BuffId, push.Active, remainSec, push.CasterPlayer);
             BuffReceived?.Invoke(push);
         }
 

@@ -181,6 +181,30 @@ namespace Luna.Bootstrap
         bool _loggedMoveReject;
         bool _loggedBuriedAck;
         ulong _lastMoveStateSeq;
+        int _moveReceiptEpoch;
+        ulong _movePlayer, _moveInstance;
+
+        // state_seq 只在同一角色的同一次进图中单调。旧回包排在主线程队列里时也要隔离。
+        void BindMoveWindow(ulong player, ulong instance)
+        {
+            if (instance != 0 && player == _movePlayer && instance == _moveInstance) return;
+            _movePlayer = player;
+            _moveInstance = instance;
+            ++_moveReceiptEpoch;
+            _lastMoveStateSeq = 0;
+            _lastMoveClientTimeMs = 0;
+            MoveSampler.Reset();
+        }
+
+        // 错身由服务器直接移动。丢弃错身前在途的位置回执，后续步长从已批准的落点起算。
+        internal void AcceptSwordStep(Vector3 authority)
+        {
+            ++_moveReceiptEpoch;
+            _serverPos = authority;
+            _hasServerPos = true;
+            RebaseMoveChain(authority);
+            MoveSampler.Reset();
+        }
         int _heartbeatMisses;
         uint _heartbeatIntervalMs = 5000;
         public HelloMapCatalog Maps { get; } = new HelloMapCatalog();
@@ -1099,6 +1123,7 @@ namespace Luna.Bootstrap
                 _serverMapTemplateId = templateId;
             if (instanceId != 0)
             {
+                BindMoveWindow(Session.PlayerId, instanceId);
                 _serverMapInstanceId = instanceId;
                 LocalIdentityStore.SaveLastMap(templateId != 0 ? templateId : _serverMapTemplateId, instanceId);
             }
@@ -1113,7 +1138,7 @@ namespace Luna.Bootstrap
             _serverMapInstanceId = 0;
             _serverMapTemplateId = 0;
             _hasServerPos = false;
-            _lastMoveClientTimeMs = 0;
+            BindMoveWindow(0, 0);
         }
 
         void DropMapPresence()
@@ -1919,6 +1944,7 @@ namespace Luna.Bootstrap
             Session.ApplyMap(template, instance,
                 switched.OwnerEpoch != 0 ? switched.OwnerEpoch : Session.OwnerEpoch,
                 switched.RouteVersion != 0 ? switched.RouteVersion : Session.RouteVersion);
+            BindMoveWindow(Session.PlayerId, instance);
             Lines.ApplySwitch(switched, requestedLineNo);
             Lines.BindPresence(instance);
             Aoi.Clear();
@@ -1988,6 +2014,10 @@ namespace Luna.Bootstrap
             {
                 _lastMoveClientTimeMs = nowMs;
                 _lastMoveSent = sent;
+                var moveEpoch = _moveReceiptEpoch;
+                var generation = Connection.Generation;
+                var player = Session.PlayerId;
+                var map = Session.MapInstanceId;
                 MoveSampler.MarkSent(sent, yaw, Time.unscaledTime);
                 // Local locomotion must not wait on MoveRsp. A 2s retransmit is lag, not a freeze;
                 // free the sampler so the next frame can send. ApplyMoveRsp still reconciles.
@@ -2001,7 +2031,8 @@ namespace Luna.Bootstrap
                 {
                     _dispatcher.Enqueue(() =>
                     {
-                        if (Alive)
+                        if (Alive && Connection != null && generation == Connection.Generation &&
+                            moveEpoch == _moveReceiptEpoch && player == Session.PlayerId && map == Session.MapInstanceId)
                             ApplyMoveRsp(rsp, sent);
                     });
                 }
@@ -2516,9 +2547,9 @@ namespace Luna.Bootstrap
             if (move.Ok && move.Position != null &&
                 (move.StateSeq == 0 || _lastMoveStateSeq == 0 || move.StateSeq >= _lastMoveStateSeq))
             {
-            if (move.StateSeq != 0)
-                _lastMoveStateSeq = move.StateSeq;
-            var authority = ProtocolMapper.ToUnity(move.Position);
+                if (move.StateSeq != 0)
+                    _lastMoveStateSeq = move.StateSeq;
+                var authority = ProtocolMapper.ToUnity(move.Position);
                 // An ack under the heightfield is the box bottom the server already
                 // accepted while Y was still inside the AABB. Do not stand there.
                 if (LunaWorldBinder.TryLiftAboveSurface(authority, out _))

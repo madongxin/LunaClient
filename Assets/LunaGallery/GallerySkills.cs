@@ -24,12 +24,12 @@ namespace Luna.Gallery
         static readonly string[] categories={"普攻","输出","输出","范围","生存","绝技"};
         public static readonly Technique[,] Book={
             {
-                new Technique("破阵斩","挥剑横扫近身目标","NormalAttack01","NormalAttack02",.23f,.055f,.84f),
-                new Technique("十字裂空","交叉剑气 · 两段斩击","Combo01","Combo02",.28f,.06f,1.19f,2,.245f),
-                new Technique("坠星重斩","蓄力重击 · 剑气破地","JumpAttack","Combo04",.46f,.06f,1.36f),
-                new Technique("旋风剑舞","环身剑刃 · 三次扫击","Combo03","Combo05",.29f,.07f,1.56f,3,.225f),
-                new Technique("圣盾壁垒","架盾格挡 · 展开护壁","Defend","DefendHit",.22f,.04f,1.46f),
-                new Technique("天穹剑阵","召唤圣剑 · 三轮落刃","Combo05","Combo03",.48f,.22f,2.12f,3,.23f)
+                new Technique("掠月斩","左右交替快斩","NormalAttack01","NormalAttack02",.13f,0,.52f),
+                new Technique("错身斩","贴身掠过目标，起点留影 2.5 秒","Combo01","Combo02",.24f,0,.65f),
+                new Technique("断岳","点按削韧 60","JumpAttack","Combo04",.32f,0,.86f),
+                new Technique("回风盾扫","盾撞接横扫","Combo03","Combo05",.16f,0,.82f,2,.23f),
+                new Technique("镜返","举盾 1.2 秒","Defend","DefendHit",.08f,0,.74f),
+                new Technique("双月断","先挑后劈，两击占 25% 和 75%","Combo05","Combo03",.18f,0,1.13f,2,.44f)
             },{
                 new Technique("疾风箭","快速射出一支羽箭","Attack01","Attack02",.29f,.18f,.92f),
                 new Technique("贯星矢","蓄力贯穿 · 螺旋箭道","Attack02","Attack01",.50f,.21f,1.29f),
@@ -38,12 +38,12 @@ namespace Luna.Gallery
                 new Technique("鹰眼","侧步蓄势 · 强化射击","DashLeft","DashRight",.14f,.10f,1.12f),
                 new Technique("七曜天弓","七箭齐发 · 灵翼俯冲","Attack02","JumpAttack",.56f,.44f,1.98f)
             },{
-                new Technique("星火弹","单发魔弹 · 命中碎裂","Attack01","Attack02",.28f,.22f,.97f),
-                new Technique("极光长矛","聚光成矛 · 直线贯穿","Attack02","Attack01",.47f,.14f,1.31f),
-                new Technique("连锁星雷","雷弧在三处落点间跳跃","Attack01","Attack02",.30f,.13f,1.45f,3,.195f),
-                new Technique("晶簇爆裂","法阵绽放 · 环形晶刺","JumpAttack","Attack01",.41f,.19f,1.69f),
-                new Technique("星环结界","凝聚棱晶 · 环绕护体","Attack02","Attack02Maintain",.31f,.07f,1.57f),
-                new Technique("星界降临","双层星盘 · 三重星陨","Attack02","JumpAttack",.57f,.26f,2.21f,3,.235f)
+                new Technique("掌心雷","掌心放电","Attack01","Attack02",.09f,0,.56f),
+                new Technique("蚀骨咒","诅咒一敌 6 秒，自身直伤提高 20%","Attack02","Attack01",.24f,0,.92f),
+                new Technique("奔雷链","闪电跳向 6 米内最近的新目标，最多四敌，各送一盏火","Attack01","Attack02",.21f,0,1.02f),
+                new Technique("三灯鬼火","召出三团鬼火，保持 10 秒","JumpAttack","Attack01",.21f,0,1.17f),
+                new Technique("代厄草人","替身持续 2.5 秒，抵挡一次直击，碎裂时减速周围小怪","Attack02","Attack02Maintain",.14f,0,1.14f),
+                new Technique("焚天雷刑","0.8 秒后雷击落点，立即结清范围内自己的剩余灼烧","Attack02","JumpAttack",.8f,0,1.54f)
             }
         };
         public AnimationClip[] skillMotions;
@@ -82,9 +82,9 @@ namespace Luna.Gallery
         // 与权威服 ActionTiming.h 对齐，时间单位为秒。动画尾部可与下一次攻击衔接。
         public static float ActionLock(uint skillId) => skillId switch
         {
-            901=>.520f, 101=>.430f, 112=>.740f, 113=>.740f, 103=>.960f, 115=>.320f, 116=>1.360f,
+            901=>.520f, 101=>.290f, 112=>.375f, 113=>.540f, 103=>.555f, 115=>.320f, 116=>.950f,
             301=>.570f, 302=>.840f, 303=>.920f, 304=>1.180f, 307=>.340f, 306=>1.180f,
-            401=>.610f, 402=>.755f, 403=>.975f, 404=>.775f, 405=>.380f, 406=>1.510f,
+            401=>.225f, 402=>.385f, 403=>.375f, 404=>.330f, 405=>.380f, 406=>1.010f,
             _=>0f
         };
 
@@ -95,7 +95,16 @@ namespace Luna.Gallery
             if(cast==5)pose=.27f;
             if(job==0 && cast==3)pose=heroine?.39f:.54f;
             // 在动作局部时间轴停顿几帧，光效和镜头仍按真实帧时间推进。
-            float hold=cast==6?.066f:cast==5?.016f:.038f;
+            // 挥空时不冻结。先带肩，再用最后 55ms 加速穿过命中面。
+            if(job==0 && cast==1)
+            {
+                var contact=heroine?.41f:.37f;
+                if(elapsed<.075f) return Mathf.Lerp(.055f,contact-.17f,elapsed/.075f);
+                if(elapsed<release) return Mathf.Lerp(contact-.17f,contact,(elapsed-.075f)/.055f);
+                if(elapsed<.21f) return Mathf.Lerp(contact,contact+.26f,(elapsed-release)/.08f);
+                return Mathf.Lerp(contact+.26f,.997f,Mathf.InverseLerp(.21f,s.duration,elapsed));
+            }
+            float hold=job==0?0f:cast==6?.066f:cast==5?.016f:.038f;
             float phase=elapsed<release ? pose*elapsed/release :
                 Mathf.Lerp(pose,.997f,Mathf.InverseLerp(release+hold,s.duration,elapsed));
             if(job==1 && cast==3)

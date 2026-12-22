@@ -6,6 +6,8 @@ namespace Luna.Combat
     public sealed class ClientBuffState
     {
         public uint BuffId;
+        public ulong Owner;
+        public int Charges;
         public float ExpireUnscaledTime;
     }
 
@@ -112,7 +114,7 @@ namespace Luna.Combat
                 FloatingTexts.RemoveAt(0);
         }
 
-        public void ApplyBuff(ulong targetId, uint buffId, bool active, float remainSec)
+        public void ApplyBuff(ulong targetId, uint buffId, bool active, float remainSec, ulong owner = 0)
         {
             if (targetId == 0 || buffId == 0)
                 return;
@@ -126,7 +128,7 @@ namespace Luna.Combat
 
             for (var i = list.Count - 1; i >= 0; i--)
             {
-                if (list[i].BuffId == buffId)
+                if (list[i].BuffId == buffId && (buffId < 1201 || list[i].Owner == owner))
                     list.RemoveAt(i);
             }
 
@@ -135,6 +137,8 @@ namespace Luna.Combat
                 list.Add(new ClientBuffState
                 {
                     BuffId = buffId,
+                    Owner = owner,
+                    Charges = buffId==1204 ? 3 : 0,
                     ExpireUnscaledTime = Time.unscaledTime + remainSec
                 });
             }

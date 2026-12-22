@@ -238,6 +238,7 @@ message ReleaseSkillReq {
   float target_z = 6;
   float cast_yaw = 7;
   uint64 map_instance_id = 8;
+  bool brace = 9;             // 仅请求压盾，剑影与锁定时间由服务端裁决
 }
 
 message ReleaseSkillRsp {
@@ -246,6 +247,11 @@ message ReleaseSkillRsp {
   uint32 cooldown_ms = 3;
   string error_code = 4;
   int32 remain_mp = 5;
+  bool stepped = 6;
+  float step_x = 7;
+  float step_z = 8;
+  float step_yaw = 9;
+  bool braced = 10;
 }
 
 // ---------- 道具发放（grant_item）----------
@@ -1199,6 +1205,9 @@ message CombatBuffPush {
   bool active = 4;              // true=施加/刷新，false=移除/过期
   int64 expire_at_ms = 5;
   int64 server_time_ms = 6;
+  uint64 caster_player = 7;
+  float anchor_x = 8;        // 剑影的权威位置
+  float anchor_z = 9;
 }
 
 message CombatLootItem {

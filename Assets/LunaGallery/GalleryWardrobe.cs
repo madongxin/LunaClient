@@ -29,20 +29,20 @@ namespace Luna.Gallery
             }
         }
         internal static readonly Palette[] styles={
-            new Palette("BF2031","FFBF45","FFAC46","FF6924"),
-            new Palette("3758BE","FFD58B","DCE6FF","72C8FF"),
-            new Palette("146655","F6BE60","BCCDDD","48FFB5"),
-            new Palette("087FA4","D8F1FF","FFDB8B","5DE7FF"),
-            new Palette("3049AA","99EDFF","CFEDFF","54BDFF"),
-            new Palette("6D218A","FFD078","FF649B","FF4EB6")
+            new Palette("14543F","DEA957","382927","76FFCC"),
+            new Palette("12614C","E5B569","E8DDCD","99FFE6"),
+            new Palette("345538","CA904F","674534","75FFAC"),
+            new Palette("45622B","DEAC62","AD4726","90FFAB"),
+            new Palette("08483F","DDB15B","282029","66CFFF"),
+            new Palette("07514C","F3BF67","FFF1D9","FFBC55")
         };
         static readonly string[] looks={
-            "Face1 Hair1 Crown1 Cloth7 ShoulderPad3 Belt1 Glove5 Shoe6",
-            "Face5 Hair6 Crown3 Cloth5 ShoulderPad2 Belt1 Glove5 Shoe6",
-            "Face1 Hair4 Cloth1 Glove2 Shoe2 Belt3",
+            "Face1 Hair1Half Helm2 Cloth7 ShoulderPad3 Belt1 Glove7 Shoe6",
+            "Face5 Hair6 Crown3 Cloth5 ShoulderPad4 Belt1 Glove5 Shoe6",
+            "Face1 Hair4 Cloth8 Glove3 Shoe5 Belt3 BackPack1",
             "Face5 Hair6 Cloth9 Glove1 Shoe2 Belt3",
             "Face1 Hair1Half Hat2 Cloth4 Glove2 Shoe4 Belt1",
-            "Face5 Hair7Half Hat2 Cloth4 Glove2 Shoe4"
+            "Face5 Hair7Half Hat2 Cloth4 Glove2 Shoe4 Belt1"
         };
         static readonly Regex Slot=new Regex(@"^(Face|Hair|Crown|Helm|Hat|Cloth|ShoulderPad|Belt|Glove|Shoe|Back[Pp]ack)\d+(Half)?$");
         static readonly Regex Weapon=new Regex(@"^(Sword|Axe|Hammer|Shield|Bow|Arrow|Wand)\d+(_[LR])?$");
@@ -84,7 +84,8 @@ namespace Luna.Gallery
                 if(!node.TryGetComponent<Renderer>(out var renderer) || !renderer.sharedMaterial) continue;
                 int part=id.StartsWith("Face")?0:id.StartsWith("Hair")?1:
                     id.StartsWith("Crown") || Weapon.IsMatch(id)?4:
-                    id.StartsWith("Shoulder") || id.StartsWith("Belt")?3:2;
+                    id.StartsWith("Shoulder") || id.StartsWith("Belt") || id.StartsWith("Helm")
+                    || (Job==0 && (id.StartsWith("Glove") || id.StartsWith("Shoe")))?3:2;
                 var source=renderer.sharedMaterial;
                 if(!variations.TryGetValue((source,part),out var m))
                 {
@@ -117,9 +118,9 @@ namespace Luna.Gallery
                 var id=t.name;
                 if(!Weapon.IsMatch(id))continue;
                 bool equipped;
-                if(Job==0) equipped=id==(Alternate?"Sword7_R":"Sword3_R") || id==(Alternate?"Shield8":"Shield6");
+                if(Job==0) equipped=id==(Alternate?"Sword7_R":"Sword3_R") || id==(Alternate?"Shield6":Heroine?"Shield4":"Shield8");
                 else if(Job==1) equipped=id==(BirchBow?"Bow1":"Bow2") || id==(BirchBow?"Arrow1":"Arrow2");
-                else equipped=id==(Alternate?"Wand1_R":"Wand3_R");
+                else equipped=id==((Alternate ^ Heroine)?"Wand1_R":"Wand3_R");
                 t.gameObject.SetActive(equipped);
             }
             art?.LocateWeapon(model);

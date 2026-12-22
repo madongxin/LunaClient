@@ -38,6 +38,42 @@ namespace Luna.Player
         public int RemoteViewCount => _views.Count;
         public Transform LocalPawn => _local;
 
+        Vector3 _stepFrom, _stepTo;
+        float _stepStart, _stepYaw;
+        ulong _stepMap;
+        Transform _stepPawn;
+        public bool Stepping => _stepMap != 0;
+
+        // 只演出服务端批准的错身路径。中间插值帧不回传 MOVE，终点仍沿用地形贴地与纠偏。
+        public void BeginStep(Luna.Protocol.ReleaseSkillRsp reply)
+        {
+            if (!_local || !reply.Stepped) return;
+            _stepFrom = _local.position;
+            _stepTo = SeatOnTerrain(new Vector3(reply.StepX,_stepFrom.y,reply.StepZ));
+            LunaClient.Instance.AcceptSwordStep(_stepTo);
+            _stepStart = Time.unscaledTime;
+            _stepYaw = reply.StepYaw;
+            _stepMap = LunaClient.Instance.Session.MapInstanceId;
+            _stepPawn = _local;
+        }
+
+        bool AdvanceStep(LunaClient client)
+        {
+            if (!Stepping) return false;
+            if (!_local || _local!=_stepPawn || client.Session.MapInstanceId!=_stepMap ||
+                client.Session.IsDead || !client.IsOnMap || client.HasPendingSpawn || client.HasPendingCorrection)
+            {
+                _stepMap=0;
+                return false;
+            }
+            float t=Mathf.Clamp01((Time.unscaledTime-_stepStart)/.20f);
+            var point=Vector3.Lerp(_stepFrom,_stepTo,1-(1-t)*(1-t));
+            ApplyPose(point, Mathf.LerpAngle(_local.eulerAngles.y,_stepYaw,t*t));
+            if(_fps!=null) _fps.CharacterVelocity=Vector3.zero;
+            if(t>=1) { NoteGoodPose(_stepTo); _stepMap=0; }
+            return true;
+        }
+
         public bool TryGetRemoteTransform(ulong playerId, out Transform remoteTransform)
         {
             if (_views.TryGetValue(playerId, out var view) && view != null &&
@@ -177,6 +213,7 @@ namespace Luna.Player
                 return;
             }
 
+            if (AdvanceStep(client)) return;
             if (client.HasPendingSpawn && client.PendingSpawnFromServer)
             {
                 if (_local == null || _local.gameObject.scene != SceneManager.GetActiveScene())
@@ -488,7 +525,7 @@ namespace Luna.Player
         {
             if (_local == null || client.Connection == null)
                 return;
-            if (client.MovesFrozen || client.IsBusy)
+            if (Stepping || client.MovesFrozen || client.IsBusy)
                 return;
             if (!string.IsNullOrEmpty(client.LaunchArgs.AutoScenario))
                 return;

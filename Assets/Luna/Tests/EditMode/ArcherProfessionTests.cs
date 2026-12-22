@@ -34,6 +34,24 @@ namespace Luna.Tests.EditMode
         }
 
         [Test]
+        public void VerdantTargets_AreIndependentPerCaster()
+        {
+            var state=new CombatStateStore();
+            state.ApplyBuff(10,1210,true,4,21);
+            state.ApplyBuff(10,1210,true,4,22);
+            state.ApplyBuff(10,1210,false,0,21);
+            Assert.AreEqual(1,state.EntityBuffs[10].Count);
+            Assert.AreEqual(22UL,state.EntityBuffs[10][0].Owner);
+            Assert.IsTrue(HeroCatalog.FindSkillSlot(404).IsSelfBuff);
+            Assert.IsFalse(HeroCatalog.FindSkillSlot(403).IsGroundTargeted);
+            Assert.IsTrue(HeroCatalog.FindSkillSlot(406).IsGroundTargeted);
+            Assert.IsFalse(HeroCatalog.FindSkillSlot(116).IsGroundTargeted);
+            Assert.AreEqual(.13f,Luna.Gallery.MoonGallery.Book[0,0].LastHit,.001f);
+            Assert.AreEqual(.62f,Luna.Gallery.MoonGallery.Book[0,5].LastHit,.001f);
+            Assert.AreEqual(.8f,Luna.Gallery.MoonGallery.Book[2,5].LastHit,.001f);
+        }
+
+        [Test]
         public void SkillAtlasAndGallery_MatchAllSixHeroes()
         {
             var seen = new System.Collections.Generic.HashSet<UnityEngine.Rect>();

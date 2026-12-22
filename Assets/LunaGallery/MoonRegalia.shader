@@ -164,12 +164,13 @@ Shader "Luna/Gallery/MoonRegalia"
                 {
                     half trim=smoothstep(.025h,.17h,rgb.r-rgb.b)*smoothstep(.10h,.45h,rgb.g/(rgb.r+.008h));
                     half3 cloth=lerp(_MainDye.rgb,_Thread.rgb,trim);
-                    half3 steel=lerp(half3(.09,.14,.23),half3(.65,.76,.93),saturate(1.5h*l));
-                    a=lerp(steel*shade,cloth*shade,saturate(.15h+sat*1.12h));
+                    half3 steel=lerp(half3(.055,.066,.082),half3(.47,.52,.57),saturate(1.5h*l));
+                    a=lerp(steel*shade,cloth*shade,saturate(.40h+sat*1.28h));
                     if(_Part>2.5h)
                     {
                         metal=max(metal,.55h);
-                        a=lerp(a,_Thread.rgb*shade,.43h);
+                        half edging=smoothstep(.55h,.88h,l)*.6h+trim*.65h;
+                        a=lerp(steel*shade,_Thread.rgb*max(.52h,shade),saturate(.12h+edging));
                         edge=.26h;
                     }
                     if(_Part>3.5h)
@@ -178,7 +179,7 @@ Shader "Luna/Gallery/MoonRegalia"
                         a=lerp(steel*shade,enamel*shade,saturate(sat*1.17h));
                         a+=.035h*_MainDye.rgb;
                     }
-                    a=lerp(a,rgb,.09h);
+                    a=lerp(a,rgb,.035h);
                     gloss=.075h+.34h*metal;
                 }
                 half3 sun=normalize(half3(-.5,.84,-.65));

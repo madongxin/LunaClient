@@ -51,8 +51,6 @@ namespace Luna.LoginCamp
         InputField _loginNickInput;
         Button _srvBtn1;
         Button _srvBtn2;
-        Image _srvSel1;
-        Image _srvSel2;
         Button _toCharSelectBtn;
         Button _quickEnterBtn;
         Text _loginStatusText;
@@ -135,74 +133,7 @@ namespace Luna.LoginCamp
             _loginGroup = go.GetComponent<CanvasGroup>();
 
             BuildExhibit(go.transform);
-
-            var panel = LunaUiFactory.CreatePanel(go.transform, "LoginPanel",
-                LunaTheme.Part.Window, new Vector2(484, 584), true);
-            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(1, .5f);
-            panel.anchoredPosition = new Vector2(-62, -12);
-            panel.gameObject.AddComponent<LunaWindowReveal>();
-            var hdr = LunaUiFactory.CreatePanel(panel, "Header", LunaTheme.Part.OrnamentHorizontal,
-                new Vector2(406, 92), false);
-            LunaUiFactory.SetAnchorTopCenter(hdr, 0, 34, 406, 92);
-            var heading = LunaUiFactory.CreateText(hdr, "Text", "踏 入 月 境", 26, FontStyle.Bold,
-                TextAnchor.MiddleCenter, LunaTheme.Ink);
-            LunaUiFactory.Stretch(heading.rectTransform, 0, 18, 0, 4);
-
-            void Section(string key, string label, int y)
-            {
-                var caption = LunaUiFactory.CreateText(panel, key, label, 18, FontStyle.Bold,
-                    TextAnchor.MiddleLeft, LunaTheme.GoldSoft);
-                LunaUiFactory.SetAnchorTopLeft(caption.rectTransform, 42, -y, 400, 30);
-            }
-
-            Section("AccLabel", "账号登录", 74);
-            _loginNickInput = LunaUiFactory.CreateInputField(panel, "NickInput", "数字账号（新用户直接输入密码注册）",
-                new Vector2(404, 56), false, 19);
-            LunaUiFactory.SetAnchorTopCenter(_loginNickInput.GetComponent<RectTransform>(), 0, -111, 404, 56);
-            _loginNickInput.characterLimit = 20;
-            _loginNickInput.text = Luna.Auth.LocalIdentityStore.LastAccount();
-            _loginNickInput.contentType = InputField.ContentType.IntegerNumber;
-            _password = LunaUiFactory.CreateInputField(panel, "Password", "密码（至少 6 位）",
-                new Vector2(404, 56), true, 19);
-            _password.characterLimit = 64;
-            LunaUiFactory.SetAnchorTopCenter(_password.GetComponent<RectTransform>(), 0, -178, 404, 56);
-
-            void FieldIcon(InputField field, Sprite sprite)
-            {
-                if (sprite == null) return;
-                var icon = LunaUiFactory.CreateSpriteImage(field.transform, "Icon", sprite, false);
-                LunaUiFactory.SetAnchorTopLeft(icon.rectTransform, 16, -14, 28, 28);
-                icon.preserveAspect = true;
-                LunaUiFactory.Stretch(field.textComponent.rectTransform, 56, 4, 16, 4);
-                LunaUiFactory.Stretch(field.placeholder.rectTransform, 56, 4, 16, 4);
-            }
-            FieldIcon(_loginNickInput, LunaTheme.Skin?.iconSilhouetteHuman);
-            FieldIcon(_password, LunaTheme.Skin?.passwordIcon);
-            Section("SrvLabel", "选择区服", 251);
-            Button Server(string key, string label, int port, int x, out Image marker)
-            {
-                var button = LunaUiFactory.CreateButton(panel, key, label, LunaTheme.Part.ButtonDark,
-                    new Vector2(196, 54), () => OnSelectServerPort?.Invoke(port), 19);
-                LunaUiFactory.SetAnchorTopCenter(button.GetComponent<RectTransform>(), x, -288, 196, 54);
-                marker = LunaUiFactory.CreateSpriteImage(button.transform, "Sel", LunaTheme.Skin?.checkmarkIcon, false);
-                LunaUiFactory.SetAnchorTopRight(marker.rectTransform, -14, -13, 26, 26);
-                marker.preserveAspect = true;
-                return button;
-            }
-            _srvBtn1 = Server("Srv1", "晨曦一区", 8081, -104, out _srvSel1);
-            _srvBtn2 = Server("Srv2", "星辉二区", 8083, 104, out _srvSel2);
-            _toCharSelectBtn = LunaUiFactory.CreateButton(panel, "SelectHeroBtn", "登 录 账 号",
-                LunaTheme.Part.Primary, new Vector2(404, 72), SubmitLogin, 25);
-            LunaUiFactory.SetAnchorTopCenter(_toCharSelectBtn.GetComponent<RectTransform>(), 0, -368, 404, 72);
-            var register = LunaUiFactory.CreateButton(panel, "Register", "注册并获取账号",
-                LunaTheme.Part.ButtonLeather, new Vector2(196, 52), () => OnAuthenticate?.Invoke(true, false), 18);
-            LunaUiFactory.SetAnchorTopCenter(register.GetComponent<RectTransform>(), -104, -454, 196, 52);
-            _quickEnterBtn = LunaUiFactory.CreateButton(panel, "QuickEnterBtn", "游客登录",
-                LunaTheme.Part.ButtonLeather, new Vector2(196, 52), () => OnAuthenticate?.Invoke(true, true), 18);
-            LunaUiFactory.SetAnchorTopCenter(_quickEnterBtn.GetComponent<RectTransform>(), 104, -454, 196, 52);
-            _loginStatusText = LunaUiFactory.CreateText(panel, "StatusText", "", 16, FontStyle.Normal,
-                TextAnchor.MiddleCenter, LunaTheme.InkMuted);
-            LunaUiFactory.SetAnchorTopCenter(_loginStatusText.rectTransform, 0, -512, 408, 54);
+            BuildAccountPanel(go.transform);
         }
 
         void BuildCharacterSelectStageUi(Transform parent)
@@ -465,6 +396,8 @@ namespace Luna.LoginCamp
 
         public void SetState(CampVisualState state)
         {
+            if (state == CampVisualState.LoginIdle && state != _state && _loginNickInput)
+                RestoreLogin();
             _state = state;
             if (_root == null)
                 return;
@@ -544,19 +477,18 @@ namespace Luna.LoginCamp
             if (_charNickInput != null && _charNickInput.text != nickname) _charNickInput.text = nickname ?? "";
             _syncingNick = false;
 
-            if (_srvSel1 != null) _srvSel1.enabled = selectedPort == 8081;
-            if (_srvSel2 != null) _srvSel2.enabled = selectedPort == 8083;
             if (_srvBtn1 != null)
             {
-                LunaTheme.ApplyButton(_srvBtn1, selectedPort == 8081 ? LunaTheme.Part.Button : LunaTheme.Part.ButtonDark);
+                MarkChoice(_srvBtn1, selectedPort == 8081);
                 _srvBtn1.interactable = !busy;
             }
             if (_srvBtn2 != null)
             {
-                LunaTheme.ApplyButton(_srvBtn2, selectedPort == 8083 ? LunaTheme.Part.Button : LunaTheme.Part.ButtonDark);
+                MarkChoice(_srvBtn2, selectedPort == 8083);
                 _srvBtn2.interactable = !busy;
             }
 
+            _loginForm.interactable = !busy;
             if (_toCharSelectBtn != null) _toCharSelectBtn.interactable = !busy;
             if (_quickEnterBtn != null) _quickEnterBtn.interactable = !busy;
             if (_startAdventureBtn != null) _startAdventureBtn.interactable = !busy;
@@ -569,7 +501,8 @@ namespace Luna.LoginCamp
             _rosterMessage.text = _deleteError.text = busy ? "请稍候…" : msg;
             var msgCol = hasErr ? LunaTheme.Crimson : LunaTheme.Emerald;
             _rosterMessage.color = _deleteError.color = msgCol;
-            if (_loginStatusText != null) { _loginStatusText.text = msg; _loginStatusText.color = msgCol; }
+            if (_loginStatusText != null) { _loginStatusText.text = hasErr || busy ? msg : "新玩家输入密码后，点击注册领取账号";
+                _loginStatusText.color = hasErr ? new Color(1,.62f,.54f) : Mist; }
             if (_charStatusText != null) { _charStatusText.text = msg; _charStatusText.color = msgCol; }
 
             for (var i = 0; i < _bottomCards.Count; i++)
@@ -634,6 +567,8 @@ namespace Luna.LoginCamp
         void Update()
         {
             var dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+            if (_state == CampVisualState.LoginIdle && _loginGroup) UpdateLogin();
 
             // 平滑幕布淡入/淡出
             if (_curtainGroup != null)

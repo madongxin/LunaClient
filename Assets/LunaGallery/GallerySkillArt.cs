@@ -67,8 +67,10 @@ namespace Luna.Gallery
             if(dt<0 || dt>.42f)return;
             float t=dt/.42f;
             float k=(1-t)*(1-t),r=radius*(.14f+.86f*Sqrt(t));
-            Star(p,radius*.91f,glow,k*2.1f);
-            Star(p,radius*1.46f,glow,k,false);
+            // 外圈负责形状。收紧本人招式的白芯，避免多层叠加把命中点染成白块。
+            float flash = foregroundCast ? k*.67f : k;
+            Star(p,radius*.91f,glow,flash*2.1f);
+            Star(p,radius*1.46f,glow,flash,false);
             Ring(p,cam.right,cam.up,r,.039f,accent,k*1.4f);
             if(job==1)
             {

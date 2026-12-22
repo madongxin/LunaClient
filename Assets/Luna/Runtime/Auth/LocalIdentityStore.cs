@@ -16,6 +16,19 @@ namespace Luna.Auth
         // 数字登录账号与角色 PlayerId 独立。这里不保存密码、登录票据或游客标识。
         const string LastAccountKey = "Luna.LastPasswordAccount";
 
+        const string KeepAccountKey = "Luna.KeepPasswordAccount";
+
+        public static bool KeepAccount
+        {
+            get => PlayerPrefs.GetInt(KeepAccountKey, 1) != 0;
+            set
+            {
+                PlayerPrefs.SetInt(KeepAccountKey, value ? 1 : 0);
+                if (!value) PlayerPrefs.DeleteKey(LastAccountKey);
+                PlayerPrefs.Save();
+            }
+        }
+
         public static string LastAccount()
         {
             var value = PlayerPrefs.GetString(LastAccountKey, "");
@@ -24,7 +37,7 @@ namespace Luna.Auth
 
         public static void RememberAccount(ulong account)
         {
-            if (account == 0 || LastAccount() == account.ToString()) return;
+            if (!KeepAccount || account == 0 || LastAccount() == account.ToString()) return;
             PlayerPrefs.SetString(LastAccountKey, account.ToString());
             PlayerPrefs.Save();
         }

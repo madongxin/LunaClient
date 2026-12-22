@@ -70,6 +70,8 @@ namespace Luna.LoginCamp
         bool slain;
         float limit;
         int failures, total, hits, echoes, observed, cancels;
+        long quickCast;
+        bool quickPending;
         void Update()
         {
             if(limit>0 && Time.realtimeSinceStartup>limit)
@@ -114,11 +116,13 @@ namespace Luna.LoginCamp
                 var ui=FindAnyObjectByType<LoginCampUi>();
                 Require(ui,"camp UI");
                 await Task.Delay(1000);
+                if(scope=="offline") await CheckLoginFields(ui);
                 foreach(var id in new uint[]{0,1,2,3,4,5})
                 {
                     ui.Exhibit((int)id,0,false);
                     await Task.Delay(150);
                     var def=HeroCatalog.Get(id);
+                    if(scope=="offline") { await Task.Delay(380); Capture(id,0,true); }
                     int previewCount=scope=="offline" ? 6 : 1;
                     for(int k=0;k<previewCount;k++)
                     {
@@ -138,6 +142,11 @@ namespace Luna.LoginCamp
                 if(scope=="offline") { Debug.Log("[P0] offline PASS");Application.Quit(0);return; }
                 c.Combat.DamageReceived += d=>{
                     if(d.TargetType!=0) hits++;
+                    if(d.AttackerId==c.Session.PlayerId && d.SkillId==101 && d.TargetType==1 && quickPending)
+                    {
+                        quickPending=false;
+                        Debug.Log("[Verdant] Q server contact ms="+(d.ServerTimeMs-quickCast));
+                    }
                     if(guardedBoss!=0 && d.TargetId==guardedBoss && d.TargetKilled) slain=true;
                     if(d.AttackerId==c.Session.PlayerId && d.TargetType==1)
                         Debug.Log($"[P0] impact skill={d.SkillId} target={d.TargetId} amount={d.Damage} t={d.ServerTimeMs}");
@@ -150,6 +159,8 @@ namespace Luna.LoginCamp
                     }
                 };
                 c.Combat.BuffReceived += b=>{
+                    if(b.BuffId==1006 || (b.BuffId>=1201 && b.BuffId<=1222))
+                        Debug.Log($"[Verdant] state={b.BuffId} on={b.Active} mine={b.TargetId==c.Session.PlayerId || b.CasterPlayer==c.Session.PlayerId} dt={b.ExpireAtMs-b.ServerTimeMs}");
                     if(guardedBoss!=0 && b.TargetId==guardedBoss)
                     {
                         if(b.BuffId==1122) phases|=1;
@@ -166,7 +177,11 @@ namespace Luna.LoginCamp
                 };
                 c.Combat.SkillCastReceived += cast=>{
                     if(cast.CasterType!=0)return;
-                    if(cast.CasterId==c.Session.PlayerId) ++echoes;
+                    if(cast.CasterId==c.Session.PlayerId)
+                    {
+                        ++echoes;
+                        if(cast.SkillId==101) { quickCast=cast.ServerTimeMs; quickPending=true; }
+                    }
                     else
                     {
                         ++observed;
@@ -271,7 +286,68 @@ namespace Luna.LoginCamp
             Debug.Log($"[P0] HUD PASS hero={def.HeroId}");
         }
 
-        void Capture(uint hero,uint id,bool camp=false)
+        // 仅离线验收。走真实的画布射线、控件选中与字符校验，不发认证请求。
+        async Task CheckLoginFields(LoginCampUi ui)
+        {
+            var canvas=LunaUiRoot.Instance.WindowCanvas;
+            var es=UnityEngine.EventSystems.EventSystem.current;
+            var fields=canvas.GetComponentsInChildren<UnityEngine.UI.InputField>();
+            var account=fields.Single(x=>x.name=="NickInput");
+            var password=fields.Single(x=>x.name=="Password");
+            var normal=account.image.color;
+            async Task Select(UnityEngine.UI.InputField field)
+            {
+                var rect=field.image.rectTransform;
+                var data=new UnityEngine.EventSystems.PointerEventData(es) {
+                    position=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center))
+                };
+                var hits=new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+                es.RaycastAll(data,hits);
+                Require(hits.Count>0 && hits[0].gameObject==field.gameObject,"login hit "+field.name);
+                field.OnPointerDown(data);
+                field.OnPointerClick(data);
+                await Task.Delay(200);
+                Require(field.isFocused && field.image.color!=normal && field.caretWidth>=3,"focus "+field.name);
+            }
+
+            account.SetTextWithoutNotify("");
+            await Select(account);
+            account.text="１２3x456";
+            Require(ui.AccountText=="123456","digit normalization");
+            Capture(9,1,true,true);
+            await Select(password);
+            Require(!account.isFocused && account.image.color==normal,"blur account");
+            password.text="sample";
+            Require(password.inputType==UnityEngine.UI.InputField.InputType.Password && !ui.UsingSavedPassword,
+                "manual password");
+            Capture(9,2,true,true);
+            Require(ui.TakePassword(false)=="sample" && password.text=="","consume once");
+            es.SetSelectedGameObject(null);
+            var testVault=new Luna.Auth.CampCredential("probe-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                // 独立目标，绝不读写该玩家的 Windows 登录凭据。
+                var secret=Guid.NewGuid().ToString("N");
+                ui.RestorePassword(testVault,true);
+                ui.OnLoginSuccess(123456,secret,true);
+                ui.RestorePassword(testVault,true);
+                Require(ui.UsingSavedPassword && password.text=="" && ui.TakePassword(false)==secret,"remember password");
+                Require(ui.TakePassword(true)=="" && testVault.Matches("123456"),"guest isolation");
+                account.text="123457";
+                Require(!ui.UsingSavedPassword && ui.TakePassword(false)=="","switch account");
+                account.text="123456";
+                ui.RestorePassword(testVault,true);
+                GameObject.Find("KeepPassword").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Require(!ui.UsingSavedPassword && !testVault.Matches("123456"),"forget password");
+            }
+            finally { testVault.Forget(); }
+            account.SetTextWithoutNotify("");
+            await Task.Delay(200);
+            Capture(9,0,true);
+            Debug.Log("[Moon] account / password focus and input PASS");
+        }
+
+        void Capture(uint hero,uint id,bool camp=false,bool syntheticFields=false)
         {
             if(!System.Environment.GetCommandLineArgs().Contains("-luna-cast-frames")) return;
             var camera=Camera.main;
@@ -282,8 +358,9 @@ namespace Luna.LoginCamp
             var depth=canvas.planeDistance;
             if (camp)
             {
-                foreach (var field in canvas.GetComponentsInChildren<UnityEngine.UI.InputField>())
-                    field.SetTextWithoutNotify("");
+                if (!syntheticFields)
+                    foreach (var field in canvas.GetComponentsInChildren<UnityEngine.UI.InputField>())
+                        field.SetTextWithoutNotify("");
                 canvas.renderMode=RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera=camera;
                 canvas.planeDistance=.32f;
@@ -396,19 +473,55 @@ namespace Luna.LoginCamp
             Require(actor.HeroId==h.HeroId,"model identity");
             VerifyIcons(h);
             var presenter=c.GetComponent<CombatWorldPresenter>();
-            var order = h.HeroId/2==1 ? new[]{0,2,1,3,4,5} : new[]{0,1,2,3,4,5};
+            var order = h.HeroId/2==1 ? new[]{0,2,1,3,4,5} :
+                h.HeroId>=4 ? new[]{3,1,0,2,5,4} : new[]{0,1,2,3,4,5};
+            if(dungeon && (h.HeroId<2 || h.HeroId>=4))
+            {
+                // 从出生点用普通行走接近目标，绝不写入坐标或跳过地图校验。
+                Driving=true;
+                var until=Time.realtimeSinceStartup+8;
+                try
+                {
+                    while(Time.realtimeSinceStartup<until && !c.Session.IsDead)
+                    {
+                        var mob=presenter.FindNearestAliveMonster(binder.LocalPawn.position,45);
+                        if(!mob) break;
+                        var delta=mob.transform.position-binder.LocalPawn.position;
+                        delta.y=0;
+                        if(delta.magnitude<(h.HeroId<2?3.3f:12f)) break;
+                        Approach=delta.normalized;
+                        await Task.Delay(70);
+                    }
+                    Approach=Vector3.zero;
+                    await Task.Delay(350);
+                }
+                finally { Approach=Vector3.zero; Driving=false; }
+            }
             foreach(var slot in order.Select(i=>h.SkillSlots[i]))
             {
                 float remain=c.Combat.State.RemainingCooldown(slot.SkillId);
                 if(remain>0) Debug.Log("[P0] retained cooldown skill="+slot.SkillId+" remain="+remain);
                 await Wait(()=>c.Combat.State.RemainingCooldown(slot.SkillId)<=0,"cooldown");
                 if(c.Session.IsDead) await Wait(()=>!c.Session.IsDead,"respawn");
+                if(c.Session.Attributes.Mp<slot.MpCost)
+                {
+                    var deadline=Time.realtimeSinceStartup+12;
+                    while(await ReadMana(c)<slot.MpCost && Time.realtimeSinceStartup<deadline)
+                        await Task.Delay(1050);
+                }
                 var pos=binder.LocalPawn.position;
                 var nearest=presenter.FindNearestAliveMonster(pos,Mathf.Max(1,slot.Range-.15f));
                 Vector3 aim=slot.IsSelfBuff ? pos : nearest ? nearest.transform.position :
                     pos+binder.LocalPawn.forward*Mathf.Min(slot.Range*.8f,4);
                 var yaw=Quaternion.LookRotation((aim-pos).sqrMagnitude>.001f ? aim-pos : binder.LocalPawn.forward).eulerAngles.y;
-                var reply=await c.Combat.CastSkillAsync(slot.SkillId,nearest && !slot.IsSelfBuff ? nearest.MonsterId : 0UL,aim,yaw,CancellationToken.None);
+                var reply=await c.Combat.CastSkillAsync(slot.SkillId,nearest && !slot.IsSelfBuff ? nearest.MonsterId : 0UL,aim,yaw,CancellationToken.None,dungeon && slot.SkillId==113);
+                if(reply!=null && slot.SkillId==112)
+                    Debug.Log("[Verdant] step="+reply.Stepped+" targeted="+(nearest!=null));
+                if(reply!=null && slot.SkillId==113)
+                {
+                    Debug.Log("[Verdant] brace="+reply.Braced);
+                    if(reply.Braced) actor.Brace();
+                }
                 var ok=reply!=null && reply.Ok;
                 Debug.Log("[P0] cast hero="+h.HeroId+" map="+c.Session.MapTemplateId+" skill="+slot.SkillId+" ok="+ok+" code="+reply?.ErrorCode+" mp="+reply?.RemainMp+" cd="+reply?.CooldownMs);
                 if(ok)
@@ -418,10 +531,19 @@ namespace Luna.LoginCamp
                 }
                 else ++failures;
                 var tech=MoonGallery.Book[(int)h.Profession-1,Array.IndexOf(h.SkillSlots,slot)];
-                int contact=(int)((tech.windup+(tech.hits>1 || slot.IsSelfBuff ? tech.flight+.11f : tech.flight*.76f))*1000);
+                int contact=(int)((tech.windup+(tech.hits>1 || slot.IsSelfBuff ? tech.flight+.11f : Mathf.Max(.066f,tech.flight*.76f)))*1000);
                 await Task.Delay(contact);
                 if(!dungeon && ok) Capture(h.HeroId,slot.SkillId);
                 await Task.Delay(Mathf.Max(1160,(int)(MoonGallery.ActionLock(slot.SkillId)*1000)+220)-contact);
+                if(ok && slot.SkillId==112 && reply.Stepped)
+                {
+                    Require(c.TryLastAcceptedPose(out var landing),"step receipt");
+                    var approved=new Vector3(reply.StepX,0,reply.StepZ);
+                    Require(Vector3.ProjectOnPlane(landing-approved,Vector3.up).magnitude<.45f &&
+                        Vector3.ProjectOnPlane(binder.LocalPawn.position-approved,Vector3.up).magnitude<.45f,
+                        "step landing drift");
+                    Debug.Log("[Verdant] step landing PASS hero="+h.HeroId);
+                }
                 if(ok && actor && actor.LastSkill!=slot.SkillId)
                 {
                     Debug.LogWarning("[P0] missed display "+slot.SkillId+" actual="+actor.LastSkill);
@@ -430,7 +552,9 @@ namespace Luna.LoginCamp
             }
             if (!dungeon)
             {
-                var first=h.SkillSlots[0].SkillId;
+                // 用足够长的前摇测取消，130ms 快斩在高 RTT 下可能已不可取消。
+                var first=h.SkillSlots[h.HeroId<2 ? 2 : h.HeroId>=4 ? 1 : 0].SkillId;
+                await Wait(()=>c.Combat.State.RemainingCooldown(first)<=0,"cancel cooldown");
                 var pos=binder.LocalPawn.position;
                 var before=cancels;
                 var prepare=await c.Combat.CastSkillAsync(first,0,pos+binder.LocalPawn.forward*2,0,CancellationToken.None);
@@ -439,12 +563,33 @@ namespace Luna.LoginCamp
                 PlayerCombatController.Instance.TryCastSkill(901);
                 await Wait(()=>actor && actor.LastSkill==901 && c.Combat.State.RemainingCooldown(901)>0,"roll");
                 await Task.Delay(850);
+                // 换角后 MOVE 成功也要检查回执是否进入当前角色的位置缓存。
+                await Wait(()=>c.TryLastAcceptedPose(out var p) &&
+                    Vector3.ProjectOnPlane(p-binder.LocalPawn.position,Vector3.up).magnitude<.55f,
+                    "roll receipt convergence");
                 Driving=false;
                 Require(c.TryLastAcceptedPose(out var ack),"roll position");
                 float distance=Vector3.ProjectOnPlane(ack-pos,Vector3.up).magnitude;
                 Debug.Log($"[Duel] roll ack={ack} initial={pos} pawn={binder.LocalPawn.position} distance={distance:F2}");
+                Require(distance>1.5f && distance<6,"roll displacement");
                 Require(cancels==before+1 && !actor.Rolling,"cancel receipt");
                 Debug.Log("[Duel] roll + cancel PASS hero="+h.HeroId);
+                if(h.HeroId<2)
+                {
+                    bool previous=false;
+                    for(int hit=0;hit<2;hit++)
+                    {
+                        await Wait(()=>c.Combat.State.RemainingCooldown(101)<=0,"slash cooldown");
+                        int frame=Time.frameCount;
+                        PlayerCombatController.Instance.TryCastSkill(101,true);
+                        Require(actor.LastSkill==101 && frame==Time.frameCount &&
+                            (hit==0 || actor.ReversedStrike!=previous),"instant alternating slash");
+                        previous=actor.ReversedStrike;
+                        await Wait(()=>c.Combat.State.RemainingCooldown(101)>0,"slash ack");
+                        await Task.Delay(720);
+                    }
+                    Debug.Log("[Verdant] same-frame Q / alternate + ack PASS hero="+h.HeroId);
+                }
             }
             Debug.Log("[P0] sample duration="+(Time.realtimeSinceStartup-start)+" frames="+(Time.frameCount-frames)+" gen0="+(GC.CollectionCount(0)-beforeGC));
             Debug.Log("[P0] map complete dungeon="+dungeon+" template="+h.HeroId+" failures="+failures);

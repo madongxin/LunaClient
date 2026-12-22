@@ -95,6 +95,15 @@ namespace Luna.Gallery
                 }
             }
             skill=technique;
+            chainCount=0;
+            samples=0;
+            startPoint=pivot.position;
+            if(job==0 && (index==1 || index==3))
+            {
+                bladeFrom=shade;
+                bladeReady=shadeUntil>Time.unscaledTime;
+                bladeTo=pivot.position;
+            }
             if (worldSpace)
                 glow=Color.Lerp(LiveTints[job,index-1],baseGlow,.16f);
             move=index;
@@ -127,7 +136,7 @@ namespace Luna.Gallery
         {
             if(light<=.003f)return;
             c.a=light;
-            if (worldSpace) radius*=1.2f;
+            if (worldSpace) radius*=sparkScale;
             var dx=cam.right*radius;
             var dy=cam.up*radius;
             int mode=pointed?1:0;
@@ -140,7 +149,7 @@ namespace Luna.Gallery
         void Pair(Vector3 p,Vector3 width,Color c,float light,bool connect)
         {
             c.a=light;
-            if (worldSpace) width*=1.45f;
+            if (worldSpace) width*=trailScale;
             Point(p-width,-1,0,0,c);
             Point(p+width,1,0,0,c);
             if(connect)Join();
@@ -288,7 +297,7 @@ namespace Luna.Gallery
             var anchor=BackAnchor();
             var sight=(anchor-cam.position).normalized;
             var center=anchor+sight*.61f;
-            if(job==0)
+            if(job==0 && !worldSpace)
             {
                 for(int i=0;i<2;i++)
                 {
@@ -302,7 +311,7 @@ namespace Luna.Gallery
                 }
             }
             if(job==1 && ult && power>0) Feathers(center,power*.96f,.12f+power*.66f);
-            if(job==2)
+            if(job==2 && !worldSpace)
             {
                 Seal(center,cam.right,cam.up,.89f,time*.21f,.5f,12);
                 for(int j=0;j<3;j++)
@@ -327,12 +336,15 @@ namespace Luna.Gallery
                 }
                 Star(tip,.15f+pulse*.06f+power*.17f,glow,(.67f+power)*visibility);
                 Star(tip,.29f+power*.22f,glow,(.35f+energy*.7f)*visibility,false);
+                if(job==0 && move==1) SlashTrail(tip,elapsed);
                 if(job==0) Beam(grip.position+diff*.39f,tip,.047f,glow,.45f+power,.65f);
             }
             if(power>0)
             {
-                if(move>=4 && (job!=1 || move==6)) Seal(pivot.position+up*.054f,right,front,.69f+energy*.51f+t*.17f,Sign*time*1.42f,power,24);
-                DrawSkill(center,anchor-sight*.54f,power);
+                if(job==1 && move==6) Seal(pivot.position+up*.054f,right,front,.69f+energy*.51f+t*.17f,Sign*time*1.42f,power,24);
+                if(job==1) DrawSkill(center,anchor-sight*.54f,power);
+                else if(job==0) MoonBlade(power);
+                else Witchcraft(power);
             }
             for(int i=0;i<(worldSpace?12:44);i++)
             {
@@ -343,7 +355,7 @@ namespace Luna.Gallery
                 if(worldSpace || p.z>.05f || Abs(p.x)>.48f || p.y<1.17f)
                     Star(p,(.025f+.069f*power)*Sin(PI*u),i%3==0?accent:glow,.67f+power);
             }
-            if(job!=1 && released && power>0 && move!=5 && age>=skill.flight)
+            if(job==0 && move==3 && released && power>0 && age<.26f)
             {
                 for(int i=0;i<(ult?58:30);i++)
                 {
@@ -355,7 +367,12 @@ namespace Luna.Gallery
                 }
             }
             if(!worldSpace) TargetEffect();
-            else if(released && locked && move!=0) LiveImpact();
+            else if(job==1 && released && locked && move!=0) LiveImpact();
+            DrawStatuses();
+            Upload();
+        }
+        void Upload()
+        {
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);

@@ -1,5 +1,5 @@
 
-ûé
+äê
 
 game.protogame"“
 CharacterBrief
@@ -201,7 +201,7 @@ life_state (	R	lifeState"G
 ConsumeItemRsp
 ok (Rok
 message (	Rmessage!
-remain_count (RremainCount"á
+remain_count (RremainCount"ù
 ReleaseSkillReq
 	player_id (RplayerId
 skill_id (RskillId
@@ -210,7 +210,8 @@ life_state (	R	lifeState"G
 target_entity_id (RtargetEntityId
 target_z (RtargetZ
 cast_yaw (RcastYaw&
-map_instance_id (RmapInstanceId"ò
+map_instance_id (RmapInstanceId
+brace	 (Rbrace"ì
 ReleaseSkillRsp
 ok (Rok
 message (	Rmessage
@@ -218,7 +219,13 @@ life_state (	R	lifeState"G
 cooldownMs
 
 error_code (	R	errorCode
-	remain_mp (RremainMp"°
+	remain_mp (RremainMp
+stepped (Rstepped
+step_x (RstepX
+step_z (RstepZ
+step_yaw	 (RstepYaw
+braced
+ (Rbraced"°
 GrantItemReq
 	player_id (RplayerId
 item_id (RitemId
@@ -1049,7 +1056,7 @@ targetType
 center_z (RcenterZ
 radius (Rradius"
 trigger_at_ms (RtriggerAtMs$
-server_time_ms (RserverTimeMs"«
+server_time_ms (RserverTimeMs"¢
 CombatBuffPush
 	target_id (RtargetId
 target_type (R
@@ -1058,7 +1065,10 @@ targetType
 active (Ractive 
 expire_at_ms (R
 expireAtMs$
-server_time_ms (RserverTimeMs"?
+server_time_ms (RserverTimeMs#
+caster_player (RcasterPlayer
+anchor_x (RanchorX
+anchor_z	 (RanchorZ"?
 CombatLootItem
 item_id (RitemId
 count (Rcount"æ

@@ -341,6 +341,7 @@ namespace Luna.LoginCamp
             }
 
             // Enter 快捷键确认（输入法未占用时）
+            if (_state == CampVisualState.LoginIdle && _ui.HandlesKeyboard) return;
             if (!LunaUiRoot.IsTypingInInput() &&
                 (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
             {

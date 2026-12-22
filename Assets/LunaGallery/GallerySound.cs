@@ -80,7 +80,7 @@ namespace Luna.Gallery
         static readonly C[,] Release={
             {C.Blade,C.Whip,C.Greatsword,C.Sweep,C.Shield,C.Gust},
             {C.Loose,C.Pierce,C.Snap,C.Gust,C.Dash,C.Blaze},
-            {C.Fire,C.Frost,C.Bolt,C.Stone,C.Ward,C.Thunder}
+            {C.Spark,C.Gather,C.Bolt,C.Fire,C.Ward,C.Thunder}
         };
 
         public void Charge(int job,int slot,float windup)
@@ -88,7 +88,7 @@ namespace Luna.Gallery
             ++sequence;
             C cue=job==0 ? (slot==3?C.Wind:slot==5?C.Shield:C.Draw) :
                 job==1 ? (slot==5?C.Evade:windup>.36f?C.Aim:C.Pull) :
-                (slot==4?C.Frost:slot==5?C.Gather:slot==3?C.Spark:C.Gather);
+                (slot==4?C.Burn:slot==5?C.Gather:slot==3?C.Spark:C.Gather);
             Play(cue,job==1?.86f:.51f,slot==6?.9f:1.04f,-.18f,windup+.025f,Prepare);
             if(slot==6)Play(job==2?C.Star:C.Bless,.43f,job==0?.84f:1.1f,-.08f,windup+.16f);
         }
@@ -98,6 +98,7 @@ namespace Luna.Gallery
             C cue=Release[job,slot-1];
             if(slot==1 && sequence%2==0 && job!=2)cue=job==0?C.Whip:C.Snap;
             Play(cue,slot==5?.76f:.69f,tone,-.13f,slot==6?1.16f:.78f);
+            if(job==0 && slot==1)Play(C.Sweep,.36f,.91f,-.05f,.19f);
             if(job==0 && slot==3)Play(C.Sweep,.58f,.83f,-.06f);
             if(job==0 && slot==6)Play(C.Blade,.64f,.86f,-.08f);
             if(job==1 && (slot==4 || slot==6))Play(C.Loose,.75f,.88f,-.06f);
@@ -129,10 +130,10 @@ namespace Luna.Gallery
             }
             else
             {
-                C hit=slot==1?C.Burn:slot==2?C.Ice:slot==3?C.Shock:slot==4?C.Crystal:heavy?C.Nova:C.Quake;
+                C hit=slot==1?C.Shock:slot==2?C.Ward:slot==3?C.Shock:slot==4?C.Burn:heavy?C.Nova:C.Quake;
                 Play(hit,slot==1?.67f:.85f,pitch+(last?0:.07f*beat),.10f,heavy?1.55f:.71f);
                 if(slot==1)Play(C.Gale,.61f,1.12f);
-                if(slot==2 || slot==4)Play(slot==2?C.Crystal:C.Ice,.52f,slot==2?1.19f:.85f);
+                if(slot==2 || slot==4)Play(slot==2?C.Gather:C.Fire,.52f,slot==2?1.19f:.85f);
                 if(slot==3 && last)Play(C.Thunder,.57f,1.13f,.05f,.85f);
                 if(slot==6)Play(C.Shock,.52f,.76f+.12f*beat);
             }

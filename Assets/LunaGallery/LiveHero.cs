@@ -83,6 +83,18 @@ namespace Luna.Gallery
         }
         public void Preview() => Cast(HeroCatalog.Get(HeroId).SkillSlots[0].SkillId,transform.position+transform.forward*1.6f);
 
+        bool backhand, reverseClip, hitStopped;
+        internal bool ReversedStrike => reverseClip;
+        float contactPause;
+        public void Brace()
+        {
+            if(move!=3 || Job!=0) return;
+            var s=MoonGallery.Book[0,2];
+            technique=new MoonGallery.Technique(s.title,s.detail,s.firstClip,s.secondClip,.62f,0,s.duration+.3f);
+            busy=technique.duration-elapsed;
+            art?.Begin(move,data.missiles[0],technique);
+        }
+
         public void Cast(uint id,Vector3 target)
         {
             if (dead || !isActiveAndEnabled) return;
@@ -113,7 +125,12 @@ namespace Luna.Gallery
                 aim.y = transform.position.y;
             else if (aim != transform.position)
                 aim.y = Luna.Combat.CombatVfxFactory.SampleGroundHeight(aim,transform.position.y);
-            Play(data.motions[Selected*6+k]);
+            // 同一套 Humanoid 骨架上交替使用两条原包剑盾动作。
+            contactPause=0;
+            hitStopped=false;
+            reverseClip=id==101 && backhand;
+            backhand=id==101 && !backhand;
+            Play(data.motions[(reverseClip ? 1-Selected : Selected)*6+k]);
             track.SetSpeed(0);
             rest=AnimationClipPlayable.Create(graph,data.idle[Selected]);
             rest.SetSpeed(0);
@@ -122,6 +139,14 @@ namespace Luna.Gallery
             graph.Connect(track,0,blend,1);
             blend.SetInputWeight(0,1);
             output.SetSourcePlayable(blend);
+            if(id==101 && local)
+            {
+                // 输入帧就采样起手姿势，不提前推进命中、音效和冷却计时。
+                elapsed=.016f;
+                Pose();
+                graph.Evaluate(0);
+                elapsed=0;
+            }
             var camera = Camera.main;
             if (camera != lens || !lens)
             {
@@ -142,9 +167,11 @@ namespace Luna.Gallery
                 art=new GalleryLightArt(transform,lens.transform,rig,radiance,Job,Heroine,palette.light,palette.trim.linear);
                 art.LocateWeapon(model);
                 art.UseWorldAxes(local || camp);
+                art.Showcase=camp;
             }
             art.Begin(move,data.missiles[BirchBow?0:1],technique);
             art.Aim(aim+Vector3.up,aim,-1);
+            art.Reverse=reverseClip;
             if(local)
             {
                 sound ??= new GallerySound(lens,data.sounds);
@@ -156,8 +183,25 @@ namespace Luna.Gallery
         public bool Contact(uint id,bool crit,bool kill)
         {
             if (!local || !lens || sound==null || id!=LastSkill || move==0 || move==5) return false;
-            sound.Strike(Job,move,Heroine,technique.hits,crit,kill,-1,false);
+            if(Job==0 && !hitStopped && elapsed<=technique.LastHit+.18f &&
+               (move!=6 || elapsed>=technique.LastHit-.04f))
+            {
+                contactPause=move==3 || move==6 ? .055f : .032f;
+                hitStopped=true;
+            }
+            int beat=technique.hits>1 && elapsed<technique.LastHit-.04f ? 1 : technique.hits;
+            sound.Strike(Job,move,Heroine,beat,crit,kill,-1,false);
             return true;
+        }
+
+        public void TraceBolt(Vector3 at) => art?.TraceBolt(at);
+        public void Receive(Luna.Protocol.CombatBuffPush b)
+        {
+            if(art==null || !lens) return;
+            var anchor=new Vector3(b.AnchorX,transform.position.y,b.AnchorZ);
+            if(b.BuffId==1006 && b.Active)
+                anchor.y=Luna.Combat.CombatVfxFactory.SampleGroundHeight(anchor,transform.position.y);
+            art.Status(b.BuffId,b.Active ? Mathf.Max(0,(b.ExpireAtMs-b.ServerTimeMs)*.001f) : 0,anchor);
         }
 
         public void Hit()
@@ -170,6 +214,7 @@ namespace Luna.Gallery
         {
             if(dead==value) return;
             dead=value;
+            if(dead) art?.ForgetStatuses();
             StopEffects();
             Play(dead ? data.death[Job] : data.idle[Selected]);
         }
@@ -182,10 +227,10 @@ namespace Luna.Gallery
 
         void Pose()
         {
-            float weight=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/.078f,busy/.165f));
+            float weight=Mathf.SmoothStep(0,1,Mathf.Min(elapsed/(Job==0?.022f:.078f),busy/(Job==0?.105f:.165f)));
             blend.SetInputWeight(0,1-weight);
             blend.SetInputWeight(1,weight);
-            track.SetTime(playing.length*MoonGallery.SkillPhase(technique,Job,move,Heroine,elapsed));
+            track.SetTime(playing.length*MoonGallery.SkillPhase(technique,Job,move,Heroine ^ reverseClip,elapsed));
             // 跨步和腾空只偏移模型子节点，不改变碰撞体、瞄准和移动上报的位置。
             float offset=0, lift=0, slide=0;
             float release=technique.windup;
@@ -227,8 +272,10 @@ namespace Luna.Gallery
             if (lens) sound?.Tick();
             if(busy>0)
             {
-                elapsed+=Time.deltaTime;
-                busy-=Time.deltaTime;
+                float pause=move!=0 ? Mathf.Min(contactPause,Time.deltaTime) : 0;
+                contactPause-=pause;
+                elapsed+=Time.deltaTime-pause;
+                busy-=Time.deltaTime-pause;
                 if(move!=0) Pose();
                 if(move!=0 && lens)
                 {
@@ -245,6 +292,7 @@ namespace Luna.Gallery
                 move=0;
                 art?.ClearLive();
             }
+            if(lens) art?.DrawIdle();
             var loop = delta.sqrMagnitude>.000001f ? data.run[Job] : data.idle[Selected];
             if(playing!=loop) Play(loop);
             else if (track.GetTime()>=playing.length) track.SetTime(track.GetTime()%playing.length);
