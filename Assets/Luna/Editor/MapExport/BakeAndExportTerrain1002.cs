@@ -16,10 +16,10 @@ namespace Luna.Editor
     {
         public const ulong TemplateId = 1002;
         public const float NavSampleStep = 8f;
-        public const float AoiCellSize = 32f;
+        public const float AoiCellSize = 16f;
         public const float VoxelSize = 4f; // tighter sample radius + spawn on covering terrain
         const string ScenePath = "Assets/TerrainDemoScene_URP/Scenes/TerrainDemoScene.unity";
-        const string StatusAbs = @"C:\Users\dongx\FirstFPS\Logs\export-1002-status.txt";
+        static string StatusAbs => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "export-1002-status.txt"));
         const string PrefsDone = "FirstFPS.ExportTerrain1002.Done";
         const string SessionKey = "FirstFPS.ExportTerrain1002.Running";
 
@@ -72,7 +72,6 @@ namespace Luna.Editor
                 var jsonPath = LunaMapExporter.ExportCurrentScene(
                     LunaMapExporter.DefaultOutDir, null, TemplateId, 1, AoiCellSize, NavSampleStep);
                 var hash = File.ReadAllText(jsonPath + ".sha256").Trim();
-                WriteHelloSnippet(hash);
                 EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
                 EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
                 EditorPrefs.SetBool(PrefsDone, true);
@@ -283,10 +282,10 @@ namespace Luna.Editor
             }
         }
 
-        static void WriteHelloSnippet(string hash)
+        internal static void WriteHelloSnippet(string outputDir, string hash)
         {
             var keep1001 = "ceef56586c5281dca4ce45340f511d0d577fd724b14131ae5a21d01ea7f41317";
-            var existing = Path.Combine(Application.dataPath, "..", "maps", "1001.grid.json.sha256");
+            var existing = Path.Combine(outputDir, "1001.grid.json.sha256");
             if (File.Exists(existing))
                 keep1001 = File.ReadAllText(existing).Trim();
 
@@ -296,12 +295,12 @@ namespace Luna.Editor
                 .Append(keep1001).Append("\" },\n");
             body.Append("  \"add_1002\": { \"map_template_id\": 1002, \"data_version\": 1, \"sha256\": \"")
                 .Append(hash).Append("\", \"scene_name\": \"TerrainDemoScene\", \"aoi_cell_size\": ")
-                .Append(AoiCellSize.ToString("0.0")).Append(", \"nav_sample_step\": ")
-                .Append(NavSampleStep.ToString("0.0")).Append(" }\n");
+                .Append(AoiCellSize.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(", \"nav_sample_step\": ")
+                .Append(NavSampleStep.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(" }\n");
             body.Append("}\n");
-            var dest = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "maps", "1002.server-hello.json"));
+            var dest = Path.GetFullPath(Path.Combine(outputDir, "1002.server-hello.json"));
             File.WriteAllText(dest, body.ToString(), new UTF8Encoding(false));
-            WriteStatus("HELLO " + dest);
+            Debug.Log("[Luna] exported " + dest);
         }
 
         static void SetProp(object target, string name, object value)

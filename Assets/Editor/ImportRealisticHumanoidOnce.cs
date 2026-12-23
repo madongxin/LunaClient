@@ -19,7 +19,7 @@ using UnityEngine;
 public static class ImportRealisticHumanoidOnce
 {
     static readonly long[] ProductIds = { 65284 };
-    const string StatusAbs = @"C:\Users\dongx\FirstFPS\Logs\import-realistic-humanoid-status.txt";
+    static string StatusAbs => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "import-realistic-humanoid-status.txt"));
     const string PrefsImported = "FirstFPS.ImportRealisticHumanoid.Imported";
     const string SessionKey = "FirstFPS.ImportRealisticHumanoid.Running";
 

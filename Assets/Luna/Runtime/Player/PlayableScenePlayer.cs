@@ -411,7 +411,17 @@ namespace Luna.Player
                 return;
             if (CursorCapture.BlocksGameInput || LunaUiRoot.IsTypingInInput())
             {
-                CallInput("MoveInput", Vector2.zero);
+                var axisMap=Vector2.zero;
+                if (FieldPath.Target!=null && _activePlayer && LunaUiRoot.Instance && LunaUiRoot.Instance.OnlyFieldMap &&
+                    !LunaUiRoot.IsTypingInInput() && !LunaUiPopup.HasModalOpen)
+                {
+                    bool manual=Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.D)||
+                        Input.GetKey(KeyCode.UpArrow)||Input.GetKey(KeyCode.DownArrow)||Input.GetKey(KeyCode.LeftArrow)||Input.GetKey(KeyCode.RightArrow);
+                    axisMap=FieldPath.Move(_activePlayer.transform.position,manual);
+                }
+                CallInput("MoveInput", axisMap);
+                CallInput("JumpInput", false);
+                CallInput("SprintInput", false);
                 CallInput("LookInput", Vector2.zero);
                 return;
             }
@@ -446,6 +456,8 @@ namespace Luna.Player
                 CallInput("SprintInput",false);
                 return;
             }
+            var auto=FieldPath.Move(_activePlayer.transform.position,roll||x!=0||y!=0);
+            if(auto.sqrMagnitude>.01f){x=auto.x;y=auto.y;}
             CallInput("MoveInput", roll ? axis : new Vector2(x, y));
             CallInput("JumpInput", !roll && Input.GetKey(KeyCode.Space));
             CallInput("SprintInput", roll || Input.GetKey(KeyCode.LeftShift));

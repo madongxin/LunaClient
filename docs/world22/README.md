@@ -1,0 +1,127 @@
+# Map 1002 · V2.2 client dependencies
+
+Restore third-party content before opening the project in Unity. Keep the original package GUIDs and use the same package versions as the working project. TerrainDemoScene_URP remains a local import per the project .gitignore. Also check the asset paths in FieldCheck.cs and the WindmillValley editor tools before regenerating prefabs.
+
+Download the [Bestiary Dungeon Monsters Kit](https://quaternius.itch.io/bestiary-dungeon-monsters-kit) standard version. Place Imp.fbx, Puglin.fbx and their four T_*.png files under Assets/Luna/Content/SpringMonsters/. Copy the six corresponding .meta.template files from this folder beside the assets, removing only the .template suffix. Keep the checked-in controllers and materials. The animation library has a separate license in the content folder.
+
+## Direct external references
+
+These are the local asset GUIDs and paths referenced directly by the new serialized assets. Runtime string lookups and dependencies of third-party packs require the original packages as well.
+
+~~~text
+83187382e7bb7844da2964a6fec3b29b  Assets/FreeDragons/Prefab/DragonBoarPBR/RedBoarPBR.prefab
+0f69fd4f4ad106447896fb775199ed37  Assets/Kevin Iglesias/Human Animations/Animations/Female/Idles/HumanF@Idle01.fbx
+ef7fc1c2505f93948addc245824a58b1  Assets/Kevin Iglesias/Human Animations/Animations/Female/Social/Conversation/HumanF@Talk01.fbx
+56fd86b76fc74d24d83522069f5deb9b  Assets/Kevin Iglesias/Human Animations/Animations/Male/Idles/HumanM@Idle01.fbx
+5277e5180e302184fb73653674a14c85  Assets/Kevin Iglesias/Human Animations/Animations/Male/Social/Conversation/HumanM@Talk01.fbx
+f15233ccf0dbb5743b335155e5aaf3fe  Assets/Kevin Iglesias/Human Animations/Animations/Male/Work/Farming/HumanM@FarmingWithPlow01_R - Loop.fbx
+618edf69b8f104948a120032f1395d72  Assets/Kevin Iglesias/Human Animations/Animations/Male/Work/Gathering/HumanM@Gathering01.fbx
+e345087f6e28c35418393be1a6dfd1bb  Assets/Kevin Iglesias/Human Animations/Unity Demo Scenes/Human Crafting Animations/Prefabs/Tools/Human_Basket.prefab
+6e3652d5213aea040a15184971b44300  Assets/Kevin Iglesias/Human Animations/Unity Demo Scenes/Human Crafting Animations/Prefabs/Tools/Human_Plow.prefab
+9e0ed4f55c986d0478bd79b2227f3c27  Assets/Luna/Content/SpringMonsters/Imp.fbx
+19565a8a6f755dc4e89b95449f9a3452  Assets/Luna/Content/SpringMonsters/Puglin.fbx
+7261c87b460812640990ade53025e8a1  Assets/Luna/Content/SpringMonsters/T_Imp_BaseColor_1.png
+5bcb7a4f78593774891cda10baae2b02  Assets/Luna/Content/SpringMonsters/T_Imp_Normal.png
+79fc1b7cf694dcf409b8b070bbab0cd8  Assets/Luna/Content/SpringMonsters/T_Puglin_BaseColor_1.png
+186793d63e9e8cd4ca7c3b52f397bcf3  Assets/Luna/Content/SpringMonsters/T_Puglin_Normal.png
+ff0de60da9ebc4a5f86b4eb240919dd2  Assets/MedievalEnvironmentPack/Prefabs/URP/SM_Bench_Wood.prefab
+9aeaf7caa45704a2791369445698211e  Assets/MedievalEnvironmentPack/Prefabs/URP/SM_Bucket.prefab
+3d2fa7f9b3217408a89bae17fc0348c7  Assets/MedievalEnvironmentPack/Prefabs/URP/SM_Crate.prefab
+e8a1f984e00e94203afb46c6c72e0e0e  Assets/MedievalEnvironmentPack/Prefabs/URP/SM_Hay_Bale.prefab
+2c86fdcb280a3460d8f4e68166bf8a6c  Assets/MedievalEnvironmentPack/Prefabs/URP/SM_Sack.prefab
+db5d1ed47789fbd44ad34b6ccf79b3d5  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Bag.002.prefab
+7bb953121315def4ebb96a01fa643449  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Bag.003.prefab
+f5b384f94d24d804c8bd2bbaa0140ac1  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Barrel.prefab
+67f1302dec354a84aa034d45b262d509  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Box1.prefab
+db4b146e71dfe1544b9130ac92297e92  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Box2.prefab
+b30c6997882c95347ac78c4106714b21  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Bucket_with_Fish2.prefab
+71e2624be452ecd42b826504f7c30424  Assets/MedievalMarketDemo/Prefabs/Props/General/Fish_Market_Table.prefab
+4322e5f550c217648915308ebd25a03b  Assets/Mini Legion Footman PBR HP Polyart/Materials/PBR.mat
+d06688f72e50aaa48b0dea3435bfe092  Assets/Mini Legion Footman PBR HP Polyart/Meshes/Footman_Default.fbx
+a47e9a94fb76afb4ea9b8c301cd7bca9  Assets/ModularRPGHeroesPBR/Animations/NoWeapon/StandingIdle_noWeapon.fbx
+a3a5c54b935136a47a5b6f6de372652a  Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/BasicFemale01.prefab
+52ef0b9f6b2d30e41926f46b35e8409c  Assets/ModularRPGHeroesPBR/Prefabs/BasicCharacters/BasicMale01.prefab
+f6fb79565f6e4e64f8b5667873c40364  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_AO.png
+b66caefc0dd10874da46bfbfcc295efe  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_Albedo.png
+c5b64a3e071d1034a8a3b05c1c40031f  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_MetallicSmoothness.png
+5be5ded1a4468d244a8ef764edad5036  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/Costumes_Normal.png
+2983e080ba570db489f93944a5f4da4d  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_AO.png
+90a890dd387814f4aaee1c8fb1f75422  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_Albedo.png
+a3fde4eeaab07724f8ffcd0052eff04c  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_MetallicSmoothness.png
+b681fb04ed415dd4f9868900c6acdb28  Assets/ModularRPGHeroesPBR/Texture/RegularPBR/HeadParts_Normal.png
+832e69c20e884e0790dae5ee86441a63  Assets/RPG Monster DUO PBR Polyart/Animations/TurtleShell/Attack01_TurtleShell_Anim.fbx
+b5feebd3cb9a4b82aa44801bbe7548bb  Assets/RPG Monster DUO PBR Polyart/Animations/TurtleShell/Die_TurtleShell_Anim.fbx
+ee7bb9ee4f2544619d907133f41c9fc1  Assets/RPG Monster DUO PBR Polyart/Animations/TurtleShell/GetHit_TurtleShell_Anim.fbx
+1f583387dcc14604b6836cea4b8d68d0  Assets/RPG Monster DUO PBR Polyart/Animations/TurtleShell/IdleNormal_TurtleShell_Anim.fbx
+60dd7ef4512a4404896e945d3004f2b6  Assets/RPG Monster DUO PBR Polyart/Animations/TurtleShell/Run_TurtleShell_Anim.fbx
+d9c0226bd4324f01bc178cf4a515ef84  Assets/RPG Monster DUO PBR Polyart/Materials/PBRDefault.mat
+6520c6d7889f4c72b416f07f34edd515  Assets/RPG Monster DUO PBR Polyart/Meshes/SlimeMesh.fbx
+599b2dc9e6c44a8ebc02ddea1f18d215  Assets/RPG Monster DUO PBR Polyart/Meshes/TurtleShellMesh.fbx
+c25688f83d5f4ff3bbccaaf074a7da91  Assets/RPGMonsterBuddiesPBRPA/Animation/Cactus/Cactus_Attack01.fbx
+85954cadc1314eb7ba106f3d72458d2e  Assets/RPGMonsterBuddiesPBRPA/Animation/Cactus/Cactus_Die.fbx
+e424a3fc633c48f6a431e2ba6bb3629d  Assets/RPGMonsterBuddiesPBRPA/Animation/Cactus/Cactus_GetHit.fbx
+9bf3035ac8a641e99ba5d51178d131ba  Assets/RPGMonsterBuddiesPBRPA/Animation/Cactus/Cactus_IdleNormal.fbx
+93edfaa62ef343799630a119e6b5b00d  Assets/RPGMonsterBuddiesPBRPA/Animation/Cactus/Cactus_RunFWD.fbx
+3afd084ecc3e4f56af5eeadd5792a379  Assets/RPGMonsterBuddiesPBRPA/Animation/Mushroom/Mushroom_Attack01Angry.fbx
+f0085118ccc344269042a6158acf7991  Assets/RPGMonsterBuddiesPBRPA/Animation/Mushroom/Mushroom_DieAngry.fbx
+d19a8f0292eb4266b21cd4010159b274  Assets/RPGMonsterBuddiesPBRPA/Animation/Mushroom/Mushroom_GetHitAngry.fbx
+0dd1e8c356ef4aa2836fe3fb1aaa9e9c  Assets/RPGMonsterBuddiesPBRPA/Animation/Mushroom/Mushroom_IdleNormalAngry.fbx
+3c4056711c7546cda076bc46f425f005  Assets/RPGMonsterBuddiesPBRPA/Animation/Mushroom/Mushroom_runFWDAngry.fbx
+5961b834d0b54fc9828d7c3ef7ac8279  Assets/RPGMonsterBuddiesPBRPA/Mesh/CactusMeshPBR.fbx
+a736566565a0467eb2ba23a7007ba560  Assets/RPGMonsterBuddiesPBRPA/Mesh/MushroomMeshPBR.fbx
+0dd9e3c20d2c405c9d7ea789d12a4659  Assets/RPGMonsterBuddiesPBRPA/Texture/Albedo.png
+a5aa3ce397c24155845dba13bc634b36  Assets/RPGMonsterPartnersPBRPolyart/Animations/Beholder/Attack01.fbx
+97c47bfed40c4af58abfab0182f75594  Assets/RPGMonsterPartnersPBRPolyart/Animations/Beholder/Die.fbx
+13049e370384471a857e55bf2ab6c1aa  Assets/RPGMonsterPartnersPBRPolyart/Animations/Beholder/GetHit.fbx
+1125a2cce46b489590671831483c9b9f  Assets/RPGMonsterPartnersPBRPolyart/Animations/Beholder/IdleNormal.fbx
+cabb129121944e2dbd3866b6deba6b9d  Assets/RPGMonsterPartnersPBRPolyart/Animations/Beholder/Run.fbx
+32d6e435bf004395b7be6f64caaf7990  Assets/RPGMonsterPartnersPBRPolyart/Animations/Chest Monster/Attack01.fbx
+83b8ba7bebe24a30a3f875bd9bdf9654  Assets/RPGMonsterPartnersPBRPolyart/Animations/Chest Monster/Die.fbx
+01773f3817f44e90aa2efb15541af37a  Assets/RPGMonsterPartnersPBRPolyart/Animations/Chest Monster/GetHit.fbx
+a28ecc966e5f4b4a9b3f1cd429280ff0  Assets/RPGMonsterPartnersPBRPolyart/Animations/Chest Monster/IdleNormal.fbx
+9484889ca71f47daa5169249032175d9  Assets/RPGMonsterPartnersPBRPolyart/Animations/Chest Monster/Run.fbx
+b51ed164db424ea38696614fa639565a  Assets/RPGMonsterPartnersPBRPolyart/Meshes/Character/BeholderMesh.fbx
+379af92262f34e06ab580c86e8d7c6a6  Assets/RPGMonsterPartnersPBRPolyart/Meshes/Character/ChestMonsterMesh.fbx
+9d30ec0c5fe04cb2a9febc8829e4ba2c  Assets/RPGMonsterPartnersPBRPolyart/Textures/Albedo.png
+23585cff95de3854a80aeac383e62037  Assets/Spiders/Animations/Attack1.anim
+07e809b29b003a54f8743f984e705407  Assets/Spiders/Animations/Death.anim
+6cbc60cf3b8c62549a0f0d2d003b6d50  Assets/Spiders/Animations/Idle.anim
+184f72c813edef04fa0d4b2bc77beb83  Assets/Spiders/Animations/TakeDamage.002.anim
+8573bcd50d913844991255b0926cb830  Assets/Spiders/Animations/Walk.anim
+c702044e8b7b7de4d96c5af2d585d4d4  Assets/Spiders/Models/Spider.fbx
+12d8d12db67226645af678c01335d6fd  Assets/Spiders/Textures/BlackWidow Color.png
+635e5ec765a1b364585d5df3dcf01d01  Assets/Spiders/Textures/SandSpiser Color.png
+358e20b3e653856ed5f51df69fa98239  Assets/StylizedWorldsSampler/Nature/Shaders/Foliage.shader
+a81f6eb2de2f8943c4936fd4f6bcb877  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/BirchTree_A.prefab
+7e0db0e4f782a3f09701a1ee49a9d466  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/Boulder_A.prefab
+07fcfb7f44ad57c29aae4a1c8acb7e3a  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/BroadleafTree_A.prefab
+60bc73209bc4d814e1dac22662ba4c7d  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/BroadleafTree_B.prefab
+d2cbccd4ce780fc1aebac3330fe08ba8  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/Bush_A.prefab
+c4eff7b6c07637a87bc69467f1a7a66b  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/Bush_B.prefab
+1a9ba7765fa5b01a181772fdf717de4e  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/FlowerClump_Yellow.prefab
+5f8840cb8e4b126c8d894bfc0291ff31  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/GrassClump_A.prefab
+e87ff975baf1199e2b32b1751532fd80  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/MeadowGrass_A.prefab
+216a779a70e1945630cfb2d1b97288bb  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/OldTree_A.prefab
+6812de52024246bb099de6302f247904  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/PineTree_A.prefab
+99f88ff3b74ee0c63ceb004a98d63bfb  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/Rock_A.prefab
+5c5bc80c5235d389f1c5676b7d928b10  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/Rock_C.prefab
+cccb259904e1ce49d484bae4de12467c  Assets/StylizedWorldsSampler/Nature/Temperate/Prefabs/Wildflowers_White.prefab
+63cfc1c9095ac59d62b05ce92a072166  Assets/StylizedWorldsSampler/Nature/Temperate/Textures/Ground_Dirt_Albedo.png
+c11c6ccb451fc573073b2ba1d273852c  Assets/StylizedWorldsSampler/Nature/Temperate/Textures/Ground_Forest_Albedo.png
+a1929892bc03c0737f62da7b043d5a8d  Assets/StylizedWorldsSampler/Nature/Temperate/Textures/Ground_Grass_Albedo.png
+3534c2d5bb43670056cc19f19b5e4e3c  Assets/StylizedWorldsSampler/Nature/Temperate/Textures/Leaves_Birch.png
+f373859274eeef5fc3298e90af564abd  Assets/StylizedWorldsSampler/Nature/Temperate/Textures/Leaves_Broadleaf.png
+fd2520f06c4cdb630fcd7c30efcecb81  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Barrels_A.prefab
+4ebf636b555eaf2c3de04ee16a6f023b  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Cart_A.prefab
+222a74132e2ddf39f03bcebd3bda32a1  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Cottage_A.prefab
+3b5d751d56b1f097b2e734c331130cc2  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/LanternPost_A.prefab
+376c67060ff96e2cc60323ffa782ca01  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/MarketStall_A.prefab
+a8c94b180793e117b99a28d6fa2e39c4  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Signpost_A.prefab
+da03929c299bffcc21435302b6b6248f  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/TimberHouse_A.prefab
+8a5641bff368716e3ff41af30f0dc2d9  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Well_A.prefab
+678880822f1d3a5e20112c3b1f3f0f31  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Windmill_A.prefab
+e6daf0aaa5613d77e80c6df47715fb36  Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/WoodFence_A.prefab
+8c229e5a0aa26114b8b29386787b6d7b  Assets/TinyBirdDuo/Prefab/Character/C06.prefab
+d3015b7eea383f64d8b81f965cc466e7  Assets/msVFX_Free Smoke Effects Pack/Prefabs/msVFX_Stylized Smoke 1.prefab
+a5edd425a48eb2e429e7f012ee9d6526  Assets/msVFX_Free Smoke Effects Pack/Textures/msVFX_Stylized Smoke 1_Texture.png
+~~~

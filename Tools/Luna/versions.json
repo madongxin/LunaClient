@@ -75,6 +75,12 @@
     "FriendRequestPush",
     "FriendAddedPush",
     "FriendRemovedPush",
-    "FriendPresencePush"
+    "FriendPresencePush",
+    "CampaignQueryReq",
+    "CampaignInteractReq",
+    "CampaignSnapshot",
+    "CampaignReceipt",
+    "CampaignResult",
+    "CampaignProgressPush"
   ]
 }

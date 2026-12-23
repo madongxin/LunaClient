@@ -1,5 +1,5 @@
 
-äê
+ëû
 
 game.protogame"“
 CharacterBrief
@@ -984,7 +984,7 @@ ownerEpoch#
 soft_cap (RsoftCap
 hard_cap (RhardCap
 	portal_id (	RportalId/
-from_map_template_id (RfromMapTemplateId"Õ
+from_map_template_id (RfromMapTemplateId"á
 ServerHelloRsp
 ok (Rok
 
@@ -1001,7 +1001,57 @@ error_code (	R	errorCode
 capabilities (	Rcapabilities6
 gameplay_config_version (RgameplayConfigVersion0
 map_manifest_version (RmapManifestVersion*
-maps (2.game.MapManifestEntryRmaps"x
+maps (2.game.MapManifestEntryRmaps8
+campaign_content_version (	RcampaignContentVersion"R
+CampaignQueryReq
+	player_id (RplayerId!
+operation_id (	RoperationId"Å
+CampaignInteractReq
+	player_id (RplayerId&
+map_instance_id (RmapInstanceId!
+operation_id (	RoperationId#
+known_version (RknownVersion'
+content_version (	RcontentVersion
+step_id (	RstepId
+	target_id (	RtargetId"Ê
+CampaignSnapshot
+	player_id (RplayerId
+version (Rversion'
+content_version (	RcontentVersion
+quest_id (	RquestId
+step_id (	RstepId
+
+step_count (R	stepCount
+level (Rlevel
+xp (Rxp%
+forge_material	 (RforgeMaterial
+weapon_rank
+ (R
+weaponRank#
+fragment_mask (RfragmentMask
+inlaid_mask (R
+inlaidMask)
+completed_quests (	RcompletedQuests
+flags (	Rflags*
+last_operation_id (	RlastOperationId"È
+CampaignReceipt!
+operation_id (	RoperationId+
+committed_version (RcommittedVersion
+step_id (	RstepId
+quest_id (	RquestId
+	reward_id (	RrewardId
+xp (Rxp%
+forge_material (RforgeMaterial"¿
+CampaignResult
+ok (Rok
+
+error_code (	R	errorCode2
+snapshot (2.game.CampaignSnapshotRsnapshot/
+receipt (2.game.CampaignReceiptRreceipt
+replayed (Rreplayed"{
+CampaignProgressPush2
+snapshot (2.game.CampaignSnapshotRsnapshot/
+receipt (2.game.CampaignReceiptRreceipt"x
 SessionReplacedNotify
 reason_code (	R
 reasonCode$
@@ -1079,7 +1129,7 @@ monster_id (R	monsterId
 templateId
 	player_id (RplayerId*
 items (2.game.CombatLootItemRitems#
-asset_version (RassetVersion"«
+asset_version (RassetVersion"“
 GameRequest
 seq (Rseq#
 session_token (	RsessionToken9
@@ -1143,8 +1193,10 @@ selectHero<
 account_login[ (2.game.AccountLoginReqH RaccountLoginB
 list_characters\ (2.game.ListCharactersReqH RlistCharactersE
 create_character] (2.game.CreateCharacterReqH RcreateCharacterE
-delete_character^ (2.game.DeleteCharacterReqH RdeleteCharacterB
-body"‚!
+delete_character^ (2.game.DeleteCharacterReqH RdeleteCharacter?
+campaign_query_ (2.game.CampaignQueryReqH RcampaignQueryH
+campaign_interact` (2.game.CampaignInteractReqH RcampaignInteractB
+body"±#
 GameResponse
 seq (Rseq
 ok (Rok
@@ -1232,11 +1284,14 @@ selectHero<
 account_logine (2.game.CharacterRosterH RaccountLogin@
 list_charactersf (2.game.CharacterRosterH RlistCharactersB
 create_characterg (2.game.CharacterRosterH RcreateCharacterB
-delete_characterh (2.game.CharacterRosterH RdeleteCharacterB
+delete_characterh (2.game.CharacterRosterH RdeleteCharacter=
+campaign_queryi (2.game.CampaignResultH RcampaignQueryC
+campaign_interactj (2.game.CampaignResultH RcampaignInteractI
+campaign_progressk (2.game.CampaignProgressPushH RcampaignProgressB
 body*∏
 FriendRelationState
 FRIEND_RELATION_NONE 
 FRIEND_RELATION_FRIEND 
 FRIEND_RELATION_SENT_PENDING$
  FRIEND_RELATION_RECEIVED_PENDING#
-FRIEND_RELATION_BLOCKED_BY_SELFB™Luna.Protocolbproto3
+FRIEND_RELATION_BLOCKED_BY_SELFB™LunaServer.Protocolbproto3

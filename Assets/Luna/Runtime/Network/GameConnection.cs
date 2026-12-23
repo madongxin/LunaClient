@@ -155,6 +155,8 @@ namespace Luna.Network
                     _stream = tcp.GetStream();
                     _failClosed = false;
                     _loopCts = new CancellationTokenSource();
+                    // A peer closing immediately must never be overwritten by a late Handshaking.
+                    SetState(ConnectionState.Handshaking);
                     var loopToken = _loopCts.Token;
                     var loopGeneration = _generation;
                     _recvTask = Task.Run(() => ReceiveLoopAsync(loopToken, loopGeneration), loopToken);
@@ -162,7 +164,6 @@ namespace Luna.Network
                     _timeoutTask = Task.Run(() => TimeoutLoopAsync(loopToken, loopGeneration), loopToken);
                 }
 
-                SetState(ConnectionState.Handshaking);
                 if (!Quiet)
                     LunaLog.Info($"connected {host}:{port} lastSeq={LastClientSeq} gen={_generation}");
             }
@@ -185,6 +186,7 @@ namespace Luna.Network
             if (request == null)
                 throw new LunaException(LunaErrorCode.ClientProtocol, "request is null");
 
+            var generation = Generation;
             var state = State;
             if (state == ConnectionState.Disconnected || state == ConnectionState.Closing ||
                 state == ConnectionState.Connecting)
@@ -193,7 +195,6 @@ namespace Luna.Network
             }
 
             AssignRequestSeq(request);
-            var generation = _generation;
 
             if (_pending.Count >= PendingLimit)
                 throw new LunaException(LunaErrorCode.ClientQueueFull, "too many pending requests");
@@ -201,39 +202,31 @@ namespace Luna.Network
             // 直接返回这条 Task。应答在收包线程上结束它，调用方不用再等一次线程池回调才看到完成。
             var tcs = new TaskCompletionSource<GameResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
             var pending = new PendingCall(tcs);
-            // Expected response opcode stays 0 here. Request and response oneof numbers are different
-            // enums, so comparing them would reject real Move and Heartbeat replies.
-            if (!_pending.TryRegister(generation, request.Seq, 0, out var slot))
-                throw new LunaException(LunaErrorCode.ClientProtocol, $"duplicate seq {request.Seq}");
-            slot.Tag = pending;
-
-            byte[] frame;
-            try
+            var frame = FrameCodec.Encode(request.ToByteArray());
+            RpcPendingTable.Slot slot;
+            // FailClosed drains pending calls before the main thread observes Disconnected.
+            // Publish a complete slot while holding the same lock as that drain's barrier.
+            lock (_stateGate)
             {
-                frame = FrameCodec.Encode(request.ToByteArray());
-            }
-            catch
-            {
-                _pending.TryAbandon(slot);
-                throw;
-            }
+                if (_failClosed || generation != _generation || _stream == null ||
+                    _loopCts == null || _loopCts.IsCancellationRequested ||
+                    _state == ConnectionState.Closing || _state == ConnectionState.Disconnected)
+                    throw new LunaException(LunaErrorCode.ClientDisconnected, "transport closed");
 
-            if (Interlocked.Increment(ref _queued) > SendQueueLimit)
-            {
-                Interlocked.Decrement(ref _queued);
-                _pending.TryAbandon(slot);
-                throw new LunaException(LunaErrorCode.ClientQueueFull, "send queue full");
+                if (_queued >= SendQueueLimit || _pending.Count >= PendingLimit)
+                    throw new LunaException(LunaErrorCode.ClientQueueFull, "send queue full");
+                // Request and response oneof numbers differ. Match by generation and sequence.
+                if (!_pending.TryRegister(generation, request.Seq, 0, out slot))
+                    throw new LunaException(LunaErrorCode.ClientProtocol, $"duplicate seq {request.Seq}");
+                slot.Tag = pending;
+                var now = MonoMs();
+                slot.DeadlineAtMs = now + (long)timeout.TotalMilliseconds;
+                Interlocked.Increment(ref _queued);
+                Interlocked.CompareExchange(ref _queueHeadMs, now, 0);
+                _pending.NoteWriteRequested();
+                _sendQueue.Enqueue(new SendItem(frame, slot, request.Seq, BodyName(request), now));
+                _sendSignal.Release();
             }
-
-            var now = MonoMs();
-            slot.DeadlineAtMs = now + (long)timeout.TotalMilliseconds;
-            if (Interlocked.CompareExchange(ref _queueHeadMs, now, 0) != 0)
-            {
-            }
-
-            _pending.NoteWriteRequested();
-            _sendQueue.Enqueue(new SendItem(frame, slot, request.Seq, BodyName(request), now));
-            _sendSignal.Release();
 
             // The 2-second RPC deadline is enforced by TimeoutLoopAsync. One CancelAfter timer
             // per request was delayed by minutes during 305-bot tests and left stale slots open.

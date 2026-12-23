@@ -26,7 +26,7 @@ namespace Luna.Combat
         public float MaxHp { get; private set; }
         public bool IsDead { get; private set; }
         public bool IsBoss => TemplateId == 2001 || TemplateId == 2002;
-        public bool IsElite => TemplateId == 1101 || TemplateId == 1102 || TemplateId == 1103;
+        public bool IsElite => TemplateId == 1101 || TemplateId == 1102 || TemplateId == 1103 || TemplateId is 1506 or 1509 or 1513 or 1517 or 1521;
         public float HpBarHeight { get; private set; } = 3.2f;
 
         struct PoseSample
@@ -91,7 +91,45 @@ namespace Luna.Combat
         public static MonsterEntityView Spawn(RemoteEntityState state, CombatVisualCatalog catalog,
             Vector3 seatedPos)
         {
-            var entry = catalog != null ? catalog.FindMonster(state.TemplateId) : new MonsterVisualEntry();
+            var entry = catalog != null ? catalog.FindMonster(state.TemplateId) :
+                SpringMonsterPose.Handles(state.TemplateId) ? SpringMonsterPose.Entry(state.TemplateId) : new MonsterVisualEntry();
+            if (state.TemplateId==1301)
+                entry=new MonsterVisualEntry {TemplateId=1301,DisplayName="缚盾黑钉",
+                    Scale=1,HpBarHeight=3.45f,TintColor=new Color(.64f,.17f,.78f)};
+            if (state.TemplateId==1201 || state.TemplateId is 1500 or 1514)
+                entry=new MonsterVisualEntry {
+                    TemplateId=state.TemplateId, DisplayName=state.TemplateId==1514?"霜獠":"赤鬃獠兽",
+                    Prefab=Resources.Load<GameObject>("Campaign/RescueBoar"),
+                    Scale=.89f, HpBarHeight=2.9f, TintColor=new Color(.91f,.28f,.08f),
+                    AttackTrigger="Basic Attack", CastTrigger="Scream", HitTrigger="Get Hit"
+                };
+            if (state.TemplateId is 1505 or 1520) entry=SpringMonsterPose.Entry(state.TemplateId);
+            if (state.TemplateId is 1501 or 1502 or 1503 or 1504 or (>=1506 and <=1513) or (>=1515 and <=1519) or 1521){
+                var (asset,label,scale,tint)=state.TemplateId switch {
+                    1501=>("Slime","潮泥",1.65f,new Color(.18f,.75f,.92f)),
+                    1502=>("Turtle","潮龟",1.45f,new Color(.15f,.75f,.63f)),
+                    1503=>("Eye","观潮眼",1.5f,new Color(.8f,.34f,.9f)),
+                    1504=>("Footman","枫卒",1.12f,new Color(.98f,.32f,.16f)),
+                    1507=>("Mushroom","怒菇",1.2f,new Color(.93f,.4f,.25f)),
+                    1508=>("Widow","幼蛛",1.2f,new Color(.93f,.4f,.25f)),
+                    1509=>("Widow","织网者",1.75f,new Color(1f,.72f,.15f)),
+                    1510=>("Cactus","棘球",1.2f,new Color(.93f,.4f,.25f)),
+                    1511=>("Chest","宝箱怪",1.2f,new Color(.93f,.4f,.25f)),
+                    1512=>("Sand","沙蛛",1.2f,new Color(.93f,.4f,.25f)),
+                    1513=>("Sand","尾卫",1.75f,new Color(1f,.72f,.15f)),
+                    1515=>("Eye","寒眼",1.5f,new Color(.93f,.4f,.25f)),
+                    1516=>("Footman","霜卒",1.12f,new Color(.93f,.4f,.25f)),
+                    1517=>("Footman","霜卫",1.5f,new Color(1f,.72f,.15f)),
+                    1518=>("Footman","锁卫",1.12f,new Color(.93f,.4f,.25f)),
+                    1519=>("Eye","咒眼",1.5f,new Color(.93f,.4f,.25f)),
+                    1521=>("Footman","铸卫",1.5f,new Color(1f,.72f,.15f)),
+                    _=>("Footman","旗尉",1.5f,new Color(1f,.72f,.15f))
+                };
+                entry=new MonsterVisualEntry {TemplateId=state.TemplateId,DisplayName=label,
+                    Prefab=Resources.Load<GameObject>("FieldUnits/"+asset),Scale=scale,
+                    TintColor=tint,HpBarHeight=state.TemplateId is 1506 or 1509 or 1513 or 1517 or 1521?3.2f:2.35f,
+                    CastTrigger=state.TemplateId is 1502 or 1503 or (>=1507 and <=1513) or 1515 or 1519?"Attack":"Cast"};
+            }
             var go = new GameObject($"Monster_{state.TemplateId}_{state.EntityId}");
             go.transform.position = seatedPos;
             go.transform.rotation = Quaternion.Euler(0f, state.Yaw, 0f);
@@ -201,7 +239,24 @@ namespace Luna.Combat
             root.transform.localScale = Vector3.one * _baseModelScale;
             _modelRoot = root.transform;
 
-            if (TemplateId == 1001 || TemplateId == 1101)
+            if (TemplateId==1301)
+            {
+                root.name="Ember spike";
+                _floatingModel=false;
+                var iron=new Color(.13f,.07f,.22f);
+                var violet=new Color(.92f,.15f,.54f);
+                CreatePart(PrimitiveType.Cylinder,root.transform,new Vector3(0,1.15f,0),new Vector3(.43f,1.15f,.43f),iron);
+                for(int i=0;i<3;i++)
+                    CreatePart(PrimitiveType.Cylinder,root.transform,new Vector3(0,.37f+.71f*i,0),new Vector3(.51f,.05f,.51f),violet);
+                for(int i=0;i<4;i++) {
+                    var turn=Quaternion.Euler(0,90*i,0);
+                    CreatePart(PrimitiveType.Cube,root.transform,new Vector3(0,2.21f,0)+turn*Vector3.forward*.36f,
+                        new Vector3(.28f,1.45f,.28f),iron).transform.localRotation=turn*Quaternion.Euler(24,0,0);
+                }
+                CreatePart(PrimitiveType.Cube,root.transform,Vector3.up*2.56f,Vector3.one*.65f,violet)
+                    .transform.localRotation=Quaternion.Euler(45,35,45);
+            }
+            else if (TemplateId == 1001 || TemplateId == 1101)
             {
                 var body = CreatePart(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.55f, 0f),
                     new Vector3(1.25f, 0.95f, 1.25f), _visual.TintColor);
@@ -364,6 +419,24 @@ namespace Luna.Combat
                     bounds.Encapsulate(_renderers[i].bounds);
             }
 
+            if (SpringMonsterPose.Handles(TemplateId))
+            {
+                // The importer keeps each Avatar's floor pivot. Its animated bounds are not foot positions.
+                _modelBaseY=0f;
+                _modelRoot.localPosition=Vector3.zero;
+                if (_animator) _animator.applyRootMotion=false;
+                return;
+            }
+            if ((TemplateId==1201 || TemplateId is 1500 or 1514))
+            {
+                // RedBoarPBR has a ground-level root. Its skinned mesh has a large
+                // imported bind-space offset and its animation AABB reaches below ground.
+                // Keep the authored pivot on terrain; do not align against either box.
+                _modelBaseY=0;
+                _modelRoot.localPosition=Vector3.zero;
+                if (_animator) _animator.applyRootMotion=false;
+                return;
+            }
             var isHoverBot = _visual.Prefab != null && _visual.Prefab.name.Contains("HoverBot");
             var minOffset = bounds.min.y - transform.position.y;
             if (minOffset < -0.05f && minOffset > -4.0f)
@@ -549,6 +622,7 @@ namespace Luna.Combat
             if (!string.IsNullOrEmpty(state.Name))
                 DisplayName = TemplateId switch
                 {
+                    1001 when state.Name == "教学史莱姆" => state.Name,
                     1001 => "赤露史莱姆", 1101 => "熔核史莱姆", 1002 => "暮影巫妖",
                     1102 => "缚魂巫妖", 2001 => "遗迹守卫", _ => state.Name
                 };
@@ -692,6 +766,7 @@ namespace Luna.Combat
 
         public void TriggerAttack()
         {
+            if (TemplateId is 1500 or 1514) RescueAnimation("Basic Attack");
             if (_regalia) _regalia.Strike();
             _attackLungeTime = Time.unscaledTime;
             if (!TrySetAnimatorTrigger(_visual.AttackTrigger))
@@ -730,7 +805,8 @@ namespace Luna.Combat
                 _auraObj.SetActive(false);
 
             TrySetAnimatorBool(_visual.DeadBool, true);
-            TrySetAnimatorTrigger("Death");
+            if ((TemplateId==1201 || TemplateId is 1500 or 1514)) RescueAnimation("Die");
+            else TrySetAnimatorTrigger("Death");
             TrySetAnimatorBool("IsActive", false);
 
             if (Application.isPlaying)
@@ -750,6 +826,10 @@ namespace Luna.Combat
         void ReviveVisual()
         {
             IsDead = false;
+            if ((TemplateId==1201 || TemplateId is 1500 or 1514)) {
+                rescueDown=boarRunning=false;
+                RescueAnimation("Idle");
+            }
             transform.localRotation = Quaternion.Euler(0f, _targetYaw, 0f);
             if (_auraObj != null)
                 _auraObj.SetActive(true);
@@ -760,6 +840,7 @@ namespace Luna.Combat
                 _modelRoot.localRotation = Quaternion.identity;
             }
             TrySetAnimatorBool(_visual.DeadBool, false);
+            if (_modelRoot && _modelRoot.TryGetComponent<SpringMonsterPose>(out var pose)) pose.ResetPose();
             WakeUpAnimatorDefaults();
         }
 
@@ -805,6 +886,16 @@ namespace Luna.Combat
 
         bool HasAnimatorBool(string param) => HasParameter(param, AnimatorControllerParameterType.Bool);
 
+        bool boarRunning, rescueDown;
+        public void RescueAnimation(string state)
+        {
+            if ((TemplateId==1201 || TemplateId is 1500 or 1514) && _animator && _animator.isActiveAndEnabled)
+            {
+                if(state=="Die") rescueDown=true;
+                if(!rescueDown || state=="Die") _animator.CrossFadeInFixedTime("Base Layer."+state,.08f);
+            }
+        }
+
         void Update()
         {
             var moveSpeed = 0f;
@@ -841,6 +932,11 @@ namespace Luna.Combat
                     1f - Mathf.Exp(-10f * dt));
                 moveSpeed = _smoothedAnimSpeed;
 
+                if ((TemplateId==1201 || TemplateId is 1500 or 1514) && !IsDead && boarRunning!=(moveSpeed>1f))
+                {
+                    boarRunning=moveSpeed>1f;
+                    RescueAnimation(boarRunning ? "Run" : "Idle");
+                }
                 TrySetAnimatorFloat(_visual.SpeedParam, moveSpeed);
                 if (!string.Equals(_visual.SpeedParam, "MoveSpeed", StringComparison.Ordinal))
                     TrySetAnimatorFloat("MoveSpeed", moveSpeed);
@@ -902,9 +998,9 @@ namespace Luna.Combat
         static readonly List<Terrain> terrains = new List<Terrain>(8);
         static int terrainFrame = -1;
 
-        static float SampleTerrainY(float x, float z, float fallbackY)
+        internal static float SampleTerrainY(float x, float z, float fallbackY)
         {
-            if (terrainFrame != Time.frameCount)
+            if (!Application.isPlaying || terrainFrame != Time.frameCount)
             {
                 Terrain.GetActiveTerrains(terrains);
                 terrainFrame = Time.frameCount;
@@ -937,11 +1033,14 @@ namespace Luna.Combat
 
         void UpdateProceduralMotion(float moveSpeed)
         {
+            // Do not double-tilt an authored humanoid swing or collapse a grounded corpse.
+            if (_hasPrefabModel && SpringMonsterPose.Handles(TemplateId)) return;
             if (_modelRoot == null)
                 return;
 
             if (IsDead)
             {
+                if ((TemplateId==1201 || TemplateId is 1500 or 1514) && rescueDown) return;
                 if (!_hasPrefabModel || !HasAnimatorBool(_visual.DeadBool))
                 {
                     var t = Mathf.Clamp01((Time.unscaledTime - _deathTime) / 0.45f);

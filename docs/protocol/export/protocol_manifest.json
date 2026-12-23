@@ -2,26 +2,26 @@
   "protocol_name": "lunaserver.game",
   "protocol_version": 1,
   "min_supported_protocol_version": 1,
-  "server_commit": "131fe780bcd2b50794d088cfcadc32708f5559ac",
-  "server_git_sha": "131fe780bcd2b50794d088cfcadc32708f5559ac",
-  "git_sha": "131fe780bcd2b50794d088cfcadc32708f5559ac",
+  "server_commit": "41167bc7b07fa47efe56eba3cfd52ed06add873e",
+  "server_git_sha": "41167bc7b07fa47efe56eba3cfd52ed06add873e",
+  "git_sha": "41167bc7b07fa47efe56eba3cfd52ed06add873e",
   "dirty": true,
   "schema_file": "game.proto",
   "schema_files": [
     "game.proto"
   ],
-  "schema_sha256": "f70c4e3d510d9bdea2b6ad523604f166ab25916edfd85b5458b381af11ab981a",
-  "game_proto_sha256": "f70c4e3d510d9bdea2b6ad523604f166ab25916edfd85b5458b381af11ab981a",
+  "schema_sha256": "1e2cd1a83d012d5b4168ec300c908a3c60f69d53d23b3f57a697c32c6cd4e23f",
+  "game_proto_sha256": "1e2cd1a83d012d5b4168ec300c908a3c60f69d53d23b3f57a697c32c6cd4e23f",
   "descriptor_file": "game.desc",
-  "descriptor_sha256": "07dffe0524b0686427de585442d73551d81906e900cdb874a8cdffe728daf1a4",
-  "descriptor_set_sha256": "07dffe0524b0686427de585442d73551d81906e900cdb874a8cdffe728daf1a4",
+  "descriptor_sha256": "a544064ee3e1f0362f9d9cd8df2bdda65d7e0c5ca9ae04561f2b754405f1b071",
+  "descriptor_set_sha256": "a544064ee3e1f0362f9d9cd8df2bdda65d7e0c5ca9ae04561f2b754405f1b071",
   "frame_format": "uint32_be_length_prefixed",
   "frame": "uint32_be_length_prefixed",
   "max_frame_bytes": 4194304,
   "protoc_version": "3.12.4",
   "package": "game",
   "csharp_namespace": "LunaServer.Protocol",
-  "generated_at_utc": "2026-12-22T04:48:21Z",
+  "generated_at_utc": "2026-12-22T11:25:40Z",
   "required_types": [
     "ClientHelloReq",
     "ServerHelloRsp",
@@ -80,7 +80,13 @@
     "FriendRequestPush",
     "FriendAddedPush",
     "FriendRemovedPush",
-    "FriendPresencePush"
+    "FriendPresencePush",
+    "CampaignQueryReq",
+    "CampaignInteractReq",
+    "CampaignSnapshot",
+    "CampaignReceipt",
+    "CampaignResult",
+    "CampaignProgressPush"
   ],
   "push_message_types": [
     "aoi.delta.v1",
@@ -92,6 +98,7 @@
     "friend.request.v1",
     "friend.added.v1",
     "friend.removed.v1",
-    "friend.presence.v1"
+    "friend.presence.v1",
+    "campaign.progress.v1"
   ]
 }

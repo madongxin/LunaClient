@@ -163,6 +163,7 @@ namespace Luna.UI
             }
         }
 
+        public bool OnlyFieldMap => FieldMap.IsOpen && _openWindows.Count==1 && _openWindows[0].Key=="FieldMap";
         public bool HasOpenWindows => _openWindows.Count > 0;
 
         public bool CloseTopWindow()
@@ -228,6 +229,6 @@ namespace Luna.UI
         }
 
         /// <summary>综合判断当前帧是否应屏蔽 3D 战斗/移动输入。</summary>
-        public static bool BlocksCombatInput => IsTypingInInput() || LunaUiPopup.HasModalOpen || CharacterSelectLoginFlow.IsOpen;
+        public static bool BlocksCombatInput => FieldMap.IsOpen || FirstMapView.BlocksInput || IsTypingInInput() || LunaUiPopup.HasModalOpen || CharacterSelectLoginFlow.IsOpen;
     }
 }

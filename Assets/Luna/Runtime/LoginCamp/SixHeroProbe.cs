@@ -33,7 +33,7 @@ namespace Luna.LoginCamp
         }
     }
 
-    public sealed class SixHeroProbe : MonoBehaviour
+    public sealed partial class SixHeroProbe : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Run()
@@ -116,6 +116,12 @@ namespace Luna.LoginCamp
                 var ui=FindAnyObjectByType<LoginCampUi>();
                 Require(ui,"camp UI");
                 await Task.Delay(1000);
+                if(FifthStage || scope=="w04" || scope=="p01" || scope=="campaign" || scope=="campaignLegacy")
+                    await CampaignRun(c);
+                else if(scope.StartsWith("v0", StringComparison.Ordinal))
+                    await V0Run(c);
+                else
+                {
                 if(scope=="offline") await CheckLoginFields(ui);
                 foreach(var id in new uint[]{0,1,2,3,4,5})
                 {
@@ -242,6 +248,7 @@ namespace Luna.LoginCamp
                     Require(CharacterSelectLoginFlow.IsOpen,"return");
                     Debug.Log("[P0] return PASS hero="+id+" ok="+total+" echoes="+echoes+" damageEvents="+hits+" observed="+observed);
                 }
+                }
             }
             catch(Exception e) { Debug.LogError("[P0] "+e);++failures; }
             finally
@@ -363,7 +370,9 @@ namespace Luna.LoginCamp
             if(!System.Environment.GetCommandLineArgs().Contains("-luna-cast-frames")) return;
             var camera=Camera.main;
             Require(camera,"game camera");
-            var canvas=LunaUiRoot.Instance.WindowCanvas;
+            var canvas=camp && (FifthStage || scope=="w04") && LunaGameHud.Instance
+                ? LunaGameHud.Instance.GetComponentInParent<Canvas>().rootCanvas
+                : LunaUiRoot.Instance.WindowCanvas;
             var mode=canvas.renderMode;
             var lens=canvas.worldCamera;
             var depth=canvas.planeDistance;

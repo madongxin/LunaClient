@@ -11,7 +11,13 @@ namespace Luna.Network
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         public static void Debug(string message)
         {
+            // 开发包的高频收发记录保留正文、序号与耗时，不为每条成功请求生成托管调用栈。
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            UnityEngine.Debug.LogFormat(UnityEngine.LogType.Log, UnityEngine.LogOption.NoStacktrace,
+                null, "[Luna] {0}", Redact(message));
+#else
             UnityEngine.Debug.Log("[Luna] " + Redact(message));
+#endif
         }
 
         public static void Warn(string message)

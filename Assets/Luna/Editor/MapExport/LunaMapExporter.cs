@@ -53,6 +53,21 @@ namespace Luna.Editor
             }
 
             var settings = LunaMapExportSettings.Load();
+            // Both menu export and batch bake must use the same 1002 contract.
+            if (templateIdOverride == 0 && scene.name == HelloMapCatalog.LineScene)
+                templateIdOverride = BakeAndExportTerrain1002.TemplateId;
+            var template = templateIdOverride != 0 ? templateIdOverride : settings.mapTemplateId;
+            if (template == BakeAndExportTerrain1002.TemplateId)
+            {
+                if (scene.name != HelloMapCatalog.LineScene ||
+                    (aoiOverride > 0 && aoiOverride != BakeAndExportTerrain1002.AoiCellSize) ||
+                    (stepOverride > 0 && stepOverride != BakeAndExportTerrain1002.NavSampleStep) ||
+                    dataVersionOverride > 1)
+                    throw new InvalidOperationException("1002 export contract mismatch");
+                stepOverride = BakeAndExportTerrain1002.NavSampleStep;
+                aoiOverride = BakeAndExportTerrain1002.AoiCellSize;
+                dataVersionOverride = 1;
+            }
             var step = Mathf.Max(0.1f, stepOverride > 0f ? stepOverride : settings.navSampleStep);
             var minX = Mathf.Floor(min.x / step) * step;
             var minZ = Mathf.Floor(min.z / step) * step;
@@ -102,7 +117,7 @@ namespace Luna.Editor
             var data = new MapStaticData
             {
                 schema_version = 1,
-                map_template_id = templateIdOverride != 0 ? templateIdOverride : settings.mapTemplateId,
+                map_template_id = template,
                 scene_name = scene.name,
                 data_version = dataVersionOverride != 0 ? dataVersionOverride : settings.dataVersion,
                 bounds_min = new MapVec3(minX, min.y, minZ),
@@ -121,11 +136,19 @@ namespace Luna.Editor
             var json = data.ToDeterministicJson();
             var utf8 = new UTF8Encoding(false);
             File.WriteAllText(jsonPath, json, utf8);
-            var hash = data.Sha256();
+            string hash;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var file = File.OpenRead(jsonPath))
+                hash = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+            if (template == BakeAndExportTerrain1002.TemplateId)
+                BakeAndExportTerrain1002.WriteHelloSnippet(outputDir, hash);
             File.WriteAllText(jsonPath + ".sha256", hash + "\n", utf8);
             if (!string.IsNullOrEmpty(copyToDir))
             {
                 Directory.CreateDirectory(copyToDir);
+                if (template == BakeAndExportTerrain1002.TemplateId)
+                    File.Copy(Path.Combine(outputDir, "1002.server-hello.json"),
+                              Path.Combine(copyToDir, "1002.server-hello.json"), true);
                 File.Copy(jsonPath, Path.Combine(copyToDir, fileName), true);
                 File.Copy(jsonPath + ".sha256", Path.Combine(copyToDir, fileName + ".sha256"), true);
             }

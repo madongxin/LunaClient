@@ -1,9 +1,9 @@
 {
   "schema_file": "Schema/game.proto",
-  "schema_sha256": "f70c4e3d510d9bdea2b6ad523604f166ab25916edfd85b5458b381af11ab981a",
+  "schema_sha256": "1e2cd1a83d012d5b4168ec300c908a3c60f69d53d23b3f57a697c32c6cd4e23f",
   "generated_csharp": "Generated/Game.cs",
   "descriptor": "game.desc",
-  "descriptor_sha256": "fffb16f3c613e9401d36b7c02ef1e1dcfd9abfb7ae6340444cdee70227df1f08",
+  "descriptor_sha256": "d5545680d1cb4aa698909c9f01f6536d5cfb475062c4e6f2f0fedad78c810d57",
   "frame_format": "uint32_be_length_prefixed",
   "max_frame_bytes": 4194304,
   "protocol_version": 1,
@@ -13,7 +13,7 @@
   "google_protobuf": "3.25.3",
   "source_repo": "https://github.com/madongxin/LunaServer",
   "source_path": "proto/game.proto",
-  "source_commit": "131fe780bcd2b50794d088cfcadc32708f5559ac",
+  "source_commit": "41167bc7b07fa47efe56eba3cfd52ed06add873e+W02-W03",
   "required_types_present": [
     "RegisterReq",
     "LoginReq",
@@ -77,7 +77,13 @@
     "FriendRequestPush",
     "FriendAddedPush",
     "FriendRemovedPush",
-    "FriendPresencePush"
+    "FriendPresencePush",
+    "CampaignQueryReq",
+    "CampaignInteractReq",
+    "CampaignSnapshot",
+    "CampaignReceipt",
+    "CampaignResult",
+    "CampaignProgressPush"
   ],
   "required_types_missing": []
 }

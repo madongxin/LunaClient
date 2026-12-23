@@ -158,7 +158,9 @@ namespace Luna.UI
             _nextPollAt = Time.unscaledTime + 4f;
         }
 
-        internal static void OnDungeonButtonClicked()
+        internal static void OnDungeonButtonClicked() => ConfirmDungeon(null);
+
+        internal static void ConfirmDungeon(Luna.Protocol.PortalDef trial)
         {
             var client = LunaClient.Instance;
             if (client == null || !client.IsOnMap || client.IsBusy) return;
@@ -168,9 +170,17 @@ namespace Luna.UI
                 return;
             }
             bool leaving = client.IsDungeon;
+            if (!leaving && trial?.PortalId=="outpost_trial" && !client.CanEnterEmber) {
+                LunaUiPopup.ShowToast(client.CampaignState?.Flags.Contains("OPEN_LATCH")==true ?
+                    "瑟恩已获救，回村捷径已开启" : client.CampaignState?.StepId=="P03_LATCH" ?
+                    "瑟恩已获救，跟随指引去松开木闩" : "请先完成粮车救援，按主线指引到达旧哨所");
+                return;
+            }
             var source = client.Session.MapInstanceId;
-            LunaUiPopup.ShowMapTransferConfirm(leaving ? "返回大世界" : "月轮圣殿 · 2102",
-                leaving ? "离开当前副本，返回野外地图 1002？" : "可单人进入，无需寻找传送门。\n确认离开当前地图，挑战遗迹守卫？",
+            LunaUiPopup.ShowMapTransferConfirm(leaving ? "返回大世界" : trial != null ? "余烬试炼 · 个人试炼" : "月轮圣殿 · 2102",
+                leaving ? (client.InEmberTrial ? (client.CampaignState?.StepId=="P03_LATCH" ?
+                    "瑟恩已获救。返回旧哨所，松开木闩？" : "提前返回旧哨所？本轮尚未完成，重新入场需从头挑战。") :
+                    "离开当前副本，返回野外地图 1002？") : trial != null ? "Lv.3 · 单人挑战\n循着两声敲盾躲避黑矛，击碎三枚黑钉，救出瑟恩。" : "可单人进入，无需寻找传送门。\n确认离开当前地图，挑战遗迹守卫？",
                 async () =>
                 {
                     if (client == null || client.IsBusy || !client.IsOnMap || client.Session.IsDead ||
@@ -178,8 +188,9 @@ namespace Luna.UI
                     if (IsOpen) Instance.SetOpen(false);
                     try
                     {
-                        LunaUiPopup.ShowToast(leaving ? "正在返回大世界…" : "正在进入月轮圣殿…");
+                        LunaUiPopup.ShowToast(leaving ? "正在返回大世界…" : trial != null ? "正在进入个人试炼…" : "正在进入月轮圣殿…");
                         if (leaving) await client.SwitchPublicMapAsync(Luna.Map.HelloMapCatalog.LineTemplateId);
+                        else if (trial != null) await client.InteractPortalAsync(trial.PortalId);
                         else await client.EnterDungeonAsync();
                         if (client != null && client.IsDungeon == leaving && !string.IsNullOrEmpty(client.LastErrorUi))
                             LunaUiPopup.ShowError("切换地图失败", client.LastErrorUi);

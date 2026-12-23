@@ -44,7 +44,7 @@ namespace Luna.Bootstrap
         public string MapBlockReason { get; private set; } = "";
         public uint LastPlayerCount { get; private set; }
         public ulong ExpectedMapHashVersion { get; set; }
-        public bool IsBusy => _busy;
+        public bool IsBusy => _busy || _portalInFlight || _resumeSnapshotPending;
         public string BusyStage { get; private set; } = "";
         public bool IsOnMap =>
             Session.MapInstanceId != 0 &&
@@ -69,13 +69,13 @@ namespace Luna.Bootstrap
         public bool MovesFrozen =>
             Connection == null ||
             Connection.State != ConnectionState.InWorld ||
-            Reconnect.InFlight ||
+            Reconnect.InFlight || _portalInFlight || _resumeSnapshotPending ||
             _awaitEnterMapAfterReconnect ||
             _staleRouteInFlight ||
             Time.unscaledTime < _ignoreStaleMovesUntil ||
             (AppPaused && string.IsNullOrEmpty(LaunchArgs.AutoScenario)
 #if LUNA_UPGRADE_PROBE && UNITY_STANDALONE_WIN && !UNITY_EDITOR
-             && !Luna.LoginCamp.SixHeroProbe.Driving
+             && !Luna.LoginCamp.SixHeroProbe.Driving && !Luna.LoginCamp.SixHeroProbe.EmberProbeActive
 #endif
             ) ||
             Session.IsDead ||
@@ -117,7 +117,9 @@ namespace Luna.Bootstrap
         // EnterMap 成功后两端都会重置序号。旧窗口的快照不能排在进图请求后面。
         int _enterDepth;
         int _snapshotEpoch;
+        int _acceptedSnapshotSerial;
         bool _deferredSnapshot;
+        bool _resumeSnapshotPending;
         // 新地图首屏与增量可能交错。只保留冲突信号，不将旧增量重放到新地图。
         ulong _earlyPeerMap;
         float _entryVisibilityUntil;
@@ -163,7 +165,6 @@ namespace Luna.Bootstrap
         string _portalOpId;
         string _portalInFlightId;
         bool _portalInFlight;
-        bool _portalHashRetry;
         float _nextPortalAt;
         ulong _pendingEnterTemplate;
         ulong _pendingEnterInstance;
@@ -366,6 +367,8 @@ namespace Luna.Bootstrap
 
         void Update()
         {
+            TickChapter();
+            UpdateWristguard();
             if (_logoutRequested || Session.SessionReplaced)
                 return;
             if (Connection != null &&
@@ -392,6 +395,13 @@ namespace Luna.Bootstrap
                     : Friends.RefreshRequestsAsync(_lifetime.Token));
             }
 
+            if (_resumeSnapshotPending)
+            {
+                if (Connection != null && !_snapshotInFlight && !Reconnect.InFlight && Connection.TransportOpen &&
+                    !_busy && _enterDepth == 0 && Time.unscaledTime >= _nextAoiSnapshotAt)
+                    _ = TryRestoreWorldFromSnapshotAsync();
+                return;
+            }
             PumpPushAck();
             RestoreMapPresence();
             // 等新地图和序号窗口都就绪后再合并补一次，仍遵守原来的退避时间。
@@ -616,7 +626,9 @@ namespace Luna.Bootstrap
         {
             var result = new LogoutResult();
             _deferredSnapshot = false;
+            _resumeSnapshotPending = false;
             _logoutRequested = true;
+            ResetChapter(true);
             _sessionLive = false;
             _awaitEnterMapAfterReconnect = false;
             Session.AutoReconnect = false;
@@ -724,6 +736,7 @@ namespace Luna.Bootstrap
         {
             LocalIdentityStore.Clear();
             LaunchArgs.EnsureDefaultPassword();
+            ResetChapter(true);
             Session.ClearSensitive();
             Session.DeviceId = LaunchArgs.DeviceId;
             Session.DisplayName = LaunchArgs.DisplayName;
@@ -749,7 +762,7 @@ namespace Luna.Bootstrap
 
             if (IsDungeon)
             {
-                SetNotice("已在副本 2102");
+                SetNotice("已在副本 " + Session.MapTemplateId);
                 return;
             }
 
@@ -784,7 +797,9 @@ namespace Luna.Bootstrap
                         return;
                     }
 
+                    var generation = Connection.Generation;
                     await EnterCreatedDungeonAsync(created).ConfigureAwait(true);
+                    if (!IsOnMap) await RecoverTransferAsync(generation).ConfigureAwait(true);
                     return;
                 }
 
@@ -848,7 +863,10 @@ namespace Luna.Bootstrap
             try
             {
                 BusyStage = templateId == HelloMapCatalog.LineTemplateId ? "返回 1002" : "进入 1001";
-                await EnsureOnTemplateAsync(templateId).ConfigureAwait(true);
+                var returning = IsDungeon && templateId == HelloMapCatalog.LineTemplateId;
+                var generation = Connection.Generation;
+                if (!await EnsureOnTemplateAsync(templateId).ConfigureAwait(true) && returning)
+                    await RecoverTransferAsync(generation).ConfigureAwait(true);
             }
             finally
             {
@@ -856,6 +874,28 @@ namespace Luna.Bootstrap
                 if (BusyStage == "离开地图" || BusyStage == "进入 1001" || BusyStage == "返回 1002")
                     BusyStage = "";
             }
+        }
+
+        // A transfer can lose its response between LeaveMap and EnterMap.
+        // Ask the server first. Never start a second dungeon or move a new session.
+        async Task RecoverTransferAsync(int generation)
+        {
+            bool CanRecover() => Connection != null && generation == Connection.Generation &&
+                Connection.TransportOpen && Session.HasIdentity && !Session.SessionReplaced &&
+                !Reconnect.InFlight && !IsOnMap && !MapBlocked && _enterDepth == 0 &&
+                _pendingEnterTemplate == 0 && string.IsNullOrEmpty(Lines.QueueToken) &&
+                (Connection.State == ConnectionState.Authenticated || Connection.State == ConnectionState.EnteringWorld);
+            if (!CanRecover()) return;
+            WriteLiveEnter("TRANSFER_RECOVER snapshot");
+            if (await TryRestoreWorldFromSnapshotAsync().ConfigureAwait(true) || !CanRecover()) return;
+            if (Connection.State == ConnectionState.EnteringWorld)
+                Connection.SetLogicalState(ConnectionState.Authenticated);
+            // Retry once, without recursing into the public switch handler.
+            _enterOpId = null;
+            if (await EnsureOnTemplateAsync(HelloMapCatalog.LineTemplateId).ConfigureAwait(true))
+                SetNotice("已恢复到 1002");
+            else if (CanRecover())
+                SetNotice("回程暂时失败，请重试「返回 1002」");
         }
 
         async Task<bool> EnsureOnTemplateAsync(ulong templateId)
@@ -1143,11 +1183,13 @@ namespace Luna.Bootstrap
 
         void DropMapPresence()
         {
+            _resumeSnapshotPending = false;
             _snapshotEpoch++;
             _deferredSnapshot = false;
             _entryVisibilityUntil = 0;
             _earlyPeerMap = 0;
             Session.MapInstanceId = 0;
+            Session.SnapshotVersion = 0;
             Session.MapTemplateId = 0;
             Session.MapKind = "";
             Session.OwnerEpoch = 0;
@@ -1387,6 +1429,8 @@ namespace Luna.Bootstrap
             Google.Protobuf.Collections.RepeatedField<EntitySnapshot> aoi,
             string kind, uint lineNo, uint occupancy, uint softCap, uint hardCap)
         {
+            if (Session.MapInstanceId != instanceId)
+                Session.SnapshotVersion = 0;
             Session.ApplyMap(templateId, instanceId, ownerEpoch, routeVersion);
             Session.MapKind = kind ?? "";
             Lines.ApplyPresence(kind, lineNo, occupancy, softCap, hardCap);
@@ -1430,6 +1474,10 @@ namespace Luna.Bootstrap
             GetComponent<LunaPortalWorld>()?.Clear();
         }
 
+        public PortalDef NearbyDungeon =>
+            IsOnMap && _hasServerPos ? Maps.NearbyDungeon(Session.MapTemplateId, _serverPos.x, _serverPos.z) : null;
+
+        // Walking through the radius only changes the HUD. Entry needs explicit confirmation.
         public void TryInteractPortal(string portalId)
         {
             WriteLiveEnter("PORTAL_SKIP disabled id=" + portalId);
@@ -1443,12 +1491,6 @@ namespace Luna.Bootstrap
                 return;
             if (Connection != null && Connection.State == ConnectionState.LoggingOut)
                 return;
-            if (Session.MapTemplateId == HelloMapCatalog.LineTemplateId)
-            {
-                WriteLiveEnter("PORTAL_SKIP 1002 empty portals, not sending InteractPortal");
-                SetError("ERR_PORTAL_UNKNOWN", "1002 没有传送门。须先 EnterMap(1001) 再走近 spawn_to_dungeon");
-                            return;
-                    }
             if (portalId == HelloMapCatalog.SpawnToDungeon &&
                 Session.MapTemplateId != HelloMapCatalog.HubTemplateId)
             {
@@ -1469,6 +1511,11 @@ namespace Luna.Bootstrap
                 return;
             }
 
+            if (IsOnSuzhou && (NearbyDungeon?.PortalId != portalId || Session.IsDead))
+            {
+                SetError("ERR_PORTAL_TOO_FAR", "请先靠近试炼入口并确认角色存活");
+                return;
+            }
             var targetId = portal.ToMapTemplateId != 0 ? portal.ToMapTemplateId : Session.MapTemplateId;
             if (!Maps.TryContract(targetId, out var dataVersion, out var dataHash, out var mapCode))
             {
@@ -1484,7 +1531,8 @@ namespace Luna.Bootstrap
             _nextPortalAt = Time.unscaledTime + 1.5f;
             try
             {
-                BusyStage = targetId == HelloMapCatalog.DungeonTemplateId ? "进入副本" : "返回主城";
+                BusyStage = Maps.KindOf(targetId) == "DUNGEON" ? "进入副本" : "返回大世界";
+                _snapshotEpoch++;
                 WriteLiveEnter("PORTAL_REQ id=" + portalId + " target=" + targetId +
                                " hash=" + dataHash + " from=" + Session.MapTemplateId);
                 var req = new GameRequest
@@ -1502,18 +1550,26 @@ namespace Luna.Bootstrap
                 var rsp = await RequestAsync(req).ConfigureAwait(true);
                 if (!InteractPortalBodyOk(rsp))
                 {
-                    await HandlePortalFailureAsync(rsp, portalId, targetId).ConfigureAwait(true);
+                    await HandlePortalFailureAsync(rsp).ConfigureAwait(true);
                     return;
                 }
 
                 var body = rsp.InteractPortal;
+                if (body.MapTemplateId != targetId || body.MapInstanceId == 0 ||
+                    !MapHashesMatch(dataHash, dataVersion, body.MapDataSha256, body.MapDataVersion))
+                {
+                    SetError("ERR_MAP_DATA_MISMATCH", "副本入口与服务器返回的地图不一致，请重新同步");
+                    return;
+                }
+                Connection.ResetRequestSeq();
                 ApplyAuthoritativeWorld(body.MapTemplateId, body.MapInstanceId, body.OwnerEpoch,
                     body.RouteVersion, body.SpawnPosition, body.SpawnYaw, body.Self, body.AoiSnapshot,
                     body.Kind, body.LineNo, body.Occupancy, body.SoftCap, body.HardCap);
                 _portalOpId = null;
                 _portalInFlightId = null;
-                _portalHashRetry = false;
-                SetNotice(body.Kind == "DUNGEON" ? "已进入副本" : "已返回主城");
+                ClearError();
+                SetNotice(body.Kind == "DUNGEON" ? "已进入副本" : "已返回大世界");
+                LoadAuthoritativeScene();
                 WriteLiveEnter("PORTAL template=" + body.MapTemplateId + " kind=" + body.Kind +
                                " portal=" + portalId + " instance=" + body.MapInstanceId);
             }
@@ -1533,16 +1589,18 @@ namespace Luna.Bootstrap
             return rsp != null && rsp.Ok && rsp.InteractPortal != null && rsp.InteractPortal.Ok;
         }
 
-        async Task HandlePortalFailureAsync(GameResponse rsp, string portalId, ulong targetId)
+        async Task HandlePortalFailureAsync(GameResponse rsp)
         {
             var code = ProtocolMapper.ExtractErrorCode(rsp);
             if (string.IsNullOrEmpty(code) && rsp != null && rsp.InteractPortal != null)
                 code = rsp.InteractPortal.ErrorCode ?? "";
+            if (code == "OK" || string.IsNullOrEmpty(code))
+                code = "ERR_PORTAL_INCOMPLETE";
             WriteLiveEnter("PORTAL_FAIL code=" + code + " msg=" +
                            (rsp != null ? rsp.InteractPortal?.Message ?? rsp.Message : ""));
             if (code == "ERR_PORTAL_TOO_FAR")
             {
-                LastErrorCode = code;
+                SetError(code, "离入口太远，请走近后重试", code);
                 return;
             }
             if (code == "ERR_PORTAL_UNKNOWN")
@@ -1562,23 +1620,20 @@ namespace Luna.Bootstrap
                 return;
             }
 
-            if (code == "ERR_MAP_DATA_MISMATCH" && !_portalHashRetry && rsp.InteractPortal != null)
+            if (code == "ERR_MAP_DATA_MISMATCH")
             {
-                Maps.UpdateHash(targetId, rsp.InteractPortal.MapDataSha256, rsp.InteractPortal.MapDataVersion);
-                _portalHashRetry = true;
-                _portalInFlight = false;
-                _nextPortalAt = 0f;
-                await InteractPortalAsync(portalId).ConfigureAwait(true);
+                _portalOpId = null;
+                SetError(code, "副本地图版本不一致，请更新客户端后重新登录", code);
                 return;
             }
 
             if (code == "ERR_DUNGEON_NOT_FOUND")
             {
-                SetError(code, rsp.InteractPortal?.Message ?? rsp.Message, code);
-                Session.MapInstanceId = 0;
-                Connection.SetLogicalState(ConnectionState.Authenticated);
-                RebuildPortals();
-                await EnterMapAsync(0, 0, "", HelloMapCatalog.HubTemplateId).ConfigureAwait(true);
+                _portalOpId = null;
+                SetError(code, "副本已关闭，请在入口重新确认", code);
+                if (!await TryRestoreWorldFromSnapshotAsync().ConfigureAwait(true) &&
+                    Session.MapInstanceId == 0)
+                    await EnsureOnTemplateAsync(HelloMapCatalog.LineTemplateId).ConfigureAwait(true);
                 return;
             }
 
@@ -1678,11 +1733,10 @@ namespace Luna.Bootstrap
             SetNotice(Lines.LineNo != 0
                 ? "已在地图中    " + Lines.LineNo + " 线"
                 : "已在地图中");
+            _resumeSnapshotPending = false;
             WriteLiveEnter("SNAPSHOT_OK template=" + Session.MapTemplateId +
                            " instance=" + Session.MapInstanceId + " route=" + Session.RouteVersion);
-            var scene = LocalSceneFor(Session.MapTemplateId);
-            if (!string.IsNullOrEmpty(scene) && SceneManager.GetActiveScene().name != scene)
-                SceneManager.LoadScene(scene);
+            LoadAuthoritativeScene();
             if (Session.MapTemplateId == HelloMapCatalog.LineTemplateId)
                 _ = QueryMapLinesAsync();
             return true;
@@ -2234,7 +2288,21 @@ namespace Luna.Bootstrap
                 if (generation != Connection.Generation)
                     throw new LunaException(LunaErrorCode.ClientDisconnected, "hello generation changed");
                 var helloRsp = rsp.ServerHello;
-                if (!ProtocolHandshake.TryValidate(helloRsp, ProtocolSchemaSha256,
+                // The only supported old public contract is the exact pre-campaign schema.
+                // Retry Hello once before credentials, with all campaign traffic disabled.
+                const string previous = "f70c4e3d510d9bdea2b6ad523604f166ab25916edfd85b5458b381af11ab981a";
+                const string campaignSchema = "1e2cd1a83d012d5b4168ec300c908a3c60f69d53d23b3f57a697c32c6cd4e23f";
+                if (hello.SchemaSha256 == campaignSchema && helloRsp?.ErrorCode == "ERR_SCHEMA_MISMATCH" &&
+                    helloRsp.SchemaSha256 == previous && !helloRsp.Ok)
+                {
+                    hello.SchemaSha256 = previous;
+                    rsp = await RequestAsync(new GameRequest { ClientHello = hello },
+                        TimeSpan.FromMilliseconds(Config.helloTimeoutMs)).ConfigureAwait(true);
+                    if (generation != Connection.Generation)
+                        throw new LunaException(LunaErrorCode.ClientDisconnected, "hello generation changed");
+                    helloRsp = rsp.ServerHello;
+                }
+                if (!ProtocolHandshake.TryValidate(helloRsp, hello.SchemaSha256,
                         ProtocolHandshake.ProtocolVersion, out var code, out var message))
                 {
                     SetError(code, message, code, ProtocolMapper.ShortTraceId(rsp));
@@ -2244,6 +2312,7 @@ namespace Luna.Bootstrap
                     throw new LunaException(code, message);
                 }
 
+                ConfigureCampaign(helloRsp);
                 HelloOk = true;
                 if (helloRsp.HeartbeatIntervalMs != 0)
                     _heartbeatIntervalMs = helloRsp.HeartbeatIntervalMs;
@@ -2363,48 +2432,69 @@ namespace Luna.Bootstrap
                 var recon = rsp.Reconnect;
                 Session.ApplyReconnect(recon.SessionId, recon.Token, recon.Generation);
                 _sessionLive = true;
+                _resumeSnapshotPending = false;
                 ResetPushAck();
                 // Still on the map: do not EnterMap, and do not restart GameRequest.seq.
                 var stayOnMap = recon.OnMap && !recon.NeedEnterMap;
                 var needEnterMap = !stayOnMap && (recon.NeedEnterMap || !recon.OnMap);
+                var instanceChanged = recon.MapInstanceId != 0 && recon.MapInstanceId != Session.MapInstanceId;
+                var wasDungeon = IsDungeon;
                 if (needEnterMap)
                 {
+                    var previousTemplate = Session.MapTemplateId;
+                    var resumeDungeon = wasDungeon && !instanceChanged && recon.MapInstanceId != 0;
                     _awaitEnterMapAfterReconnect = true;
                     DropMapPresence();
+                    ForgetServerPresence();
                     AdoptResumedState(ConnectionState.Authenticated);
-                    await TryEnterWorldAfterLoginAsync().ConfigureAwait(true);
+                    // Only resume the exact instance confirmed by the server. Never create on reconnect.
+                    if (resumeDungeon)
+                        await EnterMapAsync(recon.MapInstanceId, 0, "", previousTemplate).ConfigureAwait(true);
+                    if (!IsOnMap && Connection.TransportOpen && !Session.SessionReplaced)
+                        await TryEnterWorldAfterLoginAsync().ConfigureAwait(true);
                 }
                 else
                 {
                     _awaitEnterMapAfterReconnect = false;
+                    if (instanceChanged)
+                    {
+                        DropMapPresence();
+                        ForgetServerPresence();
+                    }
                     if (recon.MapInstanceId != 0)
                         Session.MapInstanceId = recon.MapInstanceId;
                     if (!string.IsNullOrEmpty(recon.GamelogicInstanceId))
                         Session.GameLogicInstanceId = recon.GamelogicInstanceId;
                 }
 
-                if (stayOnMap && (recon.NeedFullSnapshot || recon.ReplayFromSeq == 0))
+                if (stayOnMap && (wasDungeon || instanceChanged || Session.MapInstanceId == 0 || recon.NeedFullSnapshot ||
+                    recon.ReplayFromSeq == 0 || recon.ReplayFromSeq > Session.LastServerSeq + 1))
                 {
                     // One snapshot on this connection. A failed snapshot retries here;
                     // it must not close the socket and dial again.
                     AdoptResumedState(ConnectionState.Resyncing);
-                    await RequestWorldSnapshotAsync().ConfigureAwait(true);
+                    var recovered = await TryRestoreWorldFromSnapshotAsync().ConfigureAwait(true);
+                    if (!recovered && Connection.TransportOpen && !Session.SessionReplaced)
+                    {
+                        await Task.Delay(350).ConfigureAwait(true);
+                        recovered = await TryRestoreWorldFromSnapshotAsync().ConfigureAwait(true);
+                    }
+                    if (!recovered && Session.HasIdentity && !Session.SessionReplaced)
+                    {
+                        _resumeSnapshotPending = true;
+                        SetNotice("正在重新同步地图");
+                    }
                 }
                 else if (stayOnMap && recon.ReplayFromSeq != 0)
                 {
-                    if (recon.ReplayFromSeq > Session.LastServerSeq)
-                    {
-                        Push.AdoptBaseline(recon.ReplayFromSeq);
-                        Session.LastServerSeq = Push.LastAppliedServerSeq;
-                    }
-
+                    // ReplayFromSeq is the first pending push, not the last applied one.
                     QueuePushAck(Session.LastServerSeq);
                 }
 
                 if (stayOnMap || IsOnMap)
                 {
                     _awaitEnterMapAfterReconnect = false;
-                    AdoptResumedState(ConnectionState.InWorld);
+                    if (!_resumeSnapshotPending) AdoptResumedState(ConnectionState.InWorld);
                 }
                 else if (!needEnterMap)
                 {
@@ -2755,6 +2845,7 @@ namespace Luna.Bootstrap
 
                     if (decision == PushReliability.Decision.Gap)
                     {
+                        _chapterRefresh = true;
                         // AOI MOVE is latest-only/coalescable. A missing intermediate body
                         // position must not replace the whole world from a snapshot: apply this
                         // latest delta, advance the AOI cursor, and keep this TCP.
@@ -2805,6 +2896,11 @@ namespace Luna.Bootstrap
         {
             if (inner == null)
                 return false;
+            if (inner.CampaignProgress != null)
+            {
+                OnCampaignProgress(inner.CampaignProgress);
+                return true;
+            }
             if (inner.SessionReplaced != null)
             {
                 var notify = inner.SessionReplaced;
@@ -2883,7 +2979,10 @@ namespace Luna.Bootstrap
         // One ack in flight, at most once per AckIntervalSec, always the latest applied seq.
         void PumpPushAck()
         {
+            // A transport can be open before the new gateway has rebound our session.
+            // Keep the high-water mark queued until the resume response installs its generation.
             if (_ackInFlight || _ackWanted <= _ackSent || !HelloOk || Connection == null ||
+                Reconnect.InFlight || _resumeSnapshotPending ||
                 !Connection.TransportOpen || !Session.HasIdentity)
                 return;
             var now = Time.unscaledTime;
@@ -3016,6 +3115,7 @@ namespace Luna.Bootstrap
 
         public void HandleSessionReplaced(string code, string message = "")
         {
+            ResetChapter(true);
             Session.SessionReplaced = true;
             Session.AutoReconnect = false;
             _sessionLive = false;
@@ -3090,7 +3190,7 @@ namespace Luna.Bootstrap
         {
             // 可靠推送缺口可能在加载场景或等待 EnterMap 回包时出现。
             // 只延后自主补快照，显式的重连和进图失败恢复仍走原路径。
-            if (background && (_enterDepth > 0 || _pendingEnterTemplate != 0 || !IsOnMap))
+            if (background && (_portalInFlight || _enterDepth > 0 || _pendingEnterTemplate != 0 || !IsOnMap))
             {
                 _deferredSnapshot = Session.HasIdentity;
                 return false;
@@ -3101,10 +3201,15 @@ namespace Luna.Bootstrap
             {
                 if (background)
                     return false;
+                var accepted = _acceptedSnapshotSerial;
+                var generation = Connection.Generation;
+                var epoch = _snapshotEpoch;
                 var waitUntil = Time.unscaledTime + 8f;
                 while (_snapshotInFlight && Time.unscaledTime < waitUntil)
                     await Task.Yield();
-                return Session.MapInstanceId != 0 && !Push.HasGap;
+                // An old instance ID can survive a timeout. Only trust a newly applied snapshot.
+                return generation == Connection.Generation && epoch == _snapshotEpoch &&
+                    _acceptedSnapshotSerial != accepted && Session.MapInstanceId != 0 && !Push.HasGap;
             }
             var snapshotEpoch = _snapshotEpoch;
             _snapshotInFlight = true;
@@ -3234,6 +3339,7 @@ namespace Luna.Bootstrap
             }
 
             WorldSnapshotApplier.Apply(Session, Aoi, Push, _gapCache, model);
+            _acceptedSnapshotSerial++;
             RememberServerPresence(Session.MapTemplateId, Session.MapInstanceId,
                 model.Self != null ? new Vec3 { X = model.Self.X, Y = model.Self.Y, Z = model.Self.Z } : null);
 
@@ -3479,9 +3585,16 @@ namespace Luna.Bootstrap
         }
 
         // 2102 仍以服务端下发的 1001 地图数据校验。只在本地选择独立的副本画面。
+        void LoadAuthoritativeScene()
+        {
+            string scene = LocalSceneFor(Session.MapTemplateId);
+            if (!string.IsNullOrEmpty(scene) && SceneManager.GetActiveScene().name != scene)
+                SceneManager.LoadScene(scene);
+        }
+
         string LocalSceneFor(ulong templateId)
         {
-            return templateId == HelloMapCatalog.DungeonTemplateId
+            return Maps.IsVault(templateId)
                 ? MoonVault.SceneName : Maps.VisualSceneName(templateId, Config.mainSceneName);
         }
 

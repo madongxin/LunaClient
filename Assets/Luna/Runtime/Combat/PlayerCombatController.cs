@@ -170,6 +170,12 @@ namespace Luna.Combat
             var client = LunaClient.Instance;
             if (client == null || !client.IsOnMap || client.Combat == null || client.Session.IsDead)
                 return;
+            int needed=client.LockedUntil(skillId);
+            if (needed!=0)
+            {
+                client.Combat.State.SetCastError(needed<0 ? "正在确认技能权限" : "等级 "+needed+" 解锁");
+                return;
+            }
             if (_rollingRequest || client.Combat.State.RemainingCooldown(skillId) > 0.05f) return;
             if (skillId == 901)
             {

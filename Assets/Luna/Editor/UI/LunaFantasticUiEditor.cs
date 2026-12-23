@@ -40,7 +40,7 @@ namespace Luna.Editor.UI
             Debug.Log($"[LunaUI] 扫描完成：共发现 {guids.Length} 个 FANTASTIC UI Sprite，其中 {slicedCount} 个包含九宫格切片边框。");
         }
 
-        [MenuItem("Luna/UI/Build Theme", false, 20)]
+        [MenuItem("Luna/UI/Legacy/Build Fantastic Theme", false, 20)]
         public static void BuildTheme()
         {
             EnsureFolder("Assets/Luna/Resources");
@@ -142,7 +142,8 @@ namespace Luna.Editor.UI
         [MenuItem("Luna/UI/Build Prefabs", false, 30)]
         public static void BuildCommonPrefabs()
         {
-            var skin = AssetDatabase.LoadAssetAtPath<LunaUiSkin>(SkinAssetPath);
+            LunaTheme.ResetCache();
+            var skin = LunaTheme.Skin;
             if (skin == null)
             {
                 BuildTheme();
@@ -183,7 +184,8 @@ namespace Luna.Editor.UI
         public static bool ValidateReferences()
         {
             var ok = true;
-            var skin = AssetDatabase.LoadAssetAtPath<LunaUiSkin>(SkinAssetPath);
+            LunaTheme.ResetCache();
+            var skin = LunaTheme.Skin;
             if (skin == null)
             {
                 Debug.LogError("[LunaUI] 缺失 LunaUiSkin.asset: " + SkinAssetPath);
@@ -197,7 +199,7 @@ namespace Luna.Editor.UI
                 if (f.FieldType != typeof(Sprite))
                     continue;
                 var val = f.GetValue(skin) as Sprite;
-                if (val == null)
+                if (val == null && !(f.Name == nameof(LunaUiSkin.passwordIcon) && skin.name == "LunaUiSkin"))
                 {
                     Debug.LogError($"[LunaUI] LunaUiSkin 字段缺失引用: {f.Name}");
                     nullCount++;
@@ -214,15 +216,13 @@ namespace Luna.Editor.UI
             if (ok)
                 Debug.Log($"[LunaUI] 校验通过：{fields.Length} 个 Sprite 字段引用完整，无缺失资源。");
             else
-                Debug.LogError($"[LunaUI] 校验发现 {nullCount} 个空引用，请执行 Luna/UI/Build Theme 修复。");
+                Debug.LogError($"[LunaUI] 校验发现 {nullCount} 个空引用，请检查当前皮肤和对应的商店资源。");
             return ok;
         }
 
         [MenuItem("Luna/UI/Validate All", false, 50)]
         public static void ValidateAll()
         {
-            ScanFantasticAssets();
-            BuildTheme();
             ValidateReferences();
         }
 

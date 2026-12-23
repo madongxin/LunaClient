@@ -297,8 +297,12 @@ namespace Luna.Combat
             });
         }
 
+        [NonSerialized] MonsterVisualEntry springPuglin, springImp;
+
         public MonsterVisualEntry FindMonster(uint templateId)
         {
+            if (templateId == SpringMonsterPose.Puglin) return springPuglin ??= SpringMonsterPose.Entry(templateId);
+            if (templateId == SpringMonsterPose.Imp) return springImp ??= SpringMonsterPose.Entry(templateId);
             // 风车谷盾兵共用重甲卫士的骨架、动作和音效。体型只改实例，不能写回共享资源。
             if (templateId == 1003 || templateId == 1103 || templateId == 2002) templateId = 2001;
             for (var i = 0; i < Monsters.Count; i++)

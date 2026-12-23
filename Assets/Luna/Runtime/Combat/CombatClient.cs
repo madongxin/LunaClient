@@ -72,8 +72,10 @@ namespace Luna.Combat
             return BuffNames.TryGetValue(buffId, out var name) ? name : $"Buff#{buffId}";
         }
 
+        long latestEmberCue;
         public void ResetForMapChange()
         {
+            latestEmberCue=0;
             State.ClearScene();
         }
 
@@ -224,10 +226,36 @@ namespace Luna.Combat
             DamageReceived?.Invoke(push);
         }
 
+        public event Action<CombatTelegraphPush> EmberSignal;
+        public event Action<CombatTelegraphPush> RescueSignal;
         void HandleTelegraphPush(CombatTelegraphPush push)
         {
             if (push == null)
                 return;
+            if (push.SkillId>=2411 && push.SkillId<=2416)
+            {
+                if (_session.MapTemplateId!=2199 || push.ServerTimeMs<latestEmberCue) return;
+                latestEmberCue=push.ServerTimeMs;
+                // A warp MOVE can be coalesced. The trial cue also identifies
+                // this stationary caster exactly, four metres ahead of cover.
+                // Repair the shared pose used by targeting, radar and visuals.
+                if (_aoi!=null && _aoi.MapInstanceId==_session.MapInstanceId &&
+                    _aoi.Entities.TryGetValue(push.CasterId,out var nail) &&
+                    nail.IsMonster && nail.TemplateId==1301 && nail.ServerTimeMs<=push.ServerTimeMs)
+                {
+                    nail.X=push.CenterX+4f;
+                    nail.Z=push.CenterZ;
+                    nail.Vx=nail.Vz=0f;
+                    if (push.SkillId==2416) nail.Hp=nail.MaxHp;
+                }
+                EmberSignal?.Invoke(push);
+                return;
+            }
+            if (push.SkillId>=2301 && push.SkillId<=2307)
+            {
+                RescueSignal?.Invoke(push);
+                return; // Lane cues do not use the ordinary circular telegraph.
+            }
             var durationSec = push.TriggerAtMs > push.ServerTimeMs
                 ? Mathf.Clamp((push.TriggerAtMs - push.ServerTimeMs) / 1000f, 0.25f, 10f)
                 : 1.5f;

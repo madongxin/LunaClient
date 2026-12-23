@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Luna.UI
 {
-    // 北向固定，和分线窗口相同的 X/Z 投影；只读取已同步的 AOI。
+    // 北向固定。战斗目标来自 AOI，个人主线方向独立投影，超出视野时显示在边缘。
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class LunaRadar : MaskableGraphic
     {
@@ -18,6 +18,20 @@ namespace Luna.UI
         public int Players { get; private set; }
         public int Monsters { get; private set; }
         public int TargetMeters { get; private set; }
+        public bool TrackingQuest { get; private set; }
+        public int QuestMeters { get; private set; }
+        Vector2 questOffset, facing;
+        float nextMark;
+        public void TrackQuest(bool show,Vector2 delta,Vector2 forward)
+        {
+            if (TrackingQuest==show && (!show || Time.unscaledTime<nextMark)) return;
+            nextMark=Time.unscaledTime+.075f;
+            TrackingQuest=show;
+            QuestMeters=show ? Mathf.CeilToInt(delta.magnitude) : 0;
+            questOffset=show ? Vector2.ClampMagnitude(delta/Range,1f) : Vector2.zero;
+            facing=forward.normalized;
+            SetVerticesDirty();
+        }
 
         public void Refresh(AoiWorld world, bool valid, Vector3 self, ulong targetId)
         {
@@ -97,6 +111,20 @@ namespace Luna.UI
                 var p = center+focus*(r-8);
                 Ring(vh,p,7,2,LunaTheme.Gold);
                 Diamond(vh,p,3.5f,LunaTheme.Crimson);
+            }
+            if (TrackingQuest)
+            {
+                var gold=LunaTheme.Gold;
+                var direction=questOffset.normalized;
+                var dest=center+direction*Mathf.Max(14,questOffset.magnitude*(r-9));
+                for(float d=16;d<Vector2.Distance(center,dest)-10;d+=7)
+                    Diamond(vh,center+direction*d,1.8f,gold);
+                Diamond(vh,dest,9,new Color32(41,24,14,255));
+                Diamond(vh,dest,7,gold);
+                Diamond(vh,dest,3,new Color32(255,251,222,255));
+                var side=new Vector2(facing.y,-facing.x);
+                Quad(vh,center+facing*13,center+facing*5+side*5,center+facing*6,
+                     center+facing*5-side*5,LunaTheme.Emerald);
             }
             Diamond(vh,center,6,LunaTheme.Emerald);
         }

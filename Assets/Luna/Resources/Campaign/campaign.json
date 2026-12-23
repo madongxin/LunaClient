@@ -1,0 +1,1260 @@
+{
+  "anchors": [
+    {
+      "area": "风车谷",
+      "id": "BACK_LATCH",
+      "label": "背面木闩",
+      "radius": 3.0,
+      "x": 300.0,
+      "y": -12.85,
+      "yaw": 0.0,
+      "z": 260.0
+    },
+    {
+      "area": "断月村",
+      "id": "BIRD_STEP",
+      "label": "小望引路",
+      "radius": 2.0,
+      "x": 156.0,
+      "y": -17.183,
+      "yaw": 104.0,
+      "z": 260.0
+    },
+    {
+      "area": "春林",
+      "id": "BOAR_CALL",
+      "label": "空心树根",
+      "radius": 2.35,
+      "x": 260.0,
+      "y": -13.25,
+      "yaw": 0.0,
+      "z": 232.0
+    },
+    {
+      "area": "麦田",
+      "id": "BOAR_START",
+      "label": "赤鬃獠兽",
+      "radius": 2.0,
+      "x": 224.0,
+      "y": -16.95,
+      "yaw": 270.0,
+      "z": 252.0
+    },
+    {
+      "area": "麦田",
+      "id": "CART_EMPTY",
+      "label": "空车",
+      "radius": 1.9,
+      "x": 207.0,
+      "y": -16.5,
+      "yaw": 70.0,
+      "z": 246.0
+    },
+    {
+      "area": "麦田",
+      "id": "CART_LOADED",
+      "label": "载人粮车",
+      "radius": 1.9,
+      "x": 211.0,
+      "y": -17.4,
+      "yaw": 70.0,
+      "z": 256.0
+    },
+    {
+      "area": "麦田",
+      "id": "CART_LURE",
+      "label": "诱敌位置",
+      "radius": 1.3,
+      "x": 210.4,
+      "y": -16.6,
+      "yaw": 70.0,
+      "z": 247.2
+    },
+    {
+      "area": "春林",
+      "id": "DRY_TRUNK",
+      "label": "裂纹枯树",
+      "radius": 1.2,
+      "x": 260.0,
+      "y": -13.1,
+      "yaw": 0.0,
+      "z": 240.0
+    },
+    {
+      "area": "春林",
+      "id": "ESCORT_BEND",
+      "label": "护车转角",
+      "radius": 3.0,
+      "x": 348.0,
+      "y": -14.259,
+      "yaw": 45.0,
+      "z": 300.0
+    },
+    {
+      "area": "春林",
+      "id": "FLOWER_CART",
+      "label": "花车汇合",
+      "radius": 4.0,
+      "x": 332.0,
+      "y": -13.244,
+      "yaw": 45.0,
+      "z": 284.0
+    },
+    {
+      "area": "麦田",
+      "id": "GRAIN_CART",
+      "label": "粮车",
+      "radius": 5.0,
+      "x": 212.0,
+      "y": -17.103,
+      "yaw": 90.0,
+      "z": 252.0
+    },
+    {
+      "area": "春林",
+      "id": "HOOF_FORK",
+      "label": "蹄印岔口",
+      "radius": 3.0,
+      "x": 244.0,
+      "y": -14.2,
+      "yaw": 45.0,
+      "z": 236.0
+    },
+    {
+      "area": "断月村",
+      "id": "KEEPER",
+      "label": "守井人",
+      "radius": 2.0,
+      "x": 153.28,
+      "y": -17.147,
+      "yaw": 316.0,
+      "z": 261.62
+    },
+    {
+      "area": "春林",
+      "id": "NARROWS",
+      "label": "窄道口",
+      "radius": 3.0,
+      "x": 436.0,
+      "y": -13.776,
+      "yaw": 90.0,
+      "z": 356.0
+    },
+    {
+      "area": "断月村",
+      "id": "NORTH_GATE",
+      "label": "北口",
+      "radius": 3.0,
+      "x": 180.0,
+      "y": -18.792,
+      "yaw": 180.0,
+      "z": 324.0
+    },
+    {
+      "area": "风车谷",
+      "id": "OLD_WATCH",
+      "label": "旧岗观察点",
+      "radius": 3.0,
+      "x": 276.0,
+      "y": -14.614,
+      "yaw": 0.0,
+      "z": 292.0
+    },
+    {
+      "area": "春林",
+      "id": "ORCHARD_FARMER",
+      "label": "果农",
+      "radius": 1.5,
+      "x": 246.0,
+      "y": -14.12,
+      "yaw": 210.0,
+      "z": 239.0
+    },
+    {
+      "area": "风车坡",
+      "id": "OUTPOST",
+      "label": "旧哨所",
+      "radius": 4.0,
+      "x": 316.0,
+      "y": -10.696,
+      "yaw": 180.0,
+      "z": 204.0
+    },
+    {
+      "area": "春林",
+      "id": "PRINT_BARK",
+      "label": "树皮刮痕",
+      "radius": 2.5,
+      "x": 252.0,
+      "y": -13.75,
+      "yaw": 125.0,
+      "z": 244.0
+    },
+    {
+      "area": "春林",
+      "id": "PRINT_BLOOM",
+      "label": "落樱蹄印",
+      "radius": 2.5,
+      "x": 252.0,
+      "y": -13.79,
+      "yaw": 52.0,
+      "z": 228.0
+    },
+    {
+      "area": "根庭",
+      "id": "ROOT_GATE",
+      "label": "落樱根庭入口",
+      "radius": 4.0,
+      "x": 604.0,
+      "y": -15.977,
+      "yaw": 45.0,
+      "z": 460.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_01",
+      "label": "路线折点 01",
+      "radius": 1.0,
+      "x": 172.0,
+      "y": -17.831,
+      "yaw": 0.0,
+      "z": 292.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_02",
+      "label": "路线折点 02",
+      "radius": 1.0,
+      "x": 196.0,
+      "y": -16.75,
+      "yaw": 0.0,
+      "z": 252.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_03",
+      "label": "路线折点 03",
+      "radius": 1.0,
+      "x": 212.0,
+      "y": -15.925,
+      "yaw": 0.0,
+      "z": 244.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_04",
+      "label": "路线折点 04",
+      "radius": 1.0,
+      "x": 236.0,
+      "y": -14.209,
+      "yaw": 0.0,
+      "z": 220.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_05",
+      "label": "路线折点 05",
+      "radius": 1.0,
+      "x": 284.0,
+      "y": -11.882,
+      "yaw": 0.0,
+      "z": 212.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_06",
+      "label": "路线折点 06",
+      "radius": 1.0,
+      "x": 292.0,
+      "y": -11.19,
+      "yaw": 0.0,
+      "z": 204.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_07",
+      "label": "路线折点 07",
+      "radius": 1.0,
+      "x": 300.0,
+      "y": -11.462,
+      "yaw": 0.0,
+      "z": 220.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_08",
+      "label": "路线折点 08",
+      "radius": 1.0,
+      "x": 276.0,
+      "y": -12.605,
+      "yaw": 0.0,
+      "z": 236.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_09",
+      "label": "路线折点 09",
+      "radius": 1.0,
+      "x": 204.0,
+      "y": -16.475,
+      "yaw": 0.0,
+      "z": 236.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_10",
+      "label": "路线折点 10",
+      "radius": 1.0,
+      "x": 180.0,
+      "y": -16.96,
+      "yaw": 0.0,
+      "z": 260.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_11",
+      "label": "路线折点 11",
+      "radius": 1.0,
+      "x": 292.0,
+      "y": -12.612,
+      "yaw": 0.0,
+      "z": 252.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_12",
+      "label": "路线折点 12",
+      "radius": 1.0,
+      "x": 300.0,
+      "y": -12.493,
+      "yaw": 0.0,
+      "z": 252.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_13",
+      "label": "路线折点 13",
+      "radius": 1.0,
+      "x": 260.0,
+      "y": -13.053,
+      "yaw": 0.0,
+      "z": 236.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_14",
+      "label": "路线折点 14",
+      "radius": 1.0,
+      "x": 276.0,
+      "y": -13.192,
+      "yaw": 0.0,
+      "z": 252.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_15",
+      "label": "路线折点 15",
+      "radius": 1.0,
+      "x": 284.0,
+      "y": -15.066,
+      "yaw": 0.0,
+      "z": 300.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_16",
+      "label": "路线折点 16",
+      "radius": 1.0,
+      "x": 308.0,
+      "y": -15.311,
+      "yaw": 0.0,
+      "z": 300.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_17",
+      "label": "路线折点 17",
+      "radius": 1.0,
+      "x": 324.0,
+      "y": -13.354,
+      "yaw": 0.0,
+      "z": 284.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_18",
+      "label": "路线折点 18",
+      "radius": 1.0,
+      "x": 364.0,
+      "y": -14.914,
+      "yaw": 0.0,
+      "z": 316.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_19",
+      "label": "路线折点 19",
+      "radius": 1.0,
+      "x": 380.0,
+      "y": -13.337,
+      "yaw": 0.0,
+      "z": 316.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_20",
+      "label": "路线折点 20",
+      "radius": 1.0,
+      "x": 396.0,
+      "y": -10.508,
+      "yaw": 0.0,
+      "z": 332.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_21",
+      "label": "路线折点 21",
+      "radius": 1.0,
+      "x": 396.0,
+      "y": -13.512,
+      "yaw": 0.0,
+      "z": 348.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_22",
+      "label": "路线折点 22",
+      "radius": 1.0,
+      "x": 412.0,
+      "y": -13.611,
+      "yaw": 0.0,
+      "z": 348.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_23",
+      "label": "路线折点 23",
+      "radius": 1.0,
+      "x": 420.0,
+      "y": -13.924,
+      "yaw": 0.0,
+      "z": 356.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_24",
+      "label": "路线折点 24",
+      "radius": 1.0,
+      "x": 444.0,
+      "y": -13.602,
+      "yaw": 0.0,
+      "z": 356.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_25",
+      "label": "路线折点 25",
+      "radius": 1.0,
+      "x": 452.0,
+      "y": -12.344,
+      "yaw": 0.0,
+      "z": 364.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_26",
+      "label": "路线折点 26",
+      "radius": 1.0,
+      "x": 476.0,
+      "y": -12.405,
+      "yaw": 0.0,
+      "z": 364.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_27",
+      "label": "路线折点 27",
+      "radius": 1.0,
+      "x": 484.0,
+      "y": -13.169,
+      "yaw": 0.0,
+      "z": 372.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_28",
+      "label": "路线折点 28",
+      "radius": 1.0,
+      "x": 516.0,
+      "y": -13.97,
+      "yaw": 0.0,
+      "z": 372.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_29",
+      "label": "路线折点 29",
+      "radius": 1.0,
+      "x": 532.0,
+      "y": -14.419,
+      "yaw": 0.0,
+      "z": 388.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_30",
+      "label": "路线折点 30",
+      "radius": 1.0,
+      "x": 532.0,
+      "y": -16.022,
+      "yaw": 0.0,
+      "z": 404.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_31",
+      "label": "路线折点 31",
+      "radius": 1.0,
+      "x": 548.0,
+      "y": -17.42,
+      "yaw": 0.0,
+      "z": 420.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_32",
+      "label": "路线折点 32",
+      "radius": 1.0,
+      "x": 556.0,
+      "y": -17.26,
+      "yaw": 0.0,
+      "z": 420.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_33",
+      "label": "路线折点 33",
+      "radius": 1.0,
+      "x": 580.0,
+      "y": -16.89,
+      "yaw": 0.0,
+      "z": 444.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_34",
+      "label": "路线折点 34",
+      "radius": 1.0,
+      "x": 580.0,
+      "y": -17.102,
+      "yaw": 0.0,
+      "z": 452.0
+    },
+    {
+      "area": "春樱溪谷",
+      "id": "R_35",
+      "label": "路线折点 35",
+      "radius": 1.0,
+      "x": 588.0,
+      "y": -16.599,
+      "yaw": 0.0,
+      "z": 460.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_36",
+      "label": "北口木栅",
+      "radius": 1.0,
+      "x": 179.0,
+      "y": -18.441,
+      "yaw": 0.0,
+      "z": 308.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_37",
+      "label": "路灯转角",
+      "radius": 1.0,
+      "x": 157.0,
+      "y": -17.136,
+      "yaw": 0.0,
+      "z": 277.0
+    },
+    {
+      "area": "风车谷",
+      "id": "R_38",
+      "label": "集市小径",
+      "radius": 1.0,
+      "x": 156.0,
+      "y": -17.135,
+      "yaw": 0.0,
+      "z": 269.0
+    },
+    {
+      "area": "麦田",
+      "id": "SLIME_LESSON",
+      "label": "教学史莱姆",
+      "radius": 6.0,
+      "x": 188.0,
+      "y": -16.903,
+      "yaw": 270.0,
+      "z": 260.0
+    },
+    {
+      "area": "春林",
+      "id": "SLUICE",
+      "label": "水闸",
+      "radius": 3.0,
+      "x": 532.0,
+      "y": -15.425,
+      "yaw": 45.0,
+      "z": 396.0
+    },
+    {
+      "area": "春林",
+      "id": "TREE_HIDE",
+      "label": "枯树背面",
+      "radius": 2.45,
+      "x": 260.0,
+      "y": -13.23,
+      "yaw": 180.0,
+      "z": 244.0
+    },
+    {
+      "area": "断月村",
+      "id": "WELL_ANVIL",
+      "label": "井边铁砧",
+      "radius": 2.5,
+      "x": 148.0,
+      "y": -17.193,
+      "yaw": 51.0,
+      "z": 260.0
+    },
+    {
+      "area": "风车谷",
+      "id": "WIND_SLOPE",
+      "label": "风车坡",
+      "radius": 3.0,
+      "x": 236.0,
+      "y": -13.945,
+      "yaw": 0.0,
+      "z": 212.0
+    }
+  ],
+  "content_version": "b45d5e5b6fba14694a4d1fbb35481d7a2a8c44ba35d3f0d58473637905bc55ea",
+  "dialogues": [
+    {
+      "id": "BIRD_GUIDE",
+      "npc": "XIAOWANG",
+      "step": "P01_FOLLOW",
+      "text": "啾！小望叼着一截褪色的蓝布，回头等你。"
+    },
+    {
+      "id": "BIRD_GUIDE_2",
+      "npc": "XIAOWANG",
+      "step": "P01_FOLLOW",
+      "text": "布角那弯歪歪的小月亮，是小时候你和母亲一起绣的。"
+    },
+    {
+      "id": "BIRD_LESSON",
+      "npc": "XIAOWANG",
+      "step": "P01_SLIME",
+      "text": "小望朝路边急啄两下。一只史莱姆正把另一截蓝布吞进肚子！"
+    },
+    {
+      "id": "CART_BRIEF",
+      "npc": "COURIER",
+      "step": "P02_BRIEF",
+      "text": "别往篷车后面躲！我弟弟还卡在车轴底下。"
+    },
+    {
+      "id": "CART_BRIEF_2",
+      "npc": "COURIER",
+      "step": "P02_BRIEF",
+      "text": "看见那辆空车了吗？那家伙低头刨地时，站在空车前，等它冲过来再闪开。"
+    },
+    {
+      "id": "CART_BRIEF_3",
+      "npc": "COURIER",
+      "step": "P02_BRIEF",
+      "text": "你护腕上的月牙……我在风车坡也见过。先救人，我就带你去找它。"
+    },
+    {
+      "id": "CART_WAIT",
+      "npc": "COURIER",
+      "step": "P02_DEFEND",
+      "text": "记住，有篷的车里有人。让它撞空车，趁它站不稳再出手。"
+    },
+    {
+      "id": "KEEPER_CART",
+      "npc": "WELL_KEEPER",
+      "step": "P02_ARRIVE",
+      "text": "刚才那一声是送粮的车铃。快去麦田看看！"
+    },
+    {
+      "id": "KEEPER_LESSON",
+      "npc": "WELL_KEEPER",
+      "step": "P01_SLIME",
+      "text": "小望在麦田边盘旋。找头顶有金色标记的那一只。"
+    },
+    {
+      "id": "KEEPER_SOUND",
+      "npc": "WELL_KEEPER",
+      "step": "P01_KNOCK",
+      "text": "听，是你娘当年打铁的暗号。她敲两下，你回一下。"
+    },
+    {
+      "id": "KEEPER_SOUND_2",
+      "npc": "WELL_KEEPER",
+      "step": "P01_KNOCK",
+      "text": "十年前她被带上山那晚，留下了这只护腕。今天是它头一回自己响。"
+    },
+    {
+      "id": "KEEPER_TRAIL",
+      "npc": "WELL_KEEPER",
+      "step": "P01_FOLLOW",
+      "text": "你听，它应了！快跟上小望。它认得你娘缝的蓝布。"
+    }
+  ],
+  "grid_sha256": "f1076df13fb228766ba36ad77447e1db47e6ea39729117db2e0b097ea00e18a0",
+  "growth": [
+    {
+      "attack": 4,
+      "defense": 2,
+      "id": "BOW",
+      "magic_resistance": 2,
+      "profession": 2,
+      "spell_power": 1,
+      "weapon_base": 31
+    },
+    {
+      "attack": 1,
+      "defense": 1,
+      "id": "MAGE",
+      "magic_resistance": 3,
+      "profession": 3,
+      "spell_power": 4,
+      "weapon_base": 36
+    },
+    {
+      "attack": 3,
+      "defense": 4,
+      "id": "SWORD",
+      "magic_resistance": 2,
+      "profession": 1,
+      "spell_power": 1,
+      "weapon_base": 28
+    }
+  ],
+  "interactions": [
+    {
+      "anchor": "WELL_ANVIL",
+      "id": "ANSWER_ANVIL",
+      "marker": "GLOW",
+      "prompt": "回敲一下",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "BOAR_CALL",
+      "id": "CALL_ECHO",
+      "marker": "GLOW",
+      "prompt": "敲响树根",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "FLOWER_CART",
+      "id": "JOIN_CART",
+      "marker": "GLOW",
+      "prompt": "接应花车",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "TREE_HIDE",
+      "id": "LURE_TREE",
+      "marker": "GLOW",
+      "prompt": "引它撞树",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "BACK_LATCH",
+      "id": "OPEN_LATCH",
+      "marker": "GLOW",
+      "prompt": "松开木闩",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "PRINT_BARK",
+      "id": "READ_BARK",
+      "marker": "GLOW",
+      "prompt": "查看刮痕",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "PRINT_BLOOM",
+      "id": "READ_BLOOM",
+      "marker": "GLOW",
+      "prompt": "拾取花瓣",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "HOOF_FORK",
+      "id": "READ_MUD",
+      "marker": "GLOW",
+      "prompt": "查看泥印",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "WELL_ANVIL",
+      "id": "REPAIR_WEAPON",
+      "marker": "GLOW",
+      "prompt": "修复武器",
+      "sound": "KNOCK"
+    },
+    {
+      "anchor": "OLD_WATCH",
+      "id": "SCOUT_CART",
+      "marker": "GLOW",
+      "prompt": "观察伏兵",
+      "sound": "KNOCK"
+    }
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "total_xp": 0
+    },
+    {
+      "level": 2,
+      "total_xp": 100
+    },
+    {
+      "level": 3,
+      "total_xp": 220
+    },
+    {
+      "level": 4,
+      "total_xp": 360
+    },
+    {
+      "level": 5,
+      "total_xp": 520
+    },
+    {
+      "level": 6,
+      "total_xp": 700
+    },
+    {
+      "level": 7,
+      "total_xp": 900
+    }
+  ],
+  "map_id": 1002,
+  "npcs": [
+    {
+      "anchor": "GRAIN_CART",
+      "id": "COURIER",
+      "name": "送货人",
+      "portrait": ""
+    },
+    {
+      "anchor": "ORCHARD_FARMER",
+      "id": "ORCHARD",
+      "name": "果农",
+      "portrait": ""
+    },
+    {
+      "anchor": "KEEPER",
+      "id": "WELL_KEEPER",
+      "name": "守井人",
+      "portrait": ""
+    },
+    {
+      "anchor": "BIRD_STEP",
+      "id": "XIAOWANG",
+      "name": "小望",
+      "portrait": ""
+    }
+  ],
+  "quest_steps": [
+    {
+      "action": "interact",
+      "anchor": "WELL_ANVIL",
+      "count": 1,
+      "id": "P01_KNOCK",
+      "order": 1,
+      "quest": "P01",
+      "target": "ANSWER_ANVIL",
+      "text": "循着两声敲击找到井边的铁砧，回敲一下"
+    },
+    {
+      "action": "reach",
+      "anchor": "BIRD_STEP",
+      "count": 1,
+      "id": "P01_FOLLOW",
+      "order": 2,
+      "quest": "P01",
+      "target": "BIRD_STEP",
+      "text": "跟着小望离开村井"
+    },
+    {
+      "action": "participate_kill",
+      "anchor": "SLIME_LESSON",
+      "count": 1,
+      "id": "P01_SLIME",
+      "order": 3,
+      "quest": "P01",
+      "target": "LESSON_SLIME",
+      "text": "参与击败引路尽头的教学史莱姆"
+    },
+    {
+      "action": "reach",
+      "anchor": "GRAIN_CART",
+      "count": 1,
+      "id": "P02_ARRIVE",
+      "order": 1,
+      "quest": "P02",
+      "target": "GRAIN_CART",
+      "text": "麦田传来呼救声，沿小路赶到粮车旁"
+    },
+    {
+      "action": "dialogue",
+      "anchor": "GRAIN_CART",
+      "count": 1,
+      "id": "P02_BRIEF",
+      "order": 2,
+      "quest": "P02",
+      "target": "CART_BRIEF",
+      "text": "询问送货人，弄清楚哪辆车里有人"
+    },
+    {
+      "action": "world_event",
+      "anchor": "GRAIN_CART",
+      "count": 1,
+      "id": "P02_DEFEND",
+      "order": 3,
+      "quest": "P02",
+      "target": "GRAIN_CART",
+      "text": "把獠兽引向空车，或直接击败它"
+    },
+    {
+      "action": "reach",
+      "anchor": "WIND_SLOPE",
+      "count": 1,
+      "id": "P03_WIND",
+      "order": 1,
+      "quest": "P03",
+      "target": "WIND_SLOPE",
+      "text": "跟着送货人的指引，寻找风车坡的断旗"
+    },
+    {
+      "action": "reach",
+      "anchor": "OUTPOST",
+      "count": 1,
+      "id": "P03_POST",
+      "order": 2,
+      "quest": "P03",
+      "target": "OUTPOST",
+      "text": "沿着断旗的方向，赶到旧哨所"
+    },
+    {
+      "action": "world_event",
+      "anchor": "OUTPOST",
+      "count": 1,
+      "id": "P03_TRIAL",
+      "order": 3,
+      "quest": "P03",
+      "target": "OUTPOST",
+      "text": "在旧哨所开启余烬试炼，躲进盾影并击碎三枚黑钉"
+    },
+    {
+      "action": "interact",
+      "anchor": "BACK_LATCH",
+      "count": 1,
+      "id": "P03_LATCH",
+      "order": 4,
+      "quest": "P03",
+      "target": "OPEN_LATCH",
+      "text": "救出瑟恩后，从山道背面松开木闩"
+    },
+    {
+      "action": "reach",
+      "anchor": "WELL_ANVIL",
+      "count": 1,
+      "id": "P04_RETURN",
+      "order": 1,
+      "quest": "P04",
+      "target": "WELL_ANVIL",
+      "text": "沿捷径回断月村，带锻印去找井边铁砧"
+    },
+    {
+      "action": "interact",
+      "anchor": "WELL_ANVIL",
+      "count": 1,
+      "id": "P04_FORGE",
+      "order": 2,
+      "quest": "P04",
+      "target": "REPAIR_WEAPON",
+      "text": "带锻印与两份锻材到井边铁砧，修复武器"
+    },
+    {
+      "action": "reach",
+      "anchor": "HOOF_FORK",
+      "count": 1,
+      "id": "C101_TRAIL",
+      "order": 1,
+      "quest": "C101",
+      "target": "HOOF_FORK",
+      "text": "沿村东的逆风花瓣寻找蹄印岔口"
+    },
+    {
+      "action": "interact",
+      "anchor": "HOOF_FORK",
+      "count": 3,
+      "id": "C101_SEARCH",
+      "order": 2,
+      "quest": "C101",
+      "target": "READ_MUD",
+      "text": "查清三枚蹄印并把獠兽的回声引向枯树"
+    },
+    {
+      "action": "interact",
+      "anchor": "FLOWER_CART",
+      "count": 1,
+      "id": "C102_MEET",
+      "order": 1,
+      "quest": "C102",
+      "target": "JOIN_CART",
+      "text": "从田埂或旧岗赶到花车旁，接应果农"
+    },
+    {
+      "action": "world_event",
+      "anchor": "FLOWER_CART",
+      "count": 1,
+      "id": "C102_ROOTS",
+      "order": 2,
+      "quest": "C102",
+      "target": "FLOWER_CART",
+      "text": "藤根缠住了车轮。已保存汇合进度，清根护送将在下一阶段开放"
+    }
+  ],
+  "quests": [
+    {
+      "alt_route": "",
+      "anchor": "WELL_ANVIL",
+      "icon": "MAIN_ICON",
+      "id": "P01",
+      "map_id": 1002,
+      "next": "P02",
+      "previous": "",
+      "route": "NORTH_GATE>R_36>R_01>R_37>R_38>KEEPER>WELL_ANVIL>BIRD_STEP>SLIME_LESSON",
+      "status": "ready",
+      "title": "旧护腕"
+    },
+    {
+      "alt_route": "",
+      "anchor": "GRAIN_CART",
+      "icon": "MAIN_ICON",
+      "id": "P02",
+      "map_id": 1002,
+      "next": "P03",
+      "previous": "P01",
+      "route": "SLIME_LESSON>R_02>GRAIN_CART>R_03>R_04>WIND_SLOPE",
+      "status": "ready",
+      "title": "救下粮车"
+    },
+    {
+      "alt_route": "",
+      "anchor": "OUTPOST",
+      "icon": "MAIN_ICON",
+      "id": "P03",
+      "map_id": 1002,
+      "next": "P04",
+      "previous": "P02",
+      "route": "GRAIN_CART>R_03>R_04>WIND_SLOPE>R_05>R_06>OUTPOST>R_07>BACK_LATCH",
+      "status": "ready",
+      "title": "盾后的光"
+    },
+    {
+      "alt_route": "",
+      "anchor": "WELL_ANVIL",
+      "icon": "MAIN_ICON",
+      "id": "P04",
+      "map_id": 1002,
+      "next": "C101",
+      "previous": "P03",
+      "route": "BACK_LATCH>R_08>HOOF_FORK>R_09>R_10>BIRD_STEP>WELL_ANVIL",
+      "status": "ready",
+      "title": "第一张图"
+    },
+    {
+      "alt_route": "HOOF_FORK>R_13>R_14>OLD_WATCH>R_15>R_16>R_17>FLOWER_CART",
+      "anchor": "HOOF_FORK",
+      "icon": "MAIN_ICON",
+      "id": "C101",
+      "map_id": 1002,
+      "next": "C102",
+      "previous": "P04",
+      "route": "WELL_ANVIL>BIRD_STEP>R_10>R_09>HOOF_FORK>R_08>R_11>R_12>FLOWER_CART",
+      "status": "ready",
+      "title": "三处蹄印"
+    },
+    {
+      "alt_route": "",
+      "anchor": "FLOWER_CART",
+      "icon": "MAIN_ICON",
+      "id": "C102",
+      "map_id": 1002,
+      "next": "C103",
+      "previous": "C101",
+      "route": "FLOWER_CART>ESCORT_BEND>R_18>R_19>R_20>R_21>R_22>R_23>NARROWS",
+      "status": "ready",
+      "title": "护花车"
+    },
+    {
+      "alt_route": "",
+      "anchor": "SLUICE",
+      "icon": "MAIN_ICON",
+      "id": "C103",
+      "map_id": 1002,
+      "next": "C104",
+      "previous": "C102",
+      "route": "NARROWS>R_24>R_25>R_26>R_27>R_28>R_29>SLUICE",
+      "status": "planned",
+      "title": "开启水闸"
+    },
+    {
+      "alt_route": "",
+      "anchor": "ROOT_GATE",
+      "icon": "MAIN_ICON",
+      "id": "C104",
+      "map_id": 1002,
+      "next": "C105",
+      "previous": "C103",
+      "route": "SLUICE>R_30>R_31>R_32>R_33>R_34>R_35>ROOT_GATE",
+      "status": "planned",
+      "title": "花角獠王"
+    },
+    {
+      "alt_route": "",
+      "anchor": "ROOT_GATE",
+      "icon": "MAIN_ICON",
+      "id": "C105",
+      "map_id": 1002,
+      "next": "",
+      "previous": "C104",
+      "route": "ROOT_GATE",
+      "status": "planned",
+      "title": "镶入春锋"
+    }
+  ],
+  "resources": [
+    {
+      "id": "GLOW",
+      "key": "LunaArcher/FX_Archer_skill1_cast_3",
+      "kind": "prefab"
+    },
+    {
+      "id": "KNOCK",
+      "key": "Campaign/HammerEcho",
+      "kind": "audio"
+    },
+    {
+      "id": "MAIN_ICON",
+      "key": "LunaAbilities",
+      "kind": "texture"
+    }
+  ],
+  "schema": 1,
+  "skill_unlocks": [
+    {
+      "level": 1,
+      "profession": 1,
+      "skill_id": 101
+    },
+    {
+      "level": 1,
+      "profession": 1,
+      "skill_id": 103
+    },
+    {
+      "level": 1,
+      "profession": 1,
+      "skill_id": 112
+    },
+    {
+      "level": 1,
+      "profession": 1,
+      "skill_id": 113
+    },
+    {
+      "level": 1,
+      "profession": 1,
+      "skill_id": 115
+    },
+    {
+      "level": 1,
+      "profession": 1,
+      "skill_id": 116
+    },
+    {
+      "level": 1,
+      "profession": 2,
+      "skill_id": 301
+    },
+    {
+      "level": 1,
+      "profession": 2,
+      "skill_id": 302
+    },
+    {
+      "level": 1,
+      "profession": 2,
+      "skill_id": 303
+    },
+    {
+      "level": 1,
+      "profession": 2,
+      "skill_id": 304
+    },
+    {
+      "level": 1,
+      "profession": 2,
+      "skill_id": 306
+    },
+    {
+      "level": 1,
+      "profession": 2,
+      "skill_id": 307
+    },
+    {
+      "level": 1,
+      "profession": 3,
+      "skill_id": 401
+    },
+    {
+      "level": 1,
+      "profession": 3,
+      "skill_id": 402
+    },
+    {
+      "level": 1,
+      "profession": 3,
+      "skill_id": 403
+    },
+    {
+      "level": 1,
+      "profession": 3,
+      "skill_id": 404
+    },
+    {
+      "level": 1,
+      "profession": 3,
+      "skill_id": 405
+    },
+    {
+      "level": 1,
+      "profession": 3,
+      "skill_id": 406
+    }
+  ]
+}

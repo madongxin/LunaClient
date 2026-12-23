@@ -24,9 +24,9 @@ namespace Luna.Tests.EditMode
             var dir = Path.Combine(Path.GetTempPath(), "aoi-stall-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             var path = Path.Combine(dir, "stall.jsonl");
+            var trace = new AoiStallTrace();
             try
             {
-                var trace = new AoiStallTrace();
                 trace.Open(path);
                 var still = Sample(9, "Bot044", 10f, 20f, 5f);
                 var moving = Sample(8, "Bot001", 1f, 1f, 0.1f);
@@ -42,7 +42,10 @@ namespace Luna.Tests.EditMode
                 trace.EndFrame();
                 trace.Flush();
 
-                var text = File.ReadAllText(path);
+                string text;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var reader = new StreamReader(stream))
+                    text = reader.ReadToEnd();
                 StringAssert.Contains("\"kind\":\"aoi_stall_trace\"", text);
                 StringAssert.Contains("\"frame\":70", text);
                 StringAssert.Contains("\"reason\":\"no_aoi\"", text);
@@ -52,6 +55,7 @@ namespace Luna.Tests.EditMode
             }
             finally
             {
+                trace.Close();
                 try { Directory.Delete(dir, true); }
                 catch { /* temp cleanup */ }
             }

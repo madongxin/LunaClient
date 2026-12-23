@@ -116,6 +116,36 @@ namespace Luna.Map
             return entry != null ? entry.Kind ?? "" : "";
         }
 
+        // A trial can share the vault's visuals without inheriting its monsters or instance ID.
+        public bool IsVault(ulong templateId)
+        {
+            var entry = Find(templateId);
+            return templateId == DungeonTemplateId ||
+                   (entry != null && entry.Kind == "DUNGEON" && entry.VisualMapTemplateId == HubTemplateId);
+        }
+
+        public PortalDef NearbyDungeon(ulong templateId, float x, float z)
+        {
+            var entry = Find(templateId);
+            if (entry == null || entry.Kind != "LINE") return null;
+            PortalDef nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (var p in entry.Portals)
+            {
+                if (p.Position == null || p.TriggerRadius <= 0 || string.IsNullOrEmpty(p.PortalId) ||
+                    (p.FromMapTemplateId != 0 && p.FromMapTemplateId != templateId) ||
+                    KindOf(p.ToMapTemplateId) != "DUNGEON") continue;
+                float dx = x - p.Position.X, dz = z - p.Position.Z;
+                float d = dx * dx + dz * dz;
+                if (d <= p.TriggerRadius * p.TriggerRadius && d < best)
+                {
+                    best = d;
+                    nearest = p;
+                }
+            }
+            return nearest;
+        }
+
         public IList<PortalDef> PortalsFor(ulong templateId)
         {
             var entry = Find(templateId);

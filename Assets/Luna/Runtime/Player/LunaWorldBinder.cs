@@ -15,6 +15,7 @@ namespace Luna.Player
     public sealed class LunaWorldBinder : MonoBehaviour
     {
         Transform _local;
+        public float LocalHeading => _local ? _local.eulerAngles.y : 0f;
         CharacterController _controller;
         PlayerCharacterController _fps;
         Health _health;

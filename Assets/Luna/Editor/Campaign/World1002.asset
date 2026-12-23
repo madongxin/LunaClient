@@ -1,0 +1,527 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3d7f65a2b649734a85f4fe6b9037282, type: 3}
+  m_Name: World1002
+  m_EditorClassIdentifier: Luna.Editor::Luna.Editor.Campaign.WorldAnchors
+  anchors:
+  - id: BACK_LATCH
+    label: "\u80CC\u9762\u6728\u95E9"
+    area: "\u98CE\u8F66\u8C37"
+    x: 300
+    y: -12.85
+    z: 260
+    yaw: 0
+    radius: 3
+  - id: BIRD_STEP
+    label: "\u5C0F\u671B\u5F15\u8DEF"
+    area: "\u65AD\u6708\u6751"
+    x: 156
+    y: -17.183
+    z: 260
+    yaw: 104
+    radius: 2
+  - id: ESCORT_BEND
+    label: "\u62A4\u8F66\u8F6C\u89D2"
+    area: "\u6625\u6797"
+    x: 348
+    y: -14.259
+    z: 300
+    yaw: 45
+    radius: 3
+  - id: FLOWER_CART
+    label: "\u82B1\u8F66\u6C47\u5408"
+    area: "\u6625\u6797"
+    x: 332
+    y: -13.244
+    z: 284
+    yaw: 45
+    radius: 4
+  - id: BOAR_START
+    label: "\u8d64\u9b03\u7360\u517d"
+    area: "\u9ea6\u7530"
+    x: 224
+    y: -16.95
+    z: 252
+    yaw: 270
+    radius: 2
+  - id: CART_EMPTY
+    label: "\u7a7a\u8f66"
+    area: "\u9ea6\u7530"
+    x: 207
+    y: -16.5
+    z: 246
+    yaw: 70
+    radius: 1.9
+  - id: CART_LOADED
+    label: "\u8f7d\u4eba\u7cae\u8f66"
+    area: "\u9ea6\u7530"
+    x: 211
+    y: -17.4
+    z: 256
+    yaw: 70
+    radius: 1.9
+  - id: CART_LURE
+    label: "\u8bf1\u654c\u4f4d\u7f6e"
+    area: "\u9ea6\u7530"
+    x: 210.4
+    y: -16.6
+    z: 247.2
+    yaw: 70
+    radius: 1.3
+  - id: GRAIN_CART
+    label: "\u7CAE\u8F66"
+    area: "\u9EA6\u7530"
+    x: 212
+    y: -17.103
+    z: 252
+    yaw: 90
+    radius: 5
+  - id: HOOF_FORK
+    label: "\u8E44\u5370\u5C94\u53E3"
+    area: "\u6625\u6797"
+    x: 244
+    y: -14.2
+    z: 236
+    yaw: 45
+    radius: 3
+  - id: KEEPER
+    label: "\u5B88\u4E95\u4EBA"
+    area: "\u65AD\u6708\u6751"
+    x: 153.28
+    y: -17.147
+    z: 261.62
+    yaw: 316
+    radius: 2
+  - id: NARROWS
+    label: "\u7A84\u9053\u53E3"
+    area: "\u6625\u6797"
+    x: 436
+    y: -13.776
+    z: 356
+    yaw: 90
+    radius: 3
+  - id: NORTH_GATE
+    label: "\u5317\u53E3"
+    area: "\u65AD\u6708\u6751"
+    x: 180
+    y: -18.792
+    z: 324
+    yaw: 180
+    radius: 3
+  - id: OLD_WATCH
+    label: "\u65E7\u5C97\u89C2\u5BDF\u70B9"
+    area: "\u98CE\u8F66\u8C37"
+    x: 276
+    y: -14.614
+    z: 292
+    yaw: 0
+    radius: 3
+  - id: OUTPOST
+    label: "\u65E7\u54E8\u6240"
+    area: "\u98CE\u8F66\u5761"
+    x: 316
+    y: -10.696
+    z: 204
+    yaw: 180
+    radius: 4
+  - id: ROOT_GATE
+    label: "\u843D\u6A31\u6839\u5EAD\u5165\u53E3"
+    area: "\u6839\u5EAD"
+    x: 604
+    y: -15.977
+    z: 460
+    yaw: 45
+    radius: 4
+  - id: R_01
+    label: "\u8DEF\u7EBF\u6298\u70B9 01"
+    area: "\u98CE\u8F66\u8C37"
+    x: 172
+    y: -17.831
+    z: 292
+    yaw: 0
+    radius: 1
+  - id: R_02
+    label: "\u8DEF\u7EBF\u6298\u70B9 02"
+    area: "\u98CE\u8F66\u8C37"
+    x: 196
+    y: -16.75
+    z: 252
+    yaw: 0
+    radius: 1
+  - id: R_03
+    label: "\u8DEF\u7EBF\u6298\u70B9 03"
+    area: "\u98CE\u8F66\u8C37"
+    x: 212
+    y: -15.925
+    z: 244
+    yaw: 0
+    radius: 1
+  - id: R_04
+    label: "\u8DEF\u7EBF\u6298\u70B9 04"
+    area: "\u98CE\u8F66\u8C37"
+    x: 236
+    y: -14.209
+    z: 220
+    yaw: 0
+    radius: 1
+  - id: R_05
+    label: "\u8DEF\u7EBF\u6298\u70B9 05"
+    area: "\u98CE\u8F66\u8C37"
+    x: 284
+    y: -11.882
+    z: 212
+    yaw: 0
+    radius: 1
+  - id: R_06
+    label: "\u8DEF\u7EBF\u6298\u70B9 06"
+    area: "\u98CE\u8F66\u8C37"
+    x: 292
+    y: -11.19
+    z: 204
+    yaw: 0
+    radius: 1
+  - id: R_07
+    label: "\u8DEF\u7EBF\u6298\u70B9 07"
+    area: "\u98CE\u8F66\u8C37"
+    x: 300
+    y: -11.462
+    z: 220
+    yaw: 0
+    radius: 1
+  - id: R_08
+    label: "\u8DEF\u7EBF\u6298\u70B9 08"
+    area: "\u98CE\u8F66\u8C37"
+    x: 276
+    y: -12.605
+    z: 236
+    yaw: 0
+    radius: 1
+  - id: R_09
+    label: "\u8DEF\u7EBF\u6298\u70B9 09"
+    area: "\u98CE\u8F66\u8C37"
+    x: 204
+    y: -16.475
+    z: 236
+    yaw: 0
+    radius: 1
+  - id: R_10
+    label: "\u8DEF\u7EBF\u6298\u70B9 10"
+    area: "\u98CE\u8F66\u8C37"
+    x: 180
+    y: -16.96
+    z: 260
+    yaw: 0
+    radius: 1
+  - id: R_11
+    label: "\u8DEF\u7EBF\u6298\u70B9 11"
+    area: "\u98CE\u8F66\u8C37"
+    x: 292
+    y: -12.612
+    z: 252
+    yaw: 0
+    radius: 1
+  - id: R_12
+    label: "\u8DEF\u7EBF\u6298\u70B9 12"
+    area: "\u98CE\u8F66\u8C37"
+    x: 300
+    y: -12.493
+    z: 252
+    yaw: 0
+    radius: 1
+  - id: R_13
+    label: "\u8DEF\u7EBF\u6298\u70B9 13"
+    area: "\u98CE\u8F66\u8C37"
+    x: 260
+    y: -13.053
+    z: 236
+    yaw: 0
+    radius: 1
+  - id: R_14
+    label: "\u8DEF\u7EBF\u6298\u70B9 14"
+    area: "\u98CE\u8F66\u8C37"
+    x: 276
+    y: -13.192
+    z: 252
+    yaw: 0
+    radius: 1
+  - id: R_15
+    label: "\u8DEF\u7EBF\u6298\u70B9 15"
+    area: "\u98CE\u8F66\u8C37"
+    x: 284
+    y: -15.066
+    z: 300
+    yaw: 0
+    radius: 1
+  - id: R_16
+    label: "\u8DEF\u7EBF\u6298\u70B9 16"
+    area: "\u98CE\u8F66\u8C37"
+    x: 308
+    y: -15.311
+    z: 300
+    yaw: 0
+    radius: 1
+  - id: R_17
+    label: "\u8DEF\u7EBF\u6298\u70B9 17"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 324
+    y: -13.354
+    z: 284
+    yaw: 0
+    radius: 1
+  - id: R_18
+    label: "\u8DEF\u7EBF\u6298\u70B9 18"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 364
+    y: -14.914
+    z: 316
+    yaw: 0
+    radius: 1
+  - id: R_19
+    label: "\u8DEF\u7EBF\u6298\u70B9 19"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 380
+    y: -13.337
+    z: 316
+    yaw: 0
+    radius: 1
+  - id: R_20
+    label: "\u8DEF\u7EBF\u6298\u70B9 20"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 396
+    y: -10.508
+    z: 332
+    yaw: 0
+    radius: 1
+  - id: R_21
+    label: "\u8DEF\u7EBF\u6298\u70B9 21"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 396
+    y: -13.512
+    z: 348
+    yaw: 0
+    radius: 1
+  - id: R_22
+    label: "\u8DEF\u7EBF\u6298\u70B9 22"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 412
+    y: -13.611
+    z: 348
+    yaw: 0
+    radius: 1
+  - id: R_23
+    label: "\u8DEF\u7EBF\u6298\u70B9 23"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 420
+    y: -13.924
+    z: 356
+    yaw: 0
+    radius: 1
+  - id: R_24
+    label: "\u8DEF\u7EBF\u6298\u70B9 24"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 444
+    y: -13.602
+    z: 356
+    yaw: 0
+    radius: 1
+  - id: R_25
+    label: "\u8DEF\u7EBF\u6298\u70B9 25"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 452
+    y: -12.344
+    z: 364
+    yaw: 0
+    radius: 1
+  - id: R_26
+    label: "\u8DEF\u7EBF\u6298\u70B9 26"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 476
+    y: -12.405
+    z: 364
+    yaw: 0
+    radius: 1
+  - id: R_27
+    label: "\u8DEF\u7EBF\u6298\u70B9 27"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 484
+    y: -13.169
+    z: 372
+    yaw: 0
+    radius: 1
+  - id: R_28
+    label: "\u8DEF\u7EBF\u6298\u70B9 28"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 516
+    y: -13.97
+    z: 372
+    yaw: 0
+    radius: 1
+  - id: R_29
+    label: "\u8DEF\u7EBF\u6298\u70B9 29"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 532
+    y: -14.419
+    z: 388
+    yaw: 0
+    radius: 1
+  - id: R_30
+    label: "\u8DEF\u7EBF\u6298\u70B9 30"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 532
+    y: -16.022
+    z: 404
+    yaw: 0
+    radius: 1
+  - id: R_31
+    label: "\u8DEF\u7EBF\u6298\u70B9 31"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 548
+    y: -17.42
+    z: 420
+    yaw: 0
+    radius: 1
+  - id: R_32
+    label: "\u8DEF\u7EBF\u6298\u70B9 32"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 556
+    y: -17.26
+    z: 420
+    yaw: 0
+    radius: 1
+  - id: R_33
+    label: "\u8DEF\u7EBF\u6298\u70B9 33"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 580
+    y: -16.89
+    z: 444
+    yaw: 0
+    radius: 1
+  - id: R_34
+    label: "\u8DEF\u7EBF\u6298\u70B9 34"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 580
+    y: -17.102
+    z: 452
+    yaw: 0
+    radius: 1
+  - id: R_35
+    label: "\u8DEF\u7EBF\u6298\u70B9 35"
+    area: "\u6625\u6A31\u6EAA\u8C37"
+    x: 588
+    y: -16.599
+    z: 460
+    yaw: 0
+    radius: 1
+  - id: SLIME_LESSON
+    label: "\u6559\u5B66\u53F2\u83B1\u59C6"
+    area: "\u9EA6\u7530"
+    x: 188
+    y: -16.903
+    z: 260
+    yaw: 270
+    radius: 6
+  - id: SLUICE
+    label: "\u6C34\u95F8"
+    area: "\u6625\u6797"
+    x: 532
+    y: -15.425
+    z: 396
+    yaw: 45
+    radius: 3
+  - id: WELL_ANVIL
+    label: "\u4E95\u8FB9\u94C1\u7827"
+    area: "\u65AD\u6708\u6751"
+    x: 148
+    y: -17.193
+    z: 260
+    yaw: 51
+    radius: 2.5
+  - id: WIND_SLOPE
+    label: "\u98CE\u8F66\u5761"
+    area: "\u98CE\u8F66\u8C37"
+    x: 236
+    y: -13.945
+    z: 212
+    yaw: 0
+    radius: 3
+  - id: R_36
+    label: "\u5317\u53E3\u6728\u6805"
+    area: "\u98CE\u8F66\u8C37"
+    x: 179
+    y: -18.441
+    z: 308
+    yaw: 0
+    radius: 1
+  - id: R_37
+    label: "\u8DEF\u706F\u8F6C\u89D2"
+    area: "\u98CE\u8F66\u8C37"
+    x: 157
+    y: -17.136
+    z: 277
+    yaw: 0
+    radius: 1
+  - id: R_38
+    label: "\u96C6\u5E02\u5C0F\u5F84"
+    area: "\u98CE\u8F66\u8C37"
+    x: 156
+    y: -17.135
+    z: 269
+    yaw: 0
+    radius: 1
+  - id: PRINT_BARK
+    label: "\u6811\u76ae\u522e\u75d5"
+    area: "\u6625\u6797"
+    x: 252
+    y: -13.75
+    z: 244
+    yaw: 125
+    radius: 2.5
+  - id: PRINT_BLOOM
+    label: "\u843d\u6a31\u8e44\u5370"
+    area: "\u6625\u6797"
+    x: 252
+    y: -13.79
+    z: 228
+    yaw: 52
+    radius: 2.5
+  - id: BOAR_CALL
+    label: "\u7a7a\u5fc3\u6811\u6839"
+    area: "\u6625\u6797"
+    x: 260
+    y: -13.25
+    z: 232
+    yaw: 0
+    radius: 2.35
+  - id: DRY_TRUNK
+    label: "\u88c2\u7eb9\u67af\u6811"
+    area: "\u6625\u6797"
+    x: 260
+    y: -13.1
+    z: 240
+    yaw: 0
+    radius: 1.2
+  - id: TREE_HIDE
+    label: "\u67af\u6811\u80cc\u9762"
+    area: "\u6625\u6797"
+    x: 260
+    y: -13.23
+    z: 244
+    yaw: 180
+    radius: 2.45
+  - id: ORCHARD_FARMER
+    label: "\u679c\u519c"
+    area: "\u6625\u6797"
+    x: 246
+    y: -14.12
+    z: 239
+    yaw: 210
+    radius: 1.5

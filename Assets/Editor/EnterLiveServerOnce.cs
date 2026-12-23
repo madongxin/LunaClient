@@ -8,9 +8,9 @@ namespace Luna.Editor
 {
     public static class EnterLiveServerOnce
     {
-        const string Flag = @"C:\Users\dongx\FirstFPS\Logs\enter-live-server.flag";
-        const string PlayFlag = @"C:\Users\dongx\FirstFPS\Logs\enter-live-server-play.flag";
-        const string Status = @"C:\Users\dongx\FirstFPS\Logs\enter-live-server-status.txt";
+        static string Flag => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "enter-live-server.flag"));
+        static string PlayFlag => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "enter-live-server-play.flag"));
+        static string Status => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "enter-live-server-status.txt"));
         const string Intro = "Assets/FPS/Scenes/IntroMenu.unity";
         const string Terrain = "Assets/TerrainDemoScene_URP/Scenes/TerrainDemoScene.unity";
 
@@ -29,6 +29,10 @@ namespace Luna.Editor
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged -= RestoreTerrainAfterPlay;
             EditorApplication.playModeStateChanged += RestoreTerrainAfterPlay;
+            EditorSceneManager.activeSceneChangedInEditMode -= OnActiveSceneChange;
+            EditorSceneManager.activeSceneChangedInEditMode += OnActiveSceneChange;
+            EditorSceneManager.sceneOpened -= OnOpened;
+            EditorSceneManager.sceneOpened += OnOpened;
             EditorApplication.delayCall += PinTerrainPlayScene;
         }
 
@@ -38,9 +42,31 @@ namespace Luna.Editor
                 PinTerrainPlayScene();
         }
 
+        const string Gallery = "Assets/LunaGallery/MoonGallery.unity";
+
+        static void OnActiveSceneChange(UnityEngine.SceneManagement.Scene previous, UnityEngine.SceneManagement.Scene current)
+        {
+            UpdateGalleryPin(current.path);
+        }
+
+        static void OnOpened(UnityEngine.SceneManagement.Scene scene, OpenSceneMode mode)
+        {
+            // 单场景切换时，旧场景的 path 可能已被清空，按新场景和现有播放入口判断。
+            if (mode == OpenSceneMode.Single)
+                UpdateGalleryPin(scene.path);
+        }
+
+        static void UpdateGalleryPin(string path)
+        {
+            if (path == Gallery || AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene) == Gallery)
+                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(path == Gallery ? Gallery : Terrain);
+        }
+
         static void PinTerrainPlayScene()
         {
-            var scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(Terrain);
+            // 独立图鉴使用当前场景播放，其余场景仍以地形作为游戏入口。
+            var current = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var scene = AssetDatabase.LoadAssetAtPath<SceneAsset>(current.path == Gallery ? Gallery : Terrain);
             if (scene != null)
                 EditorSceneManager.playModeStartScene = scene;
         }

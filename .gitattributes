@@ -1,0 +1,9 @@
+# Keep signed map data byte-identical to the server checkout.
+/maps/*.json text eol=lf
+/maps/*.json.sha256 text eol=lf
+
+/Assets/Luna/Resources/Campaign/*.json text eol=lf
+/Assets/Luna/Protocol/Schema/game.proto text eol=lf
+/Assets/Luna/Protocol/game.desc binary
+/docs/protocol/export/game.proto text eol=lf
+/docs/protocol/export/game.desc binary

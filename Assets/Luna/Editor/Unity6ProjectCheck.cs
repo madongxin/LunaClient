@@ -64,10 +64,53 @@ namespace Luna.Editor
         }
 
         // 使用与旧版独立客户端相同的起始场景、目标和协议清单。
+        public static void BuildCartResources()
+        {
+            // Keep references to the project's original meshes, rig, animator and URP materials.
+            var paths = new[] {
+                "Assets/Luna/Content/Combat/Monsters/LunaBossFootman.prefab",
+                "Assets/FreeDragons/Prefab/DragonBoarPBR/RedBoarPBR.prefab",
+                "Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Cart_A.prefab",
+                "Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Cottage_A.prefab",
+                "Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/Barrels_A.prefab",
+                "Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/WoodFence_A.prefab",
+                "Assets/StylizedWorldsSampler/Structures/Temperate/Prefabs/LanternPost_A.prefab"
+            };
+            foreach (var path in paths)
+            {
+                var asset=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if(!asset) throw new FileNotFoundException(path);
+                var model=(GameObject)PrefabUtility.InstantiatePrefab(asset);
+                try
+                {
+                    var name=path.Contains("Footman") ? "TrialSern" : path.Contains("Boar") ? "RescueBoar" : "Rescue"+Path.GetFileNameWithoutExtension(path).Replace("_A","");
+                    model.name=name;
+                    PrefabUtility.SaveAsPrefabAsset(model,"Assets/Luna/Resources/Campaign/"+name+".prefab",out bool ok);
+                    if (!ok) throw new IOException(path);
+                }
+                finally { UnityEngine.Object.DestroyImmediate(model); }
+            }
+        }
+
         public static void Build()
         {
             Check();
-            var dest = Path.GetFullPath("Builds/P0-Win64");
+            bool w25 = Environment.GetCommandLineArgs().Contains("-lunaW25Build");
+            bool w04 = Environment.GetCommandLineArgs().Contains("-lunaW04Build");
+            bool w29 = Environment.GetCommandLineArgs().Contains("-lunaW29Build");
+            bool rescue = Environment.GetCommandLineArgs().Contains("-lunaV2Build");
+            bool ember = Environment.GetCommandLineArgs().Contains("-lunaEmberBuild");
+            bool forge = Environment.GetCommandLineArgs().Contains("-lunaForgeBuild");
+            bool hoof=Environment.GetCommandLineArgs().Contains("-lunaHoofBuild");
+            bool spring=Environment.GetCommandLineArgs().Contains("-lunaSpringBuild");
+            if (spring) SpringMonsters.Validate();
+            if (rescue || ember || forge || hoof) BuildCartResources();
+            if (w29 || w04 || w25) P01BirdBuilder.Build();
+            bool fields=Environment.GetCommandLineArgs().Contains("-lunaFieldBuild");
+            if(fields)FieldCheck.Validate();
+            var dest = Path.GetFullPath(Environment.GetCommandLineArgs().Contains("-lunaAtlasBuild") ? "Builds/World22-Win64" : fields ? "Builds/Fields-Win64" : spring ? "Builds/Spring-Win64" : hoof ? "Builds/V3-Hoof-Win64" : forge ? "Builds/V2-Forge-Win64" : ember ? "Builds/V2-Ember-Win64" : rescue ? "Builds/V2-Win64" : w29 ? "Builds/W29-Win64" : w04 ? "Builds/W04-Win64" : w25 ? "Builds/W25-Win64" : Environment.GetCommandLineArgs().Contains("-lunaW02Build")
+                ? "Builds/W02-Win64" : Environment.GetCommandLineArgs().Contains("-lunaV0Build")
+                ? "Builds/V0-Win64" : "Builds/P0-Win64");
             Directory.CreateDirectory(dest);
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {

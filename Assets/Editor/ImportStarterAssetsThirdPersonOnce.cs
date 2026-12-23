@@ -19,7 +19,7 @@ using UnityEngine;
 public static class ImportStarterAssetsThirdPersonOnce
 {
     static readonly long[] ProductIds = { 196526, 267961 };
-    const string StatusAbs = @"C:\Users\dongx\FirstFPS\Logs\import-starter-tp-status.txt";
+    static string StatusAbs => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "import-starter-tp-status.txt"));
     const string PrefsImported = "FirstFPS.ImportStarterAssetsThirdPerson.Imported";
     const string SessionKey = "FirstFPS.ImportStarterAssetsThirdPerson.Running";
 

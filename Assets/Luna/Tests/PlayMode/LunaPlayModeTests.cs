@@ -16,6 +16,31 @@ namespace Luna.Tests.PlayMode
     public sealed class LunaPlayModeTests
     {
         [UnityTest]
+        public IEnumerator CampPanorama_UsesMoonriseOnEveryVisit()
+        {
+            var panorama = Resources.Load<Texture2D>("LunaMoonrise");
+            Assert.IsNotNull(panorama);
+            for (int visit = 0; visit < 2; ++visit)
+            {
+                var root = new GameObject("CampPanoramaTest");
+                try
+                {
+                    root.AddComponent<Luna.LoginCamp.LoginCampEnvironment>().Build(null);
+                    yield return null;
+                    var valley = root.transform.Find("SkyAndMoon/MoonriseValley");
+                    Assert.IsNotNull(valley);
+                    Assert.AreSame(panorama, valley.GetComponent<Renderer>().sharedMaterial.mainTexture);
+                    Assert.IsNull(root.transform.Find("SkyAndMoon/Starfield"));
+                }
+                finally
+                {
+                    UnityEngine.Object.Destroy(root);
+                }
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CampStarfield_PlaysWithConfiguredDurationOnEveryVisit()
         {
             // 首次打开和登出返回都会重新创建营地，Unity 的粒子系统错误也会使测试失败。
@@ -24,7 +49,8 @@ namespace Luna.Tests.PlayMode
                 var root = new GameObject("CampStarfieldTest");
                 try
                 {
-                    root.AddComponent<Luna.LoginCamp.LoginCampEnvironment>().Build(null);
+                    // 显式覆盖没有全景图时的星空分支。
+                    root.AddComponent<Luna.LoginCamp.LoginCampEnvironment>().Build(null, null);
                     yield return null;
                     var stars = Array.Find(root.GetComponentsInChildren<ParticleSystem>(),
                         ps => ps.name == "Starfield");

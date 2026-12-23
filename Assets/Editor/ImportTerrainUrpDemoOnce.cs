@@ -18,7 +18,7 @@ using UnityEngine;
 public static class ImportTerrainUrpDemoOnce
 {
     public const long ProductId = 213197;
-    const string StatusAbs = @"C:\Users\dongx\FirstFPS\Logs\import-terrain-status.txt";
+    static string StatusAbs => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "import-terrain-status.txt"));
     const string PrefsImported = "FirstFPS.ImportTerrainUrpDemo.Imported";
     const string SessionKey = "FirstFPS.ImportTerrainUrpDemo.Running";
 

@@ -18,12 +18,13 @@ namespace Luna.UI
     /// - 阵亡复活奇幻弹窗 + 断线重连横幅 + 边缘受击红闪
     /// 全程零每帧对象创建，数值变化才刷新文本，适配 200 人同屏压测。
     /// </summary>
-    public sealed class LunaGameHud : MonoBehaviour
+    public sealed partial class LunaGameHud : MonoBehaviour
     {
         public static LunaGameHud Instance { get; private set; }
 
         static readonly Dictionary<string, Texture2D> IconCache = new Dictionary<string, Texture2D>();
 
+        EmberTrialView ember;
         GameObject _hudGroup;
         Image _hurtFlashImage;
 
@@ -71,6 +72,25 @@ namespace Luna.UI
         Text _mapTitleText;
         Text _mapLineText;
         Button _vaultButton;
+        RectTransform _chapterPanel;
+        Text _chapterTitle, _chapterHint, _chapterLabel;
+        Button _chapterAction;
+        FirstMapView firstMap;
+        HoofWorld hoof;
+        void ShowInvestigation(LunaClient c,bool active) {
+            var s=c?c.CampaignState:null;
+            bool visible=active && c.ObjectiveReady && s!=null && (s.StepId=="C101_SEARCH" ||
+                s.StepId=="C102_MEET" || s.StepId=="C102_ROOTS");
+            if(hoof && (!visible || hoof.Owner!=s.PlayerId)) {
+                Destroy(hoof.gameObject);hoof=null;
+            }
+            if(!visible || !c.TryLastAcceptedPose(out var pos)) return;
+            if(!hoof) {
+                hoof=new GameObject("Spring · Hoofprints").AddComponent<HoofWorld>();
+                hoof.Bind(c,_hudGroup.transform);
+            }
+            hoof.Present(s,pos);
+        }
         Text _vaultLabel;
         Text _friendBadgeText;
         GameObject _friendBadgeObj;
@@ -133,6 +153,7 @@ namespace Luna.UI
 
         void OnDestroy()
         {
+            ClearStory();
             if (_rangeIndicator != null)
             {
                 Destroy(_rangeIndicator.gameObject);
@@ -162,6 +183,25 @@ namespace Luna.UI
             _hurtFlashImage.raycastTarget = false;
 
             BuildPlayerUnitFrame(_hudGroup.transform);
+            _chapterPanel = LunaUiFactory.CreatePanel(_hudGroup.transform, "Campaign", LunaTheme.Part.PanelRunestone,
+                new Vector2(356, 126), false);
+            LunaUiFactory.SetAnchorTopLeft(_chapterPanel,18,-148,356,126);
+            _chapterTitle = LunaUiFactory.CreateText(_chapterPanel,"Title","",16,FontStyle.Bold,TextAnchor.MiddleLeft,LunaTheme.Gold);
+            LunaUiFactory.SetAnchorTopLeft(_chapterTitle.rectTransform,16,-10,205,32);
+            _chapterHint = LunaUiFactory.CreateText(_chapterPanel,"Hint","",15,FontStyle.Normal,TextAnchor.MiddleLeft,Color.white);
+            LunaUiFactory.SetAnchorTopLeft(_chapterHint.rectTransform,16,-42,324,50);
+            _chapterAction = LunaUiFactory.CreateButton(_chapterPanel,"CampaignAction","交互",
+                LunaTheme.Part.Primary,new Vector2(118,34),()=> {
+                    var c=LunaClient.Instance;
+                    if(c.CampaignState?.StepId=="P04_FORGE") firstMap.Preview(c);
+                    else _=c.InteractCampaignAsync();
+                },16);
+            LunaUiFactory.SetAnchorTopLeft(_chapterAction.GetComponent<RectTransform>(),222,-10,118,34);
+            _chapterLabel = _chapterAction.GetComponentInChildren<Text>();
+            firstMap=gameObject.AddComponent<FirstMapView>();
+            firstMap.Bind(_hudGroup.transform);
+            BuildStoryUI();
+            BuildTrail();
             BuildTargetFrame(_hudGroup.transform);
             BuildTopRightMapAndMenu(_hudGroup.transform);
             BuildBottomLeftFeed(_hudGroup.transform);
@@ -287,7 +327,7 @@ namespace Luna.UI
                 new Vector2(320, 206), true);
             LunaUiFactory.SetAnchorTopRight(mapPanel, -18, -16, 320, 206);
             var mapBtn = mapPanel.gameObject.AddComponent<Button>();
-            mapBtn.onClick.AddListener(() => LunaMapLineWindow.Toggle());
+            mapBtn.onClick.AddListener(FieldMap.Toggle);
             var feedback = mapPanel.gameObject.AddComponent<LunaUiButtonFeedback>();
             feedback.HoverScale = 1.01f;
 
@@ -309,11 +349,11 @@ namespace Luna.UI
             _nearPlayers = Info("Players", 72, LunaTheme.Azure);
             _nearMonsters = Info("Monsters", 97, LunaTheme.Crimson);
             _tracking = Info("Tracking", 125, LunaTheme.Gold);
-            Info("MapAction", 158, LunaTheme.InkMuted).text = "地图与分线  ›";
+            Info("MapAction", 158, LunaTheme.InkMuted).text = "大地图  [M]  ›";
 
             // 独立于地图面板，防止点击快捷入口时同时打开分线窗口。
             _vaultButton = LunaUiFactory.CreateButton(parent, "MoonVaultGate", "月轮圣殿 · 2102",
-                LunaTheme.Part.Primary, new Vector2(250,54), LunaMapLineWindow.OnDungeonButtonClicked, 20);
+                LunaTheme.Part.Primary, new Vector2(250,54), () => LunaMapLineWindow.ConfirmDungeon(LunaClient.Instance?.NearbyDungeon), 20);
             LunaUiFactory.SetAnchorTopRight(_vaultButton.GetComponent<RectTransform>(),-53,-228,250,54);
             _vaultLabel = _vaultButton.GetComponentInChildren<Text>();
 
@@ -617,7 +657,9 @@ namespace Luna.UI
             if (client?.Combat != null)
             {
                 var rem = client.Combat.State.RemainingCooldown(slot.SkillId);
-                if (rem > 0.05f)
+                var locked=client.LockedUntil(slot.SkillId);
+                if (locked>0) cdTxt="  |  等级 "+locked+" 解锁";
+                else if (rem > 0.05f)
                     cdTxt = $"  |  冷却 {rem:0.0}s";
             }
             return ($"[{slot.HotkeyLabel}] {slot.DisplayName}", $"{costTxt}  |  {rangeTxt}{cdTxt}", slot.Description);
@@ -627,6 +669,14 @@ namespace Luna.UI
         {
             var client = LunaClient.Instance;
             var shouldShow = client != null && client.IsOnMap && client.Combat != null && !CharacterSelectLoginFlow.IsOpen;
+            if (shouldShow && Input.GetKeyDown(KeyCode.M) && !LunaUiRoot.IsTypingInInput()) FieldMap.Toggle();
+            if (!shouldShow) FieldPath.Stop();
+            if (!shouldShow)
+            {
+                ShowInvestigation(client,false);
+                if (storyPlayer!=0) ClearStory();
+                ClearTrail();
+            }
             if (_hudGroup.activeSelf != shouldShow)
                 _hudGroup.SetActive(shouldShow);
 
@@ -642,6 +692,31 @@ namespace Luna.UI
 
             UpdateHurtFlash();
             UpdatePlayerUnit(client);
+            bool inTrial=client.InEmberTrial;
+            if (inTrial && !ember) {
+                ember=new GameObject("T01 Ember Trial").AddComponent<EmberTrialView>();
+                ember.Bind(client,_hudGroup.transform);
+            }
+            if (!inTrial && ember) { Destroy(ember.gameObject); ember=null; }
+            var chapter = client.CampaignAvailable && (client.IsOnSuzhou || inTrial);
+            if (_chapterPanel.gameObject.activeSelf != chapter) _chapterPanel.gameObject.SetActive(chapter);
+            if (chapter)
+            {
+                _chapterTitle.text = client.CampaignState == null ? "主线任务" : client.CampaignTitle;
+                _chapterHint.text = !string.IsNullOrEmpty(client.CampaignError) ? client.CampaignError :
+                    client.CampaignPending ? "等待服务器确认…" :
+                    client.CampaignState == null ? "正在同步角色进度…" : client.CampaignHint;
+                var canAct = client.CanInteractCampaign;
+                if (_chapterAction.gameObject.activeSelf != canAct) _chapterAction.gameObject.SetActive(canAct);
+                if (canAct) _chapterLabel.text = client.CampaignPrompt;
+            }
+            UpdateStory(client,chapter && client.ObjectiveReady);
+            UpdateTrail(client,chapter && !inTrial);
+            ShowInvestigation(client,chapter && !inTrial);
+            if(inTrial && ember && chapter) {
+                _chapterTitle.text="余烬试炼    "+ember.Counter;
+                _chapterHint.text=ember.Hint;
+            }
             UpdateTargetUnit(client);
             UpdateMapAndBadges(client);
             UpdateFeed(client);
@@ -923,7 +998,8 @@ namespace Luna.UI
             _nearMonsters.text = located ? $"◆  怪物   {_radar.Monsters}" : "";
             _tracking.text = queuePosition > 0 ?
                 (ready ? "分线已就绪" : $"分线排队  #{queuePosition}") :
-                _radar.TargetMeters >= 0 ? $"锁定目标  {_radar.TargetMeters} m" : "未锁定目标";
+                _radar.TargetMeters >= 0 ? $"锁定目标  {_radar.TargetMeters} m" :
+                _radar.TrackingQuest ? $"◆ 主线  {_radar.QuestMeters} m" : "未锁定目标";
         }
 
         void UpdateMapAndBadges(LunaClient client)
@@ -936,12 +1012,15 @@ namespace Luna.UI
                 var self = Vector3.zero;
                 bool located = binder && binder.TryLocalPosition(out self);
                 _radar.Refresh(client.Aoi, located, self, _lastTargetId);
-                _vaultLabel.text = client.IsDungeon ? "返回大世界" : "月轮圣殿 · 2102";
-                _mapTitleText.text = (client.IsDungeon ? "月轮圣殿" : "野外地图") +
+                _vaultLabel.text = client.InEmberTrial ? "返回旧哨所" : client.IsDungeon ? "返回大世界" :
+                    client.CanEnterEmber ? "进入余烬试炼" : client.NearbyDungeon!=null ? "旧哨所 · 试炼入口" : "月轮圣殿 · 2102";
+                _mapTitleText.text = (client.InEmberTrial ? "余烬试炼" : client.IsDungeon ? "月轮圣殿" : "野外地图") +
                     $"  {client.Session.MapTemplateId}   ·   60 m";
                 _mapLineText.text = client.IsDungeon ? "副本独立空间" :
                     $"分线 {Mathf.Max(1, (int)client.Lines.LineNo)}  ·  {client.Lines.Occupancy} 人";
                 UpdateTracking(located, client.Lines.QueuePosition, client.Lines.QueueReady);
+                var goal=FieldPath.Target;
+                if(goal!=null && located)_tracking.text=$"{goal.title}{goal.team} {Vector2.Distance(goal.Center,new Vector2(self.x,self.z)):F0}m";
             }
 
             var friendPending = client.Friends != null ? client.Friends.RequestBadge : 0;
@@ -1034,6 +1113,19 @@ namespace Luna.UI
                 if (s == null)
                     continue;
 
+                int needed=client.LockedUntil(s.SkillId);
+                w.Button.interactable=!isDead && needed==0;
+                if (needed!=0)
+                {
+                    if (w.LastCdTenths!=-100-needed)
+                        w.CdText.text=needed<0 ? "…" : "Lv."+needed;
+                    w.LastCdTenths=-100-needed;
+                    w.CooldownRadial.enabled=true;
+                    w.CooldownRadial.fillAmount=1;
+                    w.LackMpOverlay.enabled=false;
+                    w.LastLackMp=false;
+                    continue;
+                }
                 var rem = client.Combat.State.RemainingCooldown(s.SkillId);
                 var cdTenths = rem > 0.05f ? Mathf.CeilToInt(rem * 10f) : 0;
                 var lackMp = s.MpCost > 0 && mp < s.MpCost;

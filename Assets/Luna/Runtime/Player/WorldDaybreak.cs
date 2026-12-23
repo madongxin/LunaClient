@@ -198,7 +198,8 @@ namespace Luna.Player
                         float u=(wx-origin.x)/data.size.x, v=(wz-origin.z)/data.size.z;
                         if (u<0 || v<0 || u>=1 || v>=1 || data.GetSteepness(u,v)>29) continue;
                         var ground = new Vector3(wx,origin.y + data.GetInterpolatedHeight(u,v),wz);
-                        Bloom(ground, (float)rng.NextDouble(), j%3);
+                        float variation=(float)rng.NextDouble();
+                        if (!ValleyLandscape.IsCleared(tile,u,v)) Bloom(ground, variation, j%3);
                         break;
                     }
                 }

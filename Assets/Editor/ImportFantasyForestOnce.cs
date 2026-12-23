@@ -19,7 +19,7 @@ using UnityEngine;
 public static class ImportFantasyForestOnce
 {
     public const long ProductId = 35361;
-    const string StatusAbs = @"C:\Users\dongx\FirstFPS\Logs\import-forest-status.txt";
+    static string StatusAbs => System.IO.Path.GetFullPath(System.IO.Path.Combine("Logs", "import-forest-status.txt"));
     const string PrefsImported = "FirstFPS.ImportFantasyForest.Imported";
     const string SessionKey = "FirstFPS.ImportFantasyForest.Running";
     const string LoginPromptedKey = "FirstFPS.ImportFantasyForest.LoginPrompted";
