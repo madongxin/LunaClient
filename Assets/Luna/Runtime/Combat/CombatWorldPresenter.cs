@@ -341,7 +341,9 @@ namespace Luna.Combat
                 activeIds.Add(t.TelegraphId);
                 if (!_telegraphDisks.TryGetValue(t.TelegraphId, out var disk) || disk == null)
                 {
-                    disk = CombatVfxFactory.CreateTelegraphDisk(SeatOnGround(t.Center), t.Radius);
+                    disk = t.SkillId == 2313
+                        ? CombatVfxFactory.CreateTelegraphRing(SeatOnGround(t.Center), 4.0f, t.Radius)
+                        : CombatVfxFactory.CreateTelegraphDisk(SeatOnGround(t.Center), t.Radius);
                     _telegraphDisks[t.TelegraphId] = disk;
                 }
 
@@ -384,7 +386,7 @@ namespace Luna.Combat
             {
                 mview.TriggerCast(warnings?.Find(t => t.TelegraphId == push.TelegraphId));
             }
-            if ((push.SkillId == 2001 || push.SkillId / 10 == 222) && Catalog.BossWarningSfx != null)
+            if ((push.SkillId == 2001 || push.SkillId / 10 == 222 || (push.SkillId >= 2311 && push.SkillId <= 2316)) && Catalog.BossWarningSfx != null)
             {
                 var pos = SeatOnGround(new Vector3(push.CenterX, 0f, push.CenterZ));
                 AudioSource.PlayClipAtPoint(Catalog.BossWarningSfx, pos, 0.9f);
@@ -493,7 +495,7 @@ namespace Luna.Combat
                 if (ValleyAttacks.Known(push.SkillId))
                 {
                     // 预警已播过整套动作，多圆技能不能在每个落点反复重置骨骼动画。
-                    if (push.SkillId != 2001)
+                    if (push.SkillId != 2001 && (push.SkillId < 2311 || push.SkillId > 2316))
                     {
                         ValleyAttacks.Impact(push.SkillId,targetGround,_hookedCombat.State.Telegraphs,push.CasterId);
                         return;
@@ -631,6 +633,58 @@ namespace Luna.Combat
                         skillVis?.ImpactVfxPrefab,
                         skillVis?.ProjectilePrefab,
                         skillVis?.QuickCastVfxPrefab);
+                    break;
+                }
+                case 2311: // 熔岩重拳 (CONE 110° 5.5m)
+                {
+                    var lava = new Color(1f, 0.36f, 0.08f, 1f);
+                    CombatVfxFactory.SpawnSlashEffect(origin, push.Yaw, false, lava, skillVis?.CastVfxPrefab);
+                    var dir = Quaternion.Euler(0f, push.Yaw, 0f) * Vector3.forward;
+                    var slamPos = SeatOnGround(originGround + dir * 3.0f);
+                    CombatVfxFactory.SpawnShockwaveRing(slamPos + Vector3.up * 0.14f, 0.35f, 5.5f, 0.35f, lava);
+                    CombatVfxFactory.SpawnHitImpact(slamPos + Vector3.up * 0.6f, lava, true, null);
+                    CombatCameraFeedback.AddTrauma(0.32f);
+                    break;
+                }
+                case 2312: // 熔岩冲锋 (RECT 位移冲撞)
+                {
+                    var blaze = new Color(1f, 0.45f, 0.10f, 1f);
+                    CombatVfxFactory.SpawnBossFlameShock(originGround, 3.2f, skillVis?.ImpactVfxPrefab);
+                    CombatVfxFactory.SpawnShockwaveRing(originGround + Vector3.up * 0.18f, 0.4f, 4.2f, 0.32f, blaze);
+                    CombatCameraFeedback.AddTrauma(0.38f);
+                    break;
+                }
+                case 2313: // 环形震波 (RING 4-10m 空心火环爆发)
+                {
+                    var magma = new Color(1f, 0.24f, 0.06f, 1f);
+                    var gold = new Color(1f, 0.72f, 0.16f, 1f);
+                    CombatVfxFactory.SpawnShockwaveRing(targetGround + Vector3.up * 0.16f, 4.0f, 10.2f, 0.48f, magma);
+                    CombatVfxFactory.SpawnShockwaveRing(targetGround + Vector3.up * 0.38f, 4.2f, 9.8f, 0.55f, gold);
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float ang = k * Mathf.PI * 2f / 6f;
+                        var p = SeatOnGround(targetGround + new Vector3(Mathf.Cos(ang) * 7.0f, 0f, Mathf.Sin(ang) * 7.0f));
+                        CombatVfxFactory.SpawnBossFlameShock(p, 2.2f, skillVis?.ImpactVfxPrefab);
+                    }
+                    CombatCameraFeedback.AddTrauma(0.58f);
+                    break;
+                }
+                case 2314: // 日轮坠石 (CIRCLE 3.5m 陨石爆裂)
+                {
+                    var molten = new Color(1f, 0.38f, 0.08f, 1f);
+                    CombatVfxFactory.SpawnBossFlameShock(targetGround, 3.8f, skillVis?.ImpactVfxPrefab);
+                    CombatVfxFactory.SpawnShockwaveRing(targetGround + Vector3.up * 0.15f, 0.3f, 4.4f, 0.38f, molten);
+                    CombatVfxFactory.SpawnHitImpact(targetGround + Vector3.up * 0.8f, molten, true, null);
+                    CombatCameraFeedback.AddTrauma(0.48f);
+                    break;
+                }
+                case 2315: // 熔核裂阵 (fork)
+                case 2316: // 日轮陨爆 (crown)
+                {
+                    var crimson = new Color(1f, 0.22f, 0.12f, 1f);
+                    CombatVfxFactory.SpawnBossFlameShock(targetGround, 3.0f, skillVis?.ImpactVfxPrefab);
+                    CombatVfxFactory.SpawnShockwaveRing(targetGround + Vector3.up * 0.15f, 0.3f, 3.4f, 0.34f, crimson);
+                    CombatCameraFeedback.AddTrauma(0.40f);
                     break;
                 }
                 case 2001: // Boss FlameShock detonation

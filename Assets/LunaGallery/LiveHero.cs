@@ -19,6 +19,9 @@ namespace Luna.Gallery
         AnimationClipPlayable rest;
         AnimationMixerPlayable blend;
         Vector3 modelBase;
+        GalleryFinery finery;
+        float targetHeight;
+        bool pendingFit;
         GallerySound sound;
         Camera lens;
         bool local, dead, released, rolling, camp;
@@ -40,6 +43,7 @@ namespace Luna.Gallery
         void Initialize(uint id,float height,bool isLocal)
         {
             data = Resources.Load<SixHeroes>("SixHeroes");
+            targetHeight = height;
             local = isLocal;
             camp = GetComponentInParent<Luna.LoginCamp.LoginCampHeroStage>() != null;
             Selected = SixHeroes.VisualIndex(id);
@@ -50,8 +54,10 @@ namespace Luna.Gallery
             model.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             Dress();
             Equip();
+            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                smr.updateWhenOffscreen = true;
             rig = model.GetComponentInChildren<Animator>();
-            var detail = AddFinery(rig);
+            finery = AddFinery(rig);
             rig.runtimeAnimatorController = null;
             rig.applyRootMotion = false;
             rig.fireEvents = false;
@@ -59,14 +65,34 @@ namespace Luna.Gallery
             graph = PlayableGraph.Create("Luna hero");
             output = AnimationPlayableOutput.Create(graph,"Motion",rig);
             Play(data.idle[Selected]);
+            FitModel();
+            last = transform.position;
+        }
+
+        void FitModel()
+        {
+            if (!model || !graph.IsValid())
+                return;
+            if (!gameObject.activeInHierarchy)
+            {
+                pendingFit = true;
+                return;
+            }
             graph.Evaluate(0);
             var bounds = MoonGallery.BoundsOf(model);
-            model.localScale *= height/Mathf.Max(.01f,bounds.size.y);
+            if (bounds.size.y <= 0.05f)
+            {
+                pendingFit = true;
+                return;
+            }
+            model.localScale *= targetHeight / bounds.size.y;
             graph.Evaluate(0);
             bounds = MoonGallery.BoundsOf(model);
-            model.position -= Vector3.up*(bounds.min.y-transform.position.y);
-            modelBase=model.localPosition;
-            detail?.Reveal();
+            if (bounds.size.y > 0.05f)
+                model.position -= Vector3.up * (bounds.min.y - transform.position.y);
+            modelBase = model.localPosition;
+            pendingFit = false;
+            finery?.Reveal();
             last = transform.position;
         }
 
@@ -296,6 +322,16 @@ namespace Luna.Gallery
             var loop = delta.sqrMagnitude>.000001f ? data.run[Job] : data.idle[Selected];
             if(playing!=loop) Play(loop);
             else if (track.GetTime()>=playing.length) track.SetTime(track.GetTime()%playing.length);
+        }
+        void OnEnable()
+        {
+            if (!graph.IsValid() || !model)
+                return;
+            Play(dead ? data.death[Job] : data.idle[Selected]);
+            if (pendingFit)
+                FitModel();
+            else
+                last = transform.position;
         }
         void OnDisable()
         {

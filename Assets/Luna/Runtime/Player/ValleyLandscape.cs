@@ -73,6 +73,7 @@ namespace Luna.Player
 #endif
         }
 
+        bool ValleyMorningPresent;
         void OnEnable()
         {
             tile=Array.Find(Terrain.activeTerrains,t=>t.GetPosition().x==0 && t.GetPosition().z==0 && t.gameObject.scene==gameObject.scene);
@@ -96,6 +97,7 @@ namespace Luna.Player
                         if(trim[v*w+u]!=0)layer[v,u]=0;
                 data.SetDetailLayer(x,z,k,layer);
             }
+            ValleyMorningPresent=UnityEngine.Object.FindFirstObjectByType<Luna.Valley.ValleyMorning>()!=null;
             active=this;
             RenderPipelineManager.beginCameraRendering+=BeforeRender;
             RenderPipelineManager.endCameraRendering+=AfterRender;
@@ -121,7 +123,7 @@ namespace Luna.Player
         // Only the local follow camera gets afternoon light. Don't leak the settings into camp or a dungeon.
         void BeforeRender(ScriptableRenderContext ctx,Camera cam)
         {
-            if(adjusting || !orbit || orbit.gameObject!=cam.gameObject || !orbit.Target || !sun)return;
+            if(ValleyMorningPresent || adjusting || !orbit || orbit.gameObject!=cam.gameObject || !orbit.Target || !sun)return;
             var p=orbit.Target.position;
             float inside=Mathf.Min(96-Mathf.Abs(p.x-176),80-Mathf.Abs(p.z-256));
             if(inside<=0)return;

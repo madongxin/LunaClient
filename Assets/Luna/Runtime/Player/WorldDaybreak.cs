@@ -8,6 +8,12 @@ namespace Luna.Player
     public sealed class WorldDaybreak : MonoBehaviour
     {
         Material originalSky, sky, petals;
+        byte[] mainRoads;
+        bool IsMainRoad(float x,float z)
+        {
+            int k=Mathf.RoundToInt((z+2000)*.5f)*2001+Mathf.RoundToInt((x+2000)*.5f);
+            return mainRoads!=null && k>=0 && k/8<mainRoads.Length && (mainRoads[k>>3]&(1<<(k&7)))!=0;
+        }
         Light sun;
         Camera view;
         CameraClearFlags previousClear;
@@ -104,6 +110,7 @@ namespace Luna.Player
             hero = player;
             if (applied || !hero || gameObject.scene.name != "TerrainDemoScene") return;
             originalSky = RenderSettings.skybox;
+            mainRoads=Resources.Load<TextAsset>("HorizonRoads")?.bytes;
             fog = RenderSettings.fog;
             fogDensity = RenderSettings.fogDensity;
             fogMode = RenderSettings.fogMode;
@@ -125,8 +132,10 @@ namespace Luna.Player
             var shader = Resources.Load<Shader>("LunaDaybreak");
             if (shader && shader.isSupported)
             {
-                sky = new Material(shader);
-                if (sun) sky.SetVector("_SunDir", -sun.transform.forward);
+                var morning = Object.FindAnyObjectByType<Luna.Valley.ValleyMorning>();
+                sky = morning && morning.clouds && morning.clouds.shader.isSupported
+                    ? new Material(morning.clouds) : new Material(shader);
+                if (sun && sky.shader == shader) sky.SetVector("_SunDir", -sun.transform.forward);
                 RenderSettings.skybox = sky;
                 // 第三人称相机预制体使用纯色清屏，单独替换天空材质不会显示。
                 view = Camera.main;
@@ -134,9 +143,9 @@ namespace Luna.Player
                 {
                     previousClear = view.clearFlags;
                     previousFar = view.farClipPlane;
-                    // 雾密度 .0026，1800 米外的地形贡献不足 1%。保留近景分辨率和阴影。
+                    // 低显存设备保留远山层次。
                     if (SystemInfo.graphicsMemorySize > 0 && SystemInfo.graphicsMemorySize <= 4096)
-                        view.farClipPlane = Mathf.Min(previousFar, 1800f);
+                        view.farClipPlane = Mathf.Min(previousFar, 2600f);
                     view.clearFlags = CameraClearFlags.Skybox;
                 }
             }
@@ -147,7 +156,7 @@ namespace Luna.Player
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             RenderSettings.fogColor = new Color(.62f,.72f,.92f);
-            RenderSettings.fogDensity = .0026f;
+            RenderSettings.fogDensity = .00114f;
             applied = true;
             LimitGrass();
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -157,10 +166,11 @@ namespace Luna.Player
 #endif
 
             // 小片野花只贴合地表，不创建碰撞体、导航对象或网络实体。
-            var flowerShader = Shader.Find("Sprites/Default");
+            var flowerShader = Shader.Find("Luna/Valley/SummerWind") ?? Shader.Find("Sprites/Default");
             if (!flowerShader) return;
             petals = new Material(flowerShader);
             meadow = new Mesh { name = "Daybreak meadow" };
+            meadow.indexFormat=IndexFormat.UInt32;
             meadow.MarkDynamic();
             patch = new GameObject("Meadow", typeof(MeshFilter), typeof(MeshRenderer));
             patch.transform.SetParent(transform,false);
@@ -185,11 +195,14 @@ namespace Luna.Player
             for (int x = cell.x - 2; x <= cell.x + 2; ++x)
             {
                 var rng = new System.Random(unchecked(x * 73856093 ^ z * 19349663));
-                for (int j = 0; j < 18; ++j)
+                int biome = Luna.Map.World1002LightingController.DetectZone(new Vector3(x*12+6,0,z*12+6));
+                int density = biome switch { 4=>188, 5=>34, 6=>38, 7=>26, _=>158 };
+                for (int j = 0; j < density; ++j)
                 {
                     float wx = (x + (float)rng.NextDouble()) * 12;
                     float wz = (z + (float)rng.NextDouble()) * 12;
-                    if (Mathf.PerlinNoise(wx*.14f,wz*.14f) < .54f) continue;
+                    if (IsMainRoad(wx,wz)) continue;
+                    if (Mathf.PerlinNoise(wx*.14f,wz*.14f) < .47f) continue;
                     foreach (var tile in tiles)
                     {
                         var origin = tile.GetPosition();
@@ -199,7 +212,12 @@ namespace Luna.Player
                         if (u<0 || v<0 || u>=1 || v>=1 || data.GetSteepness(u,v)>29) continue;
                         var ground = new Vector3(wx,origin.y + data.GetInterpolatedHeight(u,v),wz);
                         float variation=(float)rng.NextDouble();
-                        if (!ValleyLandscape.IsCleared(tile,u,v)) Bloom(ground, variation, j%3);
+                        if (!ValleyLandscape.IsCleared(tile,u,v) && ground.y > -163f)
+                        {
+                            if (biome < 5 && j%16==0) Bloom(ground, variation, biome==1 ? 3 : biome==3 ? 0 : j/16%3);
+                            else if (!(wx>24 && wx<280 && wz>140 && wz<332))
+                                Tuft(ground,variation,biome);
+                        }
                         break;
                     }
                 }
@@ -218,9 +236,31 @@ namespace Luna.Player
             triangles.Add(i); triangles.Add(i+1); triangles.Add(i+2);
         }
 
+        static readonly Color32[] Tips={
+            new(121,167,38,255),new(143,190,62,255),new(61,168,88,255),new(210,125,35,255),
+            new(44,128,69,255),new(204,141,58,255),new(166,202,227,255),new(96,62,133,255)
+        };
+        void Tuft(Vector3 p,float variation,int zone)
+        {
+            var tip=Tips[zone];
+            float shade=.34f+variation*.24f;
+            tip=new Color32((byte)(tip.r*shade),(byte)(tip.g*shade),(byte)(tip.b*shade),255);
+            Color32 baseColor=new Color32((byte)(tip.r/4),(byte)(tip.g/3),(byte)(tip.b/3),0);
+            float h=(.15f+.19f*variation)*(zone==4?1.42f:zone>=5?.73f:1f);
+            for(int j=0;j<5;j++)
+            {
+                float a=1.256637f*j+variation*6.28f;
+                var d=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var foot=p+d*.085f-Vector3.up*.07f;
+                var width=Vector3.Cross(d,Vector3.up)*.052f;
+                Tri(foot-width,foot+width,foot+d*.17f+Vector3.up*h*(1.22f-.07f*j),baseColor);
+                colors[colors.Count-1]=tip;
+            }
+        }
+
         void Bloom(Vector3 p, float seed, int tone)
         {
-            Color32 petal = tone == 0 ? new Color32(255,206,116,255) :
+            Color32 petal = tone == 3 ? new Color32(255,143,166,255) : tone == 0 ? new Color32(255,206,116,255) :
                 tone == 1 ? new Color32(167,164,255,255) : new Color32(227,232,255,255);
             for (int j=0;j<3;j++)
             {

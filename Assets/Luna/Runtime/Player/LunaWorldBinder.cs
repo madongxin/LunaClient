@@ -991,14 +991,19 @@ namespace Luna.Player
             view._label.color = view._color;
             view._desiredHeroId = HeroCatalog.NormalizeHeroId((int)state.HeroId);
             view.Apply(state);
+            // Place and activate BEFORE TryAttachModel so LiveHero.Initialize binds an active
+            // Animator/PlayableGraph and MoonGallery.BoundsOf measures active Renderer bounds.
+            var place = resumeFrom ?? view._target;
+            go.transform.SetPositionAndRotation(place, Quaternion.Euler(0f, state.Yaw, 0f));
+            go.SetActive(true);
             if (attachModel)
                 view.TryAttachModel();
             if (!view.HasModel)
                 view.AddCapsuleFallback();
-            go.SetActive(true);
-            // ENTER and MOVE positions are the current body coordinate.
-            var place = resumeFrom ?? view._target;
-            go.transform.SetPositionAndRotation(place, Quaternion.Euler(0f, state.Yaw, 0f));
+            var isDead = string.Equals(state.LifeState, "DEAD", System.StringComparison.OrdinalIgnoreCase) ||
+                         (state.MaxHp > 0 && state.Hp <= 0);
+            if (isDead && view._model != null)
+                view._model.GetComponent<Luna.Gallery.LiveHero>()?.Dead(true);
             return view;
         }
 
@@ -1193,8 +1198,6 @@ namespace Luna.Player
                 _playerId = EntityId;
             var nextHero = HeroCatalog.NormalizeHeroId((int)state.HeroId);
             _desiredHeroId = nextHero;
-            if (HasModel && _attachedHeroId != _desiredHeroId)
-                TryAttachModel();
             if (_archer != null)
             {
                 _archer.SetDead(false);
@@ -1202,10 +1205,12 @@ namespace Luna.Player
             }
             if (_label != null)
                 _label.gameObject.SetActive(true);
-            if (!gameObject.activeSelf)
-                gameObject.SetActive(true);
             var place = new Vector3(state.X, GroundY(state.X, state.Z, state.Y) + FootClearance, state.Z);
             transform.SetPositionAndRotation(place, Quaternion.Euler(0f, state.Yaw, 0f));
+            if (!gameObject.activeSelf)
+                gameObject.SetActive(true);
+            if (HasModel && _attachedHeroId != _desiredHeroId)
+                TryAttachModel();
             _target = place;
             _catchupActive = false;
             _teleportGapActive = false;

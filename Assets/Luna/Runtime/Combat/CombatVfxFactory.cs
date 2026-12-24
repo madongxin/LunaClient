@@ -1828,6 +1828,37 @@ namespace Luna.Combat
         }
 
         /// <summary>
+        /// Hollow ring telegraph for Boss shockwaves (safe green inner circle, red outer danger band).
+        /// </summary>
+        public static GameObject CreateTelegraphRing(Vector3 center, float innerRadius, float outerRadius)
+        {
+            var root = new GameObject("CombatTelegraphRing");
+            root.transform.position = center + Vector3.up * 0.08f;
+            float outer = Mathf.Max(1.0f, outerRadius);
+            float innerRatio = Mathf.Clamp(innerRadius / outer, 0.12f, 0.88f);
+
+            var dangerBand = CreateOwnedMesh("DangerRing", GetRingMesh(innerRatio, 1.0f),
+                CreateGlowMaterial(new Color(0.95f, 0.14f, 0.06f, 0.36f), false), root.transform);
+            dangerBand.transform.localScale = new Vector3(outer, 1f, outer);
+
+            var outerEdge = CreateOwnedMesh("OuterRing", GetRingMesh(0.94f, 1.0f),
+                CreateGlowMaterial(new Color(1.0f, 0.2f, 0.08f, 0.95f), true), root.transform);
+            outerEdge.transform.localScale = new Vector3(outer, 1f, outer);
+            outerEdge.AddComponent<TerrainOutline>().Fit(outer);
+
+            var safeInner = CreateOwnedMesh("SafeInner", GetRingMesh(0.01f, innerRatio),
+                CreateGlowMaterial(new Color(0.18f, 0.85f, 0.42f, 0.20f), false), root.transform);
+            safeInner.transform.localPosition = new Vector3(0f, 0.01f, 0f);
+            safeInner.transform.localScale = new Vector3(outer, 1f, outer);
+
+            var fill = CreateOwnedMesh("FillDisk", GetRingMesh(innerRatio, 1.0f),
+                CreateGlowMaterial(new Color(1.0f, 0.38f, 0.08f, 0.45f), true), root.transform);
+            fill.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            fill.transform.localScale = new Vector3(outer * 0.15f, 1f, outer * 0.15f);
+            return root;
+        }
+
+        /// <summary>
         /// Creates a thematic ground halo + subtle point light + Boss embers attached to a monster.
         /// </summary>
         public static GameObject CreateMonsterAura(Transform parent, uint templateId, float scale, Color tint)
@@ -1836,7 +1867,7 @@ namespace Luna.Combat
             aura.transform.SetParent(parent, false);
             aura.transform.localPosition = new Vector3(0f, 0.06f, 0f);
 
-            var isBoss = templateId == 2001 || templateId == 2002;
+            var isBoss = templateId == 2001 || templateId == 2002 || templateId == 1545;
             var isElite = templateId == 1101 || templateId == 1102 || templateId == 1103;
             var ringRadius = isBoss ? 2.4f : (isElite ? 2.05f : Mathf.Clamp(0.85f * scale * 0.55f, 0.9f, 1.7f));
             var ringColor = new Color(tint.r, tint.g, tint.b, isBoss ? 0.72f : (isElite ? 0.68f : 0.42f));

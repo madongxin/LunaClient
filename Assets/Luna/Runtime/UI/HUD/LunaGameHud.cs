@@ -359,8 +359,8 @@ namespace Luna.UI
 
             // 右侧系统快捷菜单栏（全部接入真实业务窗口，无假按钮）
             var menuBar = LunaUiFactory.CreatePanel(parent, "SystemMenuBar", LunaTheme.Part.LabelWood,
-                new Vector2(490f, 64f), raycast: true);
-            LunaUiFactory.SetAnchorBottomRight(menuBar, -18f, 18f, 490f, 64f);
+                new Vector2(580f, 64f), raycast: true);
+            LunaUiFactory.SetAnchorBottomRight(menuBar, -18f, 18f, 580f, 64f);
 
             var hlg = menuBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(8, 8, 6, 6);
@@ -370,6 +370,8 @@ namespace Luna.UI
             hlg.childForceExpandWidth = true;
             hlg.childForceExpandHeight = true;
 
+            CreateMenuButton(menuBar, "大地图", LunaTheme.Skin?.iconMap, () => FieldMap.Toggle(),
+                out _, out _);
             CreateMenuButton(menuBar, "好友", LunaTheme.Skin?.iconPortrait, () => FriendScreen.ToggleFromHud(),
                 out _friendBadgeObj, out _friendBadgeText);
             CreateMenuButton(menuBar, "邮件", LunaTheme.Skin?.iconScroll, () => MailScreen.ToggleFromHud(),

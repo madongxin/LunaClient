@@ -96,7 +96,7 @@ namespace Luna.Editor.Windmill
         }
 
         // The unbroken route S to N1 to M2 is kept clear. The mill is seen across the lower crofts.
-        static readonly Vector2[][] Lanes = {
+        internal static readonly Vector2[][] Lanes = {
             new[]{new Vector2(179.3f,333),new Vector2(179,308),new Vector2(172,292),new Vector2(157,277),new Vector2(153,269),new Vector2(147,262),new Vector2(131,254),new Vector2(108,244)},
             new[]{new Vector2(97,277),new Vector2(119,274),new Vector2(135,268),new Vector2(147,262),new Vector2(161,258),new Vector2(177,258),new Vector2(192,252),new Vector2(212,252),new Vector2(220,236),new Vector2(236,212),new Vector2(270,201)},
             new[]{new Vector2(164,258),new Vector2(173,254),new Vector2(190,243),new Vector2(206,227),new Vector2(217,218),new Vector2(222,210),new Vector2(236,212),new Vector2(255,223)},

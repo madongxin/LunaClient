@@ -82,28 +82,28 @@ namespace Luna.Player
             {
                 SkillId = 101u, HotkeyLabel = "Q/1", DisplayName = "掠月斩",
                 Description = "左右交替快斩。剑影沿直线回切，夹击额外削韧。", Cooldown = 0.6f,
-                MpCost = 0, Range = 4f, Radius = 4f, IsQuick = true,
+                MpCost = 0, Range = 7.0f, Radius = 7.0f, IsQuick = true,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 112u, HotkeyLabel = "2", DisplayName = "错身斩",
                 Description = "贴身掠过目标，起点留影 2.5 秒。遇阻侧步，无无敌。", Cooldown = 4f,
-                MpCost = 8, Range = 6f, Radius = 0f,
+                MpCost = 8, Range = 8.5f, Radius = 0f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 113u, HotkeyLabel = "3", DisplayName = "断岳",
                 Description = "点按削韧 60。有影时长按 3 压盾削韧 80，夹击再加 20。", Cooldown = 5f,
-                MpCost = 12, Range = 4.5f, Radius = 4.5f,
+                MpCost = 12, Range = 7.5f, Radius = 7.5f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
             {
                 SkillId = 103u, HotkeyLabel = "4/R", DisplayName = "回风盾扫",
                 Description = "盾撞接横扫。普通敌人减速 35%，持续 1.5 秒，保留剑影。", Cooldown = 6f,
-                MpCost = 16, Range = 4f, Radius = 4f,
+                MpCost = 16, Range = 6.5f, Radius = 6.5f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
             new HeroSkillSlot
@@ -117,7 +117,7 @@ namespace Luna.Player
             {
                 SkillId = 116u, HotkeyLabel = "6/F", DisplayName = "双月断",
                 Description = "先挑后劈，两击占 25% 和 75%。不会消耗已有剑影。", Cooldown = 12f,
-                MpCost = 22, Range = 6f, Radius = 0f,
+                MpCost = 22, Range = 8.5f, Radius = 0f,
                 ReadyColor = new Color(.68f,.36f,.15f)
             },
         };

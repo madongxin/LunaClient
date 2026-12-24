@@ -522,5 +522,66 @@ namespace Luna.Tests.EditMode
                 Object.DestroyImmediate(view.gameObject);
             }
         }
+
+        [Test]
+        public void Spawn_WithLiveHero_FitsModelToExpectedHeightWithoutScaleExplosion()
+        {
+            if (Resources.Load<Luna.Gallery.SixHeroes>("SixHeroes") == null)
+            {
+                Assert.Ignore("SixHeroes asset not available in Resources.");
+                return;
+            }
+
+            foreach (var heroId in new uint[] { 0u, 2u })
+            {
+                var state = new RemoteEntityState
+                {
+                    EntityId = 10000 + heroId, PlayerId = 10000 + heroId, Name = "BotHero" + heroId,
+                    HeroId = heroId, X = 325f, Z = 605f, StateSeq = 1
+                };
+                var view = RemotePlayerView.Spawn(state, 200, attachModel: true);
+                try
+                {
+                    Assert.IsTrue(view.HasModel, $"heroId={heroId} should have model");
+                    Assert.IsTrue(view.gameObject.activeInHierarchy, $"heroId={heroId} should be active");
+                    var liveHero = view.GetComponentInChildren<Luna.Gallery.LiveHero>(true);
+                    Assert.IsNotNull(liveHero, $"heroId={heroId} should attach LiveHero");
+                    Assert.Greater(liveHero.transform.childCount, 0, $"heroId={heroId} LiveHero should have model child");
+                    var modelChild = liveHero.transform.GetChild(0);
+                    Assert.Greater(modelChild.localScale.y, 0.1f, $"heroId={heroId} scale too small");
+                    Assert.Less(modelChild.localScale.y, 10f, $"heroId={heroId} scale exploded: {modelChild.localScale.y}");
+
+                    var bounds = default(Bounds);
+                    var hasBounds = false;
+                    foreach (var r in liveHero.GetComponentsInChildren<Renderer>(false))
+                    {
+                        if (!(r is MeshRenderer || r is SkinnedMeshRenderer))
+                            continue;
+                        if (!hasBounds)
+                        {
+                            bounds = r.bounds;
+                            hasBounds = true;
+                        }
+                        else
+                        {
+                            bounds.Encapsulate(r.bounds);
+                        }
+                    }
+
+                    Assert.IsTrue(hasBounds, $"heroId={heroId} should have active renderers");
+                    Assert.GreaterOrEqual(bounds.size.y, 1.2f, $"heroId={heroId} rendered height too small: {bounds.size.y}");
+                    Assert.LessOrEqual(bounds.size.y, 3.6f, $"heroId={heroId} rendered height too large: {bounds.size.y}");
+
+                    view.HideNow();
+                    view.ResetForEnter(state);
+                    Assert.IsTrue(view.gameObject.activeInHierarchy, $"heroId={heroId} should reactivate on ResetForEnter");
+                    Assert.Less(modelChild.localScale.y, 10f, $"heroId={heroId} scale exploded after ResetForEnter");
+                }
+                finally
+                {
+                    Object.DestroyImmediate(view.gameObject);
+                }
+            }
+        }
     }
 }

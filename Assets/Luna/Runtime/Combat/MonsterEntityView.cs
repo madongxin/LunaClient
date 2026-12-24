@@ -25,8 +25,8 @@ namespace Luna.Combat
         public float Hp { get; private set; }
         public float MaxHp { get; private set; }
         public bool IsDead { get; private set; }
-        public bool IsBoss => TemplateId == 2001 || TemplateId == 2002;
-        public bool IsElite => TemplateId == 1101 || TemplateId == 1102 || TemplateId == 1103 || TemplateId is 1506 or 1509 or 1513 or 1517 or 1521;
+        public bool IsBoss => TemplateId == 2001 || TemplateId == 2002 || TemplateId == 1545;
+        public bool IsElite => TemplateId == 1101 || TemplateId == 1102 || TemplateId == 1103 || TemplateId is 1506 or 1509 or 1513 or 1517 or 1521 or 1525 or 1526 or 1527 or 1528 or 1529 or 1531;
         public float HpBarHeight { get; private set; } = 3.2f;
 
         struct PoseSample
@@ -96,15 +96,32 @@ namespace Luna.Combat
             if (state.TemplateId==1301)
                 entry=new MonsterVisualEntry {TemplateId=1301,DisplayName="缚盾黑钉",
                     Scale=1,HpBarHeight=3.45f,TintColor=new Color(.64f,.17f,.78f)};
-            if (state.TemplateId==1201 || state.TemplateId is 1500 or 1514)
+            if (state.TemplateId==1549)
+                entry=new MonsterVisualEntry {TemplateId=1549,DisplayName="熔岩硬石盘",
+                    Scale=1f,HpBarHeight=2.2f,TintColor=new Color(1f,.66f,.18f)};
+            if (state.TemplateId==1545)
                 entry=new MonsterVisualEntry {
-                    TemplateId=state.TemplateId, DisplayName=state.TemplateId==1514?"霜獠":"赤鬃獠兽",
+                    TemplateId=1545, DisplayName="熔岩统帅·试炼首领",
+                    Prefab=Resources.Load<GameObject>("FieldUnits/Footman"),
+                    Scale=1.65f, HpBarHeight=3.6f, TintColor=new Color(1f,.42f,.14f),
+                    AttackTrigger="Attack", CastTrigger="Cast", HitTrigger="Hit"
+                };
+            if (state.TemplateId==1201 || state.TemplateId==1500)
+                entry=new MonsterVisualEntry {
+                    TemplateId=state.TemplateId, DisplayName="赤鬃獠兽",
                     Prefab=Resources.Load<GameObject>("Campaign/RescueBoar"),
                     Scale=.89f, HpBarHeight=2.9f, TintColor=new Color(.91f,.28f,.08f),
                     AttackTrigger="Basic Attack", CastTrigger="Scream", HitTrigger="Get Hit"
                 };
+            if (state.TemplateId==1514)
+                entry=new MonsterVisualEntry {
+                    TemplateId=1514, DisplayName="霜獠",
+                    Prefab=Resources.Load<GameObject>("FieldUnits/BoarBlue"),
+                    Scale=.89f, HpBarHeight=2.9f, TintColor=new Color(.42f,.76f,.98f),
+                    AttackTrigger="Attack", CastTrigger="Cast", HitTrigger="Hit"
+                };
             if (state.TemplateId is 1505 or 1520) entry=SpringMonsterPose.Entry(state.TemplateId);
-            if (state.TemplateId is 1501 or 1502 or 1503 or 1504 or (>=1506 and <=1513) or (>=1515 and <=1519) or 1521){
+            if (state.TemplateId is 1501 or 1502 or 1503 or 1504 or (>=1506 and <=1513) or (>=1515 and <=1519) or 1521 or (>=1522 and <=1529) or 1531){
                 var (asset,label,scale,tint)=state.TemplateId switch {
                     1501=>("Slime","潮泥",1.65f,new Color(.18f,.75f,.92f)),
                     1502=>("Turtle","潮龟",1.45f,new Color(.15f,.75f,.63f)),
@@ -123,11 +140,20 @@ namespace Luna.Combat
                     1518=>("Footman","锁卫",1.12f,new Color(.93f,.4f,.25f)),
                     1519=>("Eye","咒眼",1.5f,new Color(.93f,.4f,.25f)),
                     1521=>("Footman","铸卫",1.5f,new Color(1f,.72f,.15f)),
+                    1522=>("MushroomSmile","笑菇",1.25f,new Color(.95f,.72f,.35f)),
+                    1523=>("Swarm08","芦苇群兽",1.35f,new Color(.42f,.82f,.52f)),
+                    1524=>("Swarm09","雨翅群兽",1.40f,new Color(.35f,.75f,.95f)),
+                    1525=>("DragonNightmare","梦魇幼龙",0.58f,new Color(.48f,.42f,.95f)),
+                    1526=>("Lich","残旗巫妖",1.30f,new Color(.75f,.32f,.95f)),
+                    1527=>("DragonTerrorBringer","赤砂翼兽",0.48f,new Color(.96f,.42f,.18f)),
+                    1528=>("DragonSoulEaterBlue","噬魂幼龙",0.60f,new Color(.36f,.78f,1f)),
+                    1529=>("DragonUsurper","王庭翼卫",0.45f,new Color(.78f,.26f,.92f)),
+                    1531=>("Turtle","闸卫",1.85f,new Color(.22f,.85f,.92f)),
                     _=>("Footman","旗尉",1.5f,new Color(1f,.72f,.15f))
                 };
                 entry=new MonsterVisualEntry {TemplateId=state.TemplateId,DisplayName=label,
                     Prefab=Resources.Load<GameObject>("FieldUnits/"+asset),Scale=scale,
-                    TintColor=tint,HpBarHeight=state.TemplateId is 1506 or 1509 or 1513 or 1517 or 1521?3.2f:2.35f,
+                    TintColor=tint,HpBarHeight=state.TemplateId is 1506 or 1509 or 1513 or 1517 or 1521 or 1525 or 1526 or 1527 or 1528 or 1529 or 1531?3.6f:2.35f,
                     CastTrigger=state.TemplateId is 1502 or 1503 or (>=1507 and <=1513) or 1515 or 1519?"Attack":"Cast"};
             }
             var go = new GameObject($"Monster_{state.TemplateId}_{state.EntityId}");
@@ -183,9 +209,22 @@ namespace Luna.Combat
             ApplyState(state, seatedPos);
         }
 
+        bool IsFieldTemplate => TemplateId is 1401 or 1402 or (>=1500 and <=1529) or 1531 or 1545 or 1549;
+        float FieldRadius => TemplateId is 1500 or 1514 ? .85f : TemplateId == 1545 ? 1.25f : IsElite ? 1.05f : Mathf.Clamp(.52f * _baseModelScale,.5f,.82f);
+
         void BuildVisualModel()
         {
-            _baseModelScale = Mathf.Max(0.4f, _visual.Scale);
+            // The extra enlargement belongs to legacy encounters only.
+            bool field = IsFieldTemplate;
+            float factor = field ? TemplateId switch {
+                1500 or 1514 => .86f,
+                1501 or 1522 or 1507 => 1.02f,
+                1525 or 1527 or 1528 or 1529 => 1.04f,
+                1545 or 1549 => 1.0f,
+                _ => IsElite ? 1.19f : 1.1f
+            } : 3f;
+            _baseModelScale = Mathf.Max(.4f, _visual.Scale) * factor;
+            HpBarHeight *= field ? factor : 2.4f;
             if (TemplateId == 1003 || TemplateId == 1103)
             {
                 float size = IsElite ? .76f : .55f;
@@ -254,6 +293,19 @@ namespace Luna.Combat
                         new Vector3(.28f,1.45f,.28f),iron).transform.localRotation=turn*Quaternion.Euler(24,0,0);
                 }
                 CreatePart(PrimitiveType.Cube,root.transform,Vector3.up*2.56f,Vector3.one*.65f,violet)
+                    .transform.localRotation=Quaternion.Euler(45,35,45);
+            }
+            else if (TemplateId==1549)
+            {
+                root.name="HardStoneDisc";
+                _floatingModel=false;
+                var stone=new Color(.24f,.21f,.20f);
+                var rune=new Color(1f,.68f,.16f);
+                // 宽厚硬石盘底座 + 金橙符文环 + 中心导引晶柱（吸引玩家将 Boss 坠石/冲锋引至此盘破防）
+                CreatePart(PrimitiveType.Cylinder,root.transform,new Vector3(0,.18f,0),new Vector3(3.4f,.18f,3.4f),stone);
+                CreatePart(PrimitiveType.Cylinder,root.transform,new Vector3(0,.37f,0),new Vector3(2.85f,.05f,2.85f),rune);
+                CreatePart(PrimitiveType.Cylinder,root.transform,new Vector3(0,.42f,0),new Vector3(2.15f,.06f,2.15f),stone);
+                CreatePart(PrimitiveType.Cube,root.transform,new Vector3(0,1.05f,0),new Vector3(.55f,.55f,.55f),rune)
                     .transform.localRotation=Quaternion.Euler(45,35,45);
             }
             else if (TemplateId == 1001 || TemplateId == 1101)
@@ -466,8 +518,8 @@ namespace Luna.Combat
                 return;
             var cap = gameObject.AddComponent<CapsuleCollider>();
             cap.isTrigger = true;
-            cap.radius = IsBoss ? 2.1f : (IsElite ? 1.85f : Mathf.Clamp(0.65f * _baseModelScale, 0.9f, 1.65f));
-            cap.height = Mathf.Max(2.2f, HpBarHeight);
+            cap.radius = IsFieldTemplate ? FieldRadius : IsBoss ? 2.1f : (IsElite ? 1.85f : Mathf.Clamp(0.65f * _baseModelScale, 0.9f, 1.65f));
+            cap.height = IsFieldTemplate ? Mathf.Max(2*cap.radius,HpBarHeight-.2f) : Mathf.Max(2.2f, HpBarHeight);
             cap.center = new Vector3(0f, cap.height * 0.5f, 0f);
         }
 
@@ -495,7 +547,7 @@ namespace Luna.Combat
                 _auraLight = _auraObj.GetComponentInChildren<Light>();
                 if (_auraLight) _auraIntensity = _auraLight.intensity;
             }
-            var reticleRadius = IsBoss ? 2.85f : (IsElite ? 2.35f : Mathf.Clamp(0.75f * _baseModelScale, 1.15f, 1.85f));
+            var reticleRadius = IsFieldTemplate ? FieldRadius+.17f : IsBoss ? 2.85f : (IsElite ? 2.35f : Mathf.Clamp(0.75f * _baseModelScale, 1.15f, 1.85f));
             _selectionRing = CombatVfxFactory.CreateTargetReticle(transform, reticleRadius);
         }
 

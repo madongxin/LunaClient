@@ -108,7 +108,7 @@ namespace Luna.Editor
             if (w29 || w04 || w25) P01BirdBuilder.Build();
             bool fields=Environment.GetCommandLineArgs().Contains("-lunaFieldBuild");
             if(fields)FieldCheck.Validate();
-            var dest = Path.GetFullPath(Environment.GetCommandLineArgs().Contains("-lunaAtlasBuild") ? "Builds/World22-Win64" : fields ? "Builds/Fields-Win64" : spring ? "Builds/Spring-Win64" : hoof ? "Builds/V3-Hoof-Win64" : forge ? "Builds/V2-Forge-Win64" : ember ? "Builds/V2-Ember-Win64" : rescue ? "Builds/V2-Win64" : w29 ? "Builds/W29-Win64" : w04 ? "Builds/W04-Win64" : w25 ? "Builds/W25-Win64" : Environment.GetCommandLineArgs().Contains("-lunaW02Build")
+            var dest = Path.GetFullPath(Environment.GetCommandLineArgs().Contains("-lunaWorld360Build") ? "Builds/World360-Win64" : Environment.GetCommandLineArgs().Contains("-lunaWorld23Build") ? "Builds/World23-Win64" : Environment.GetCommandLineArgs().Contains("-lunaAtlasBuild") ? "Builds/World22-Win64" : fields ? "Builds/Fields-Win64" : spring ? "Builds/Spring-Win64" : hoof ? "Builds/V3-Hoof-Win64" : forge ? "Builds/V2-Forge-Win64" : ember ? "Builds/V2-Ember-Win64" : rescue ? "Builds/V2-Win64" : w29 ? "Builds/W29-Win64" : w04 ? "Builds/W04-Win64" : w25 ? "Builds/W25-Win64" : Environment.GetCommandLineArgs().Contains("-lunaW02Build")
                 ? "Builds/W02-Win64" : Environment.GetCommandLineArgs().Contains("-lunaV0Build")
                 ? "Builds/V0-Win64" : "Builds/P0-Win64");
             Directory.CreateDirectory(dest);

@@ -93,16 +93,27 @@ namespace Luna.Editor
         }
         public static void Validate(){
             var groups=FieldPath.Groups;
-            if(groups.Length!=45 || groups.Sum(g=>g.mobs.Length)!=96)throw new Exception("group size");
+            if(groups.Length!=127 || groups.Select(g=>g.UniqueId).Distinct().Count()!=127 ||
+               groups.Count(g=>g.IsPortal)!=15 || groups.Count(g=>g.Layer==0)!=63 ||
+               groups.Where(g=>g.Layer==0).Sum(g=>g.mobs.Length)!=168 ||
+               groups.Count(g=>g.team=="路" && g.mobs.Length==3)!=32 ||
+               groups.Count(g=>g.team=="营" && g.mobs.Length==5)!=16 ||
+               groups.Count(g=>g.team=="稀" && g.mobs.Length==1 && g.mobs[0].elite)!=16 ||
+               groups.SelectMany(g=>g.mobs).Select(m=>(m.x,m.z)).Distinct().Count()!=360)throw new Exception($"group size {groups.Length}/{groups.Sum(g=>g.mobs.Length)}");
             var from=new Vector2(148,260);
             foreach(var g in groups.OrderBy(g=>g.order)){
-                if(!FieldPath.Plan(new Vector2(148,260),g)||!FieldPath.Plan(from,g))throw new Exception("No path: "+g.key+g.team);
+                foreach(var origin in new[]{new Vector2(179.3f,324.2f),new Vector2(148,260),from}){
+                    if(!FieldPath.Plan(origin,g) || FieldPath.Route.Count==0)
+                        throw new Exception("No path: "+g.UniqueId+" from "+origin);
+                    if(!g.IsPortal && !FieldPath.IsOutsideTargetActivation(FieldPath.Route.Last(),g))
+                        throw new Exception("Unsafe end: "+g.UniqueId);
+                }
                 from=g.Center;
             }
             var data=JsonUtility.FromJson<Luna.Campaign.CampaignData>(Resources.Load<TextAsset>("Campaign/campaign").text);
             if(data.skill_unlocks.Length!=18||data.skill_unlocks.Any(r=>r.level!=1))throw new Exception("skills");
-            Debug.Log("[Field] 90 routes and skills PASS");
-            foreach(uint id in new uint[]{1401,1402,1500,1501,1502,1503,1504,1505,1506,1507,1508,1509,1510,1511,1512,1513,1514,1515,1516,1517,1518,1519,1520,1521}){
+            Debug.Log("[Field] 381 routes (127 targets / 360 mobs) and skills PASS");
+            foreach(uint id in new uint[]{1401,1402,1500,1501,1502,1503,1504,1505,1506,1507,1508,1509,1510,1511,1512,1513,1514,1515,1516,1517,1518,1519,1520,1521,1522,1523,1524,1525,1526,1527,1528,1529,1531}){
                 var s=new Luna.Aoi.RemoteEntityState{EntityId=id,EntityType=1,TemplateId=id,Hp=260,MaxHp=260,LifeState="ALIVE"};
                 var v=MonsterEntityView.Spawn(s,null,Vector3.zero);
                 var a=v.GetComponentInChildren<Animator>();
